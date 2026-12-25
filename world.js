@@ -40,24 +40,30 @@ export function makeShakeCup() {
   const gl = mesh(shakeGeo[0], new THREE.MeshStandardMaterial({ color: 0xdfe8e6, transparent: true, opacity: .3, roughness: .15, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, false); gl.renderOrder = 2;
   return G(gl, mesh(shakeGeo[1], mat('clay', 0x8ba09b)), mesh(shakeGeo[2], mat('clay', 0xb9c4c0), 0, SHAKE.h - .003, 0));
 }
-/** 挖冰湯匙：握把底部在原點，勺子在上面、開口朝上，可以當容器 */
-export const SPOON = { h: .221, r: .044, back: 0 };
-let spoonGeo, bent;
-/** 模型庫的湯匙是平的；把匙頸彎 90 度，握把直立時匙面就會朝上，能盛冰、能往上疊 */
-function bendSpoon() {
-  const M = models.spoon.scene, Z0 = .02, B = .035, r = B / (Math.PI / 2), low = .1365, bz = .089, back = r + bz - Z0 - B, out = []; M.updateMatrixWorld(true);
-  M.traverse(o => { if (!o.isMesh) return; const g = new THREE.BufferGeometry(), P = o.geometry.attributes.position, N = o.geometry.attributes.normal, nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), pa = [], na = [], v = V(), n = V();
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); const s = v.z - Z0, f = clamp(s / B, 0, 1) * Math.PI / 2, c = Math.cos(f), q = Math.sin(f), e = Math.max(0, s - B), cy = s < 0 ? s : r * q, cz = s < 0 ? 0 : -r * (1 - c) - e; pa.push(-v.x, cy + q * v.y + Z0 + low, cz + c * v.y + back); na.push(-n.x, q * n.y + c * n.z, c * n.y - q * n.z); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pa, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(na, 3)); for (const k of ['uv', 'color']) if (o.geometry.attributes[k]) g.setAttribute(k, o.geometry.attributes[k]); if (o.geometry.index) g.setIndex(o.geometry.index); out.push([g, o.material]); });
-  SPOON.h = Z0 + low + r + .014; SPOON.r = .036; SPOON.back = back; return out;
+/** 挖冰湯匙。拿在手上時：柄往前上方伸（45 度），匙頸微彎，匙面朝上並稍微轉向玩家，看得到凹面。
+ *  原點在匙面正下方；握點是 (0, .07, back)；h 是東西放在匙面上的高度 */
+export const SPOON = { h: .156, r: .036, back: .1 };
+const SP = { tilt: Math.PI / 4, bend: Math.PI / 6, z0: .02, len: .035, y: .0344, grip: [0, .0344, -.067], bowl: [0, .0034, .0893] };
+let flat, held;
+/** 平放的湯匙（匙面朝上、匙頭朝 +Z）：頂點換成公尺座標 */
+function flatParts() {
+  if (models.spoon) { const out = []; models.spoon.scene.updateMatrixWorld(true); models.spoon.scene.traverse(o => { if (!o.isMesh) return; const g = new THREE.BufferGeometry(), P = o.geometry.attributes.position, N = o.geometry.attributes.normal, nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), pa = [], na = [], v = V(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pa.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); na.push(v.x, v.y, v.z); } g.setAttribute('position', new THREE.Float32BufferAttribute(pa, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(na, 3)); for (const k of ['uv', 'color']) if (o.geometry.attributes[k]) g.setAttribute(k, o.geometry.attributes[k]); if (o.geometry.index) g.setIndex(o.geometry.index); out.push([g, o.material]); }); return out; }
+  const rod = (l, y) => lathe(l, 14).rotateX(Math.PI / 2).translate(0, SP.y, y);
+  return [[rod([[.001, -.12], [.011, -.118], [.0128, -.07], [.011, -.02], [.0125, 0], [.001, .001]], -.015), mat('wood', 0x8d6b4d)], [rod([[.0065, -.005], [.006, .03], [.0085, .06]], -.01), mat('metal', 0xbfc4c6)], [lathe([[.001, 0], [.016, .003], [.03, .013], [.039, .028], [.041, .031], [.037, .029], [.028, .016], [.015, .0065], [.001, .0034]], 24).scale(1, 1, 1.2).translate(0, .001, SP.bowl[2]), mat('metal', 0xc8cdcf, { side: THREE.DoubleSide })]];
 }
-/** 橫放在冰上的湯匙 */
-export function layingSpoon() { const m = model('spoon'); if (m) return G(m); const s = makeSpoon(); s.rotation.x = Math.PI / 2; s.position.set(0, .02, -.11); return G(s); }
-export function makeSpoon() {
-  if (models.spoon) { bent ||= bendSpoon(); return G(...bent.map(([g, m]) => mesh(g, m))); }
-  spoonGeo ||= [lumpy(lathe([[.001, -.075], [.011, -.073], [.014, -.05], [.0115, 0], [.0135, .035], [.009, .05], [.001, .051]], 14), .0008, 50), lathe([[.0065, .045], [.005, .07], [.007, .095]], 10), lathe([[.001, -.03], [.02, -.0265], [.035, -.013], [.044, .008], [.046, .01], [.043, .011], [.032, -.009], [.018, -.0225], [.001, -.0262]], 22).rotateX(.25)];
-  return G(mesh(spoonGeo[0], mat('wood', 0x8d6b4d), 0, .075, 0), mesh(spoonGeo[1], mat('metal', 0xbfc4c6), 0, .075, 0), mesh(spoonGeo[2], mat('metal', 0xc8cdcf, { side: THREE.DoubleSide }), 0, .21, 0));
+/** 平放座標換成拿在手上的座標；n 是法線 */
+function holdPoint(x, y, z, n) { const s = z - SP.z0, f = clamp(s / SP.len, 0, 1) * SP.bend, r = SP.len / SP.bend, e = Math.max(0, s - SP.len), c = Math.cos(f), q = Math.sin(f), h = n ? 0 : y - SP.y, cy = n || s < 0 ? 0 : -r * (1 - c) - e * q, cz = n ? 0 : s < 0 ? s : r * q + e * c, a = cy + (n ? n.y * c - n.z * q : h * c), b = cz + (n ? n.y * q + n.z * c : h * q), C = Math.cos(SP.tilt), S = Math.sin(SP.tilt); return V(-(n ? n.x : x), a * C + b * S, a * S - b * C); }
+function initSpoon() {
+  if (held) return; flat = flatParts(); const b = holdPoint(...SP.bowl), k = holdPoint(...SP.grip), off = V(0, .07 - k.y, -b.z), n = V();
+  held = flat.map(([g, m]) => { const o = g.clone(), P = o.attributes.position, N = o.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), p = holdPoint(x, y, z).add(off), d = holdPoint(x, y, z, n.fromBufferAttribute(N, i)); P.setXYZ(i, p.x, p.y, p.z); N.setXYZ(i, d.x, d.y, d.z); } return [o, m]; });
+  SPOON.h = b.y + off.y + .02; SPOON.back = k.z + off.z;
 }
+/** 拿在手上的湯匙 */
+export function makeSpoon() { initSpoon(); return G(...held.map(([g, m]) => mesh(g, m))); }
+/** 平放的湯匙（放在冰上、掉在地上）：匙面朝上 */
+export function layingSpoon() { initSpoon(); return G(...flat.map(([g, m]) => mesh(g, m))); }
+/** 直立插著的湯匙：柄朝下、匙頭在上，凹面朝 +Z；原點在柄的底端 */
+export function standSpoon() { const s = layingSpoon(); s.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ'); s.position.set(0, .14, -SP.y); return G(s); }
 let ballGeo;
 export function makeBall(f) {
   ballGeo ||= [1, 2, 3].map(s => { const g = new THREE.SphereGeometry(1, 34, 24), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), sk = Math.exp(-Math.pow((y + .52) / .2, 2)) * (.075 + .055 * Math.sin(a * 7 + s) + .03 * Math.sin(a * 13 + s * 2)), k = 1 + sk + .022 * Math.sin(x * 9 + s) * Math.sin(y * 8 + s) * Math.sin(z * 9) + .012 * Math.sin(y * 26 + a * 2); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); const n = g.attributes.normal; for (let r = 0; r <= 24; r++) { const a = r * 35, b = a + 34; n.setXYZ(b, n.getX(a), n.getY(a), n.getZ(a)); } return g; });
@@ -174,7 +180,7 @@ export function buildWorld(scene) {
   const rack = (key, mk, n, step, y, mk0) => { const p = at(key), g = new THREE.Group(), l = []; let slots = [[-.105, -.07], [.105, -.07], [0, .06]]; const rm = model(mk0); if (rm) { g.add(rm); rm.updateMatrixWorld(true); slots = []; rm.traverse(o => { if (/^slot/.test(o.name)) { const q = o.getWorldPosition(V()); slots.push([q.x, q.z]); y = q.y; } }); } g.position.set(p.x, TOP, p.z); g.rotation.y = SPOT[key][2]; scene.add(g); slots.forEach(([x, z]) => { for (let i = 0; i < n; i++) { const o = mk(); o.position.set(x, y + i * step, z); g.add(o); if (i === n - 1) l.push(o); } }); return { pos: V(p.x, TOP + y + CUP.h, p.z), next: 0, take() { const o = l[this.next++ % l.length], q = V(); o.getWorldPosition(q); o.scale.setScalar(.001); o.userData.grow = .35; return q; }, update(dt) { for (const o of l) if (o.scale.x < 1) { if (o.userData.grow > 0) o.userData.grow -= dt; else o.scale.setScalar(Math.min(1, o.scale.x + dt * 2.5)); } } }; };
   W.cones = rack('cones', makeCone, 2, CONE.nest, .055, 'rack_cone'); if (!models.rack_cone) { const p = at('cones'), b = G(mesh(rbox(.4, .028, .34), trim, 0, .125, 0)); for (const x of [-.18, .18]) b.add(mesh(rbox(.025, .12, .3), trim, x, .06, 0)); for (const [x, z] of [[-.105, -.07], [.105, -.07], [0, .06]]) b.add(mesh(new THREE.TorusGeometry(.036, .008, 8, 22).rotateX(Math.PI / 2), mat('wood', 0x9a8064), x, .14, z)); b.position.set(p.x, TOP, p.z); st.add(b); }
   W.cups = rack('cups', makeCup, 5, CUP.nest, .022, 'rack_cup'); if (!models.rack_cup) { const p = at('cups'), b = box(.38, .022, .32, trim, p.x, TOP + .011, p.z); }
-  { const p = at('spoons'), rm = model('rack_spoon'); if (rm) { rm.position.set(p.x, TOP, p.z); scene.add(rm); } else st.add(mesh(lathe([[.001, 0], [.05, 0], [.055, .01], [.058, .11], [.053, .112], [.049, .012], [.001, .01]], 26), mat('clay', 0x9aa8a0), p.x, TOP, p.z)); const mk = (x, z, rx, rz) => { const s = makeSpoon(); s.position.set(p.x + x, TOP + .012, p.z + z); s.rotation.set(rx, .3 + z * 90, rz); scene.add(s); return s; }; mk(-.012, .008, .08, .2); const s = mk(.012, -.006, -.1, -.18); W.spoons = { pos: V(p.x, TOP + .16, p.z), main: s, out: false, grow: 0, update(dt) { s.visible = !this.out; if (this.out) { s.scale.setScalar(.01); } else if (s.scale.x < 1) s.scale.setScalar(Math.min(1, s.scale.x + dt * 2.5)); } }; }
+  { const p = at('spoons'), rm = model('rack_spoon'); if (rm) { rm.position.set(p.x, TOP, p.z); scene.add(rm); } else st.add(mesh(lathe([[.001, 0], [.05, 0], [.055, .01], [.058, .11], [.053, .112], [.049, .012], [.001, .01]], 26), mat('clay', 0x9aa8a0), p.x, TOP, p.z)); const mk = (x, z, rx, rz) => { const s = standSpoon(); s.position.set(p.x + x, TOP + .012, p.z + z); s.rotation.set(rx, z * 30, rz); scene.add(s); return s; }; mk(-.012, .008, .08, .2); const s = mk(.012, -.006, -.1, -.18); W.spoons = { pos: V(p.x, TOP + .16, p.z), main: s, out: false, grow: 0, update(dt) { s.visible = !this.out; if (this.out) { s.scale.setScalar(.01); } else if (s.scale.x < 1) s.scale.setScalar(Math.min(1, s.scale.x + dt * 2.5)); } }; }
 
   /* 玩家正背後：垃圾桶與洗手台 */
   { const x = -.55, z = 2.62; let lid, lo = 1.2; const m = model('trash_bin'); if (m) { m.position.set(x, 0, z); m.rotation.y = Math.PI; scene.add(m); lid = m.getObjectByName('lid'); lo = models.trash_bin.lidOpen ?? -1.35; } else { st.add(mesh(lumpy(lathe([[.001, .01], [.17, 0], [.18, .02], [.215, .62], [.225, .64], [.215, .655], [.2, .64], [.165, .04], [.001, .03]], 32), .002, 14), mat('clay', 0x8b9a94, { side: THREE.DoubleSide }), x, 0, z)); lid = new THREE.Group(); lid.position.set(x, .655, z + .2); lid.add(mesh(lathe([[.001, .06], [.12, .045], [.225, .008], [.228, 0], [.001, -.004]], 32), mat('clay', 0xa9998a), 0, 0, -.2), mesh(new THREE.TorusGeometry(.035, .009, 8, 16, Math.PI), met, 0, .05, -.2)); scene.add(lid); }

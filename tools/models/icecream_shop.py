@@ -74,27 +74,28 @@ def cup():
         g.add(Part(V,F,S,'paper'))
     return g,dict(origin=O,ao=.6,wob=.0)
 
-# ---------- 挖冰湯匙：平放，匙面朝上、匙頭在正面 ----------
+# ---------- 挖冰湯匙：平放，匙面朝上、匙頭在正面。柄是直的，匙面深凹、裡面塗深一點，遠看也分得出正反 ----------
 @M('spoon','挖冰湯匙')
 def spoon():
-    nu,nv=20,6;T=.0032;top=[];bot=[];V=[];F=[]
+    nu,nv=24,7;T=.0034;V=[];F=[];C=[]
     def p(i,j,o):
-        a=TAU*i/nu;k=j/nv;x=.038*k*cos(a);y=.046*k*sin(a);d=.030*(1-k**2.6);return (x*(1+o*.05),y*(1+o*.05),-d-(T if o else 0)*(1-.35*k))
+        a=TAU*i/nu;k=j/nv;x=.041*k*cos(a)*(1+.13*sin(a));y=.050*k*sin(a);d=.031*(1-k**2.3);return (x*(1+o*.06),y*(1+o*.06),-d-(T if o else 0)*(1-.3*k))
     for o in(0,1):
-        c=len(V);V.append(p(0,0,o))
-        for j in range(1,nv+1):V+=[p(i,j,o) for i in range(nu)]
+        c=len(V);V.append(p(0,0,o));C.append(0 if not o else 1)
+        for j in range(1,nv+1):V+=[p(i,j,o) for i in range(nu)];C+=[j/nv if not o else 1]*nu
         for i in range(nu):
             q=(c,c+1+i,c+1+(i+1)%nu);F.append(q if not o else q[::-1])
             for j in range(nv-1):
                 a=c+1+j*nu+i;b=c+1+j*nu+(i+1)%nu;q=(a,a+nu,b+nu,b);F.append(q if not o else q[::-1])
     A=1+(nv-1)*nu;B=(1+nv*nu)+A
     for i in range(nu):a,b=A+i,A+(i+1)%nu;F.append((a,a-A+B,b-A+B,b))
-    bowl=Part(V,F,STEEL,'metal',crease=70).at(0,-.086,.0262)
-    neck=tube([(0,-.0405,.0262),(0,-.028,.026),(0,-.005,.0245),(0,.018,.0205)],[.0085,.0062,.0062,.0082],12,STEEL,'metal',4,flat=.75)
-    h=loft([(0,.0095,.0085),(.012,.0118,.0105),(.045,.0128,.0112),(.085,.0112,.0100),(.108,.0128,.0112),(.116,.0095,.0085)],18,WOOD,'wood',2).rot(-90,0,0).at(0,.012,.0185)
-    r=[torus(.0118,.0021,STEEL,'metal',18,6).rot(90,0,0).at(0,.020,.0185)]
-    hang=torus(.0075,.0018,STEEL,'metal',14,6).rot(0,90,0).at(0,.130,.0185)
-    return G(bowl,neck,h,r,hang).noise(.02),dict(origin=(0,.0033,-.0070),ao=.6,wob=.2)
+    bowl=Part(V,F,STEEL,'metal',crease=70);k=np.array(C)[:,None];bowl.C=bowl.C*(.66+.34*k**1.5);bowl.at(0,-.086,.0262)
+    lip=tube([(.0418*cos(a)*(1+.13*sin(a)),.051*sin(a)-.086,.0258) for a in [TAU*i/24 for i in range(25)]],[.0021]*25,6,'#dfe3e4','metal',1)
+    neck=tube([(0,-.0385,.0262),(0,-.022,.0262),(0,.000,.0262),(0,.018,.0262)],[.0095,.0066,.0062,.0082],12,STEEL,'metal',4,flat=.75)
+    h=loft([(0,.0095,.0085),(.012,.0118,.0105),(.045,.0128,.0112),(.085,.0112,.0100),(.108,.0128,.0112),(.116,.0095,.0085)],18,WOOD,'wood',2).rot(-90,0,0).at(0,.012,.0262)
+    r=torus(.0118,.0021,STEEL,'metal',18,6).rot(90,0,0).at(0,.020,.0262)
+    hang=torus(.0075,.0018,STEEL,'metal',14,6).rot(0,90,0).at(0,.130,.0262)
+    return G(bowl,lip,neck,h,r,hang).noise(.015),dict(origin=(0,.0033,-.0082),ao=.35,wob=.15)
 
 # ---------- 玩具錢：只有數字和冰品圖案 ----------
 def coin(R,s,col,hi,pic):

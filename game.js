@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, buzz, loadModels, models } from './kit.js';
-import { buildWorld, makeCone, makeCup, makeShakeCup, makeSpoon, layingSpoon, makeBall, makeMoney, CONE, CUP, SPOON, SHAKE, TOP, ROOM } from './world.js';
+import { buildWorld, makeCone, makeCup, makeShakeCup, makeSpoon, layingSpoon, standSpoon, makeBall, makeMoney, CONE, CUP, SPOON, SHAKE, TOP, ROOM } from './world.js';
 import { TOPS, Heap, Crumbs, MISS } from './toppings.js';
 import { Soft, RAD } from './rope.js';
 import { Arm, POSE, ORI, mirrorQ } from './hands.js';
@@ -84,7 +84,7 @@ class Shake {
   /** 配料浮在最上面，打完混進奶昔、只剩少許顆粒 */
   addTop(k, n, from) { this.tops[k] = (this.tops[k] || 0) + n; if (this.specks) { this.heap.dispose(); this.root.remove(this.heap.g); this.heap = null; this.specks = false; } if (!this.heap) { this.heap = new Heap({ r: this.radius(SHAKE.y0 + (SHAKE.y1 - SHAKE.y0) * this.level) - .004 }, { maxH: .05, shadow: false }); this.root.add(this.heap.g); } this.placeTop(1); this.root.updateMatrixWorld(true); this.heap.add(k, n, from ? this.heap.g.worldToLocal(from.clone()) : null); if (this.blended) this.prog = 0; this.stir = true; }
   placeTop(k) { if (!this.heap) return; const top = this.raw.reduce((a, e) => Math.max(a, e.mesh.position.y + e.mesh.scale.y * .55), 0), y = Math.max(SHAKE.y0 + (SHAKE.y1 - SHAKE.y0) * this.level, top * (1 - this.prog)); this.heap.g.position.y = damp(this.heap.g.position.y || y, y + .002, 8, k); }
-  addJunk(type, value, from) { const m = type === 'cone' ? makeCone() : type === 'cup' ? makeCup() : type === 'spoon' ? makeSpoon() : moneyPile(value), e = { type, value, mesh: m, t: 0, from: from ? this.root.worldToLocal(from.clone()) : V(0, SHAKE.h + .1, 0), rot: rr(-.3, .3) }; if (type === 'cone') m.scale.setScalar(.8); this.junk.push(e); this.lumps.add(m); }
+  addJunk(type, value, from) { const m = type === 'cone' ? makeCone() : type === 'cup' ? makeCup() : type === 'spoon' ? standSpoon() : moneyPile(value), e = { type, value, mesh: m, t: 0, from: from ? this.root.worldToLocal(from.clone()) : V(0, SHAKE.h + .1, 0), rot: rr(-.3, .3) }; if (type === 'cone') m.scale.setScalar(.8); this.junk.push(e); this.lumps.add(m); }
   draw() {
     const g = this.liq.geometry, p = g.attributes.position, H = SHAKE.y0 + (SHAKE.y1 - SHAKE.y0) * this.level, v = this.vort * Math.min(.045, this.level * .1); this.liq.visible = this.level > .015; if (!this.liq.visible) return;
     for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832; for (let j = 0; j < 12; j++) { let r, y; if (j < 2) { r = j ? this.radius(SHAKE.y0) : .0005; y = SHAKE.y0; } else { const k = 1 - (j - 2) / 9; r = Math.max(.0005, this.radius(H) * k); y = H + v * (k * k - .55) + this.vort * .003 * Math.sin(a * 3 + k * 9 - performance.now() * .02); } p.setXYZ(i * 12 + j, Math.sin(a) * r, y, Math.cos(a) * r); } } p.needsUpdate = true; g.computeVertexNormals();
@@ -173,6 +173,7 @@ function pick() {
 /* ---------- 手的位置 ---------- */
 const O = { R: { on: false, p: V(), q: ORI.thumbUp, pose: POSE.empty, k: 14 }, L: { on: false, p: V(), q: ORI.thumbUp, pose: POSE.empty, k: 14 } };
 const PALM = { cone: V(0, -.05, -.072), cup: V(0, -.068, -.066), spoon: V(0, -.03, -.07), ball: V(0, -.02, -.078), shake: V(0, -.074, -.066) };
+const holdOri = t => t === 'ball' ? ORI.palmUp : t === 'spoon' ? ORI.spoon : ORI.hold;
 const yawQ = (y, q, s) => new THREE.Quaternion().setFromAxisAngle(UP, y).multiply(s < 0 ? mirrorQ(q) : q);
 const faceTo = p => Math.atan2(-(p.x - P.x), -(p.z - P.z));
 function rest(side) { // 沒有動作時手放的位置
@@ -181,7 +182,7 @@ function rest(side) { // 沒有動作時手放的位置
 }
 const wristFor = (type, hold, q, s) => { const o = PALM[type].clone(); o.x *= s; return hold.clone().sub(o.applyQuaternion(q)); };
 /** 讓右手拿的東西（握點）到 hold */
-function moveHold(hold, yaw = game.yaw, k = 14) { const t = gt(), q = yawQ(yaw, t === 'ball' ? ORI.palmUp : ORI.hold, 1); Object.assign(O.R, { on: true, p: wristFor(t, hold, q, 1), q, pose: t === 'ball' ? POSE.cradle : t === 'shake' ? POSE.cup : POSE[t], k }); }
+function moveHold(hold, yaw = game.yaw, k = 14) { const t = gt(), q = yawQ(yaw, holdOri(t), 1); Object.assign(O.R, { on: true, p: wristFor(t, hold, q, 1), q, pose: t === 'ball' ? POSE.cradle : t === 'shake' ? POSE.cup : POSE[t], k }); }
 function lh(p, ori, pose, k = 16, yaw = faceTo(p)) { Object.assign(O.L, { on: true, p, q: yawQ(yaw, ori, -1), pose, k }); }
 function rh(p, ori, pose, k = 16, yaw = faceTo(p)) { Object.assign(O.R, { on: true, p, q: yawQ(yaw, ori, 1), pose, k }); }
 const gripPos = (side, type) => { const o = PALM[type].clone(); if (side === 'L') o.x *= -1; return arm[side].grip.localToWorld(o); };
@@ -192,12 +193,16 @@ function carryHold(dt) { const h = game.hold; if (!h) return; const t = gt(), p 
 function* wait(t, f) { let e = 0; while (e < t) { const dt = yield; e += dt; f && f(Math.min(1, e / t), dt); } }
 /** 視線打在桶內冰面上的位置 */
 function aimIce(t) { const k = look.y < -.05 ? (t.pos.y - cam.position.y) / look.y : 1, p = cam.position.clone().addScaledVector(look, k).sub(t.pos).setY(0); if (!Number.isFinite(p.x) || p.length() > .14) p.setLength(.14); return p; }
-const spoonTool = side => { const g = makeSpoon(), s = side === 'L' ? -1 : 1; g.rotation.z = s * Math.PI / 2; g.position.copy(PALM.spoon); g.position.x = PALM.spoon.x * s + s * .07; arm[side].grip.add(g); return g; };
-const DIG = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.5, .1, -Math.PI / 2, 'YXZ')), POUR = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.75, 0, 0));
+/** 湯匙座標換成手掌座標（手擺成 ORI.spoon 時，湯匙剛好是拿正的） */
+const spoonQ = side => yawQ(0, ORI.spoon, side === 'L' ? -1 : 1).invert(), inPalm = (side, y) => V(0, y - .07, -SPOON.back).applyQuaternion(spoonQ(side)).add(PALM.spoon);
+const spoonTool = side => { const g = makeSpoon(); g.quaternion.copy(spoonQ(side)); g.position.copy(inPalm(side, 0)); arm[side].grip.add(g); return g; };
+const DIG = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0)).multiply(ORI.spoon);
 /** 要讓匙面到 p，手腕該在哪裡 */
-const wristForBowl = (side, p, q, up = 0) => { const s = side === 'L' ? -1 : 1; return p.clone().sub(V(s * (.07 - SPOON.h - up), PALM.spoon.y, PALM.spoon.z).applyQuaternion(q)); };
+const wristForBowl = (side, p, q, up = 0) => p.clone().sub(inPalm(side, SPOON.h + up).applyQuaternion(q));
 /** 用湯匙把匙面移到 p；dip 0＝握直、1＝插進去挖，pour＝傾倒 */
-function bowlTo(side, p, dip, k = 18, pour = 0, yaw = faceTo(p)) { const s = side === 'L' ? -1 : 1, q = yawQ(yaw, ORI.hold, s).slerp(yawQ(yaw, DIG, s), dip * .95 + pour * .8); Object.assign(O[side], { on: true, q, pose: POSE.spoon, k, p: wristForBowl(side, p, q) }); }
+function bowlTo(side, p, dip, k = 18, pour = 0, yaw = faceTo(p)) { const s = side === 'L' ? -1 : 1, q = yawQ(yaw, ORI.spoon, s).slerp(yawQ(yaw, DIG, s), dip * .95 + pour * .8); Object.assign(O[side], { on: true, q, pose: POSE.spoon, k, p: wristForBowl(side, p, q) }); }
+/** 左手湯匙到右手那疊東西上方時，柄從左邊伸過去，手臂才不會擋住畫面 */
+const sideYaw = () => game.yaw - 1;
 /** 連續挖冰時工具尖端的路徑：c 是第幾下（小數為進度） */
 function digPath(t, a, c, up) { const f = c % 1, y = t.height(a.x, a.z), dip = Math.sin(clamp(f / .75, 0, 1) * Math.PI), d = V(0, 0, 1).applyAxisAngle(UP, faceTo(t.pos)), s = .06 - f * .12; return V(t.pos.x + a.x + d.x * s, y + up + .02 - dip * .05 + (f > .75 ? (f - .75) * .16 : 0), t.pos.z + a.z + d.z * s); }
 /** 挖冰的共同流程：place(點, 插入程度) 擺手，at() 更新冰球位置；回傳大小 */
@@ -217,12 +222,12 @@ function* scoopRight(t) { // 空手徒手挖，或用右手的空湯匙挖
 /** 左手自動去拿湯匙（已經拿著就直接用） */
 function* leftSpoon() { if (game.lspoon) return; yield* wait(.27, () => lh(W.spoons.pos.clone().add(V(0, .03, .05)), ORI.hold, POSE.open, 20)); game.lspoon = spoonTool('L'); W.spoons.out = true; sfx.clack(.4); }
 /** 匙面移到右手那疊東西的上方 */
-function* overTop(h, p0, gap, sec, f) { yield* wait(sec, k => { const e = topPoint(h).add(V(-.012, gap, 0)), q = p0.clone().lerp(e, ease(k)); q.y += Math.sin(k * 3.1) * .05; bowlTo('L', q, (1 - ease(k)) * .6, 18, 0, game.yaw); f && f(k); }); }
+function* overTop(h, p0, gap, sec, f) { yield* wait(sec, k => { const e = topPoint(h).add(V(-.012, gap, 0)), q = p0.clone().lerp(e, ease(k)); q.y += Math.sin(k * 3.1) * .05; bowlTo('L', q, (1 - ease(k)) * .6, 18, 0, sideYaw()); f && f(k); }); }
 function* scoopLeft(t) { // 左手自動拿湯匙挖一球，加到右手的東西上，再把湯匙放回架上
   const h = game.hold; yield* leftSpoon(); const tool = game.lspoon, b = makeBall(t.f); b.scale.setScalar(.001); scene.add(b); const at = r => tool.localToWorld(b.position.set(0, SPOON.h + r * .7, 0)), max = CFG.ballSpoon;
-  const r = yield* digBall(t, b, max, (p, k) => bowlTo('L', p, k, 18, 0, faceTo(t.pos)), at); if (r >= max - .001) hint('湯匙裝滿了'); yield* overTop(h, tool.localToWorld(V(0, SPOON.h, 0)), .035, .36, () => at(r)); yield* wait(.1, k => { const e = topPoint(h).add(V(-.012, .035, 0)); bowlTo('L', e, 0, 22, k, game.yaw); at(r); });
+  const r = yield* digBall(t, b, max, (p, k) => bowlTo('L', p, k, 18, 0, faceTo(t.pos)), at); if (r >= max - .001) hint('湯匙裝滿了'); yield* overTop(h, tool.localToWorld(V(0, SPOON.h, 0)), .035, .36, () => at(r)); yield* wait(.1, k => { const e = topPoint(h).add(V(-.012, .035, 0)); bowlTo('L', e, 0, 22, k, sideYaw()); at(r); });
   scene.remove(b); if (h instanceof Shake) { h.add(t.f, r / .065, b.position); sfx.plop(); } else { h.push({ type: 'ball', f: t.f, r }, b.position); sfx.put(); } game.act.soft = true; // 之後可被下一個動作接手
-  yield* wait(.12, () => bowlTo('L', topPoint(h).add(V(-.05, .06, .02)), 0, 14, 0, game.yaw)); yield* returnSpoon();
+  yield* wait(.12, () => bowlTo('L', topPoint(h).add(V(-.05, .06, .02)), 0, 14, 0, sideYaw())); yield* returnSpoon();
 }
 /** 匙子裡的一小撮配料 */
 function spoonful(k) { const u = new Heap({ r: .026 }, { shadow: false }); u.add(k, TOPS[k].liquid ? 1.5 : Math.min(TOPS[k].pinch, 46)); return u; }
@@ -231,10 +236,10 @@ function* addTop(t) {
   const h = game.hold, T = TOPS[t.k]; game.queued = false; yield* leftSpoon();
   do {
     game.queued = false; const tool = game.lspoon, u = spoonful(t.k); u.g.position.y = SPOON.h - .012; u.g.visible = false; tool.add(u.g); const a = tool.localToWorld(V(0, SPOON.h, 0)); yield* wait(.2, k => { const q = a.clone().lerp(t.pos.clone().add(V(0, .03 - .035 * k, .03 - .03 * k)), ease(k)); bowlTo('L', q, .75, 22, 0, faceTo(t.pos)); }); u.g.visible = true; T.liquid ? sfx.glug() : sfx.scoop(); buzz(8); const f = tool.localToWorld(V(0, SPOON.h, 0)); yield* overTop(h, f, .085, .27);
-    const src = V(), n = Math.round(T.pinch * rr(.85, 1.15)); let sent = 0; yield* wait(.3, (k) => { const e = topPoint(h).add(V(-.012 + Math.sin(k * 26) * .014, .085, Math.cos(k * 19) * .01)); bowlTo('L', e, 0, 24, .4 + k * .6, game.yaw); u.g.scale.setScalar(Math.max(.01, 1 - k)); tool.localToWorld(src.set(0, SPOON.h + .01, 0)); const w = T.liquid ? (k > .4 && !sent ? 1 : 0) : Math.round(n * ease(k)) - sent; if (w > 0) { sent += w; let ok = w; if (!T.liquid && !(h instanceof Shake)) for (let i = 0; i < w; i++) if (rnd() < MISS) { ok--; crumbs.toss(t.k, src, V(rr(-.4, .4), rr(0, .3), rr(-.4, .4))); } if (ok > 0) h instanceof Shake ? h.addTop(t.k, ok, src) : h.sprinkle(t.k, ok, src); if (!T.liquid && rnd() < .5) sfx.clack(.12); } });
+    const src = V(), n = Math.round(T.pinch * rr(.85, 1.15)); let sent = 0; yield* wait(.3, (k) => { const e = topPoint(h).add(V(-.012 + Math.sin(k * 26) * .014, .085, Math.cos(k * 19) * .01)); bowlTo('L', e, 0, 24, .4 + k * .6, sideYaw()); u.g.scale.setScalar(Math.max(.01, 1 - k)); tool.localToWorld(src.set(0, SPOON.h + .01, 0)); const w = T.liquid ? (k > .4 && !sent ? 1 : 0) : Math.round(n * ease(k)) - sent; if (w > 0) { sent += w; let ok = w; if (!T.liquid && !(h instanceof Shake)) for (let i = 0; i < w; i++) if (rnd() < MISS) { ok--; crumbs.toss(t.k, src, V(rr(-.4, .4), rr(0, .3), rr(-.4, .4))); } if (ok > 0) h instanceof Shake ? h.addTop(t.k, ok, src) : h.sprinkle(t.k, ok, src); if (!T.liquid && rnd() < .5) sfx.clack(.12); } });
     tool.remove(u.g); u.dispose(); game.stats.pinch = (game.stats.pinch || 0) + 1;
   } while ((game.held || game.queued) && game.target && game.target.id === 'top_' + t.k && !roof());
-  game.act.soft = true; yield* wait(.1, () => bowlTo('L', topPoint(h).add(V(-.05, .08, .02)), 0, 14, 0, game.yaw)); yield* returnSpoon();
+  game.act.soft = true; yield* wait(.1, () => bowlTo('L', topPoint(h).add(V(-.05, .08, .02)), 0, 14, 0, sideYaw())); yield* returnSpoon();
 }
 /** 空手抓一把（已經抓著同一種就抓更多） */
 function* grab(t) {
@@ -251,8 +256,8 @@ function* putSpoonBack() { yield* wait(.3, () => moveHold(W.spoons.pos.clone().a
 /** 左手拿一件（甜筒、紙杯、湯匙、整份錢）加到最上面 */
 function* addLeft(type, w) {
   if (game.lspoon) yield* returnSpoon(); const h = game.hold, y = game.yaw; yield* wait(.27, () => lh(w.pos.clone().add(V(-.05, .03, .06)), type === 'money' ? ORI.reach : ORI.hold, POSE.open, 20)); let v = 0, m;
-  if (type === 'money') { v = game.tray; game.tray = 0; game.redoTray(); m = moneyPile(v); sfx.coin(); } else { m = type === 'cone' ? makeCone() : type === 'cup' ? makeCup() : makeSpoon(); type === 'spoon' ? W.spoons.out = true : w.take(); sfx.take(); } const g = type === 'cone' ? .118 : type === 'cup' ? .08 : type === 'spoon' ? .07 : 0; scene.add(m); const follow = () => { const p = gripPos('L', type === 'money' ? 'ball' : type); m.position.set(p.x, p.y - g + (type === 'money' ? .01 : 0), p.z); m.rotation.y = game.yaw; }; follow();
-  const p0 = arm.L.pos.clone(), q = type === 'money' ? ORI.palmUp : ORI.hold, ps = type === 'money' ? POSE.cradle : POSE[type]; yield* wait(.36, k => { const e = topPoint(h).add(V(0, g + .03, 0)), qq = yawQ(game.yaw, q, -1), wr = wristFor(type === 'money' ? 'ball' : type, e, qq, -1), p = p0.clone().lerp(wr, ease(k)); p.y += Math.sin(k * 3.1) * .08; Object.assign(O.L, { on: true, p, q: qq, pose: ps, k: 18 }); follow(); });
+  if (type === 'money') { v = game.tray; game.tray = 0; game.redoTray(); m = moneyPile(v); sfx.coin(); } else { m = type === 'cone' ? makeCone() : type === 'cup' ? makeCup() : makeSpoon(); type === 'spoon' ? W.spoons.out = true : w.take(); sfx.take(); } const g = type === 'cone' ? .118 : type === 'cup' ? .08 : type === 'spoon' ? .07 : 0; scene.add(m); const follow = () => { const p = gripPos('L', type === 'money' ? 'ball' : type); m.position.set(p.x, p.y - g + (type === 'money' ? .01 : 0), p.z); m.rotation.y = game.yaw; if (type === 'spoon') m.position.add(V(0, 0, -SPOON.back).applyAxisAngle(UP, game.yaw)); }; follow();
+  const p0 = arm.L.pos.clone(), q = type === 'money' ? ORI.palmUp : holdOri(type), ps = type === 'money' ? POSE.cradle : POSE[type]; yield* wait(.36, k => { const e = topPoint(h).add(V(0, g + .03, type === 'spoon' ? SPOON.back : 0).applyAxisAngle(UP, game.yaw)), qq = yawQ(game.yaw, q, -1), wr = wristFor(type === 'money' ? 'ball' : type, e, qq, -1), p = p0.clone().lerp(wr, ease(k)); p.y += Math.sin(k * 3.1) * .08; Object.assign(O.L, { on: true, p, q: qq, pose: ps, k: 18 }); follow(); });
   scene.remove(m); if (type === 'spoon') W.spoons.out = false; if (h instanceof Shake) { h.addJunk(type, v, m.position); sfx.clack(.6); } else { h.push(type === 'money' ? { type, value: v } : { type: type === 'spoon' ? 'layspoon' : type }, m.position); sfx.put(); if (type === 'money') sfx.coin(); }
   yield* wait(.1, () => { O.L.pose = POSE.open; });
 }
@@ -340,8 +345,8 @@ function fly(f, dt) {
 /** 拆解這包東西：冰的部分與容器 */
 function parts(h) { const ice = [], box = []; if (h.cash) return { ice, box, tops: {} }; if (h instanceof Shake) { const u = h.units; if (u > .05) { if (h.blended) ice.push({ c: mixColor(h.mix), r: .075 * Math.cbrt(u), liquid: true }); else for (const e of [...h.raw, ...h.mix]) ice.push({ c: FLAVOR[e[0]].color, r: .06 * Math.cbrt(e[1]) }); } box.push(['shake']); for (const j of h.junk) if (!j.gone) box.push([j.type, j.value]); } else for (const i of h.items) { if (i.type === 'ball') ice.push({ c: FLAVOR[i.f].color, r: i.r }); else if (i.type === 'soft') { const r = (i.eaten ? Math.cbrt((i.count || 1) / i.soft.count) : 1) * i.soft.equivR; if (r > .01) ice.push({ c: FLAVOR.soft.color, r: Math.max(.03, r), top: true }); } else box.push([i.type === 'layspoon' ? 'spoon' : i.type, i.value]); }   const tops = h.tops || {}; if (tops.jam) ice.push({ c: TOPS.jam.colors[0], r: Math.min(.11, .034 * Math.cbrt(tops.jam)), liquid: true }); return { ice, box, tops }; }
 function toss(type, value, p, v) {
-  const l = type === 'money' ? cash(value).map(k => [makeMoney(k), .012, .03]) : [[type === 'cone' ? makeCone() : type === 'cup' ? makeCup() : type === 'shake' ? makeShakeCup() : makeSpoon(), { cone: CONE.h, cup: CUP.h, shake: SHAKE.h, spoon: SPOON.h }[type], { cone: CONE.r, cup: CUP.r, shake: SHAKE.r, spoon: .03 }[type]]];
-  for (const [m, h, r] of l) { const b = new CANNON.Body({ mass: .15, linearDamping: .15, angularDamping: .3, allowSleep: true, sleepSpeedLimit: .15, sleepTimeLimit: .5, collisionFilterGroup: 2, collisionFilterMask: 1 }); b.addShape(type === 'cone' ? new CANNON.Cylinder(r, .014, h, 9) : type === 'cup' || type === 'shake' ? new CANNON.Cylinder(r, r * .75, h, 9) : new CANNON.Box(new CANNON.Vec3(type === 'spoon' ? .025 : r, h / 2, r))); b.position.set(p.x + rr(-.03, .03), Math.max(.08, p.y + rr(-.02, .03)), p.z + rr(-.03, .03)); b.velocity.set(v.x + rr(-1, 1), v.y + rr(.4, 1.6), v.z + rr(-1, 1)); b.angularVelocity.set(rr(-9, 9), rr(-4, 4), rr(-9, 9)); W.phys.addBody(b); const g = new THREE.Group(); m.position.y = -h / 2; g.add(m); scene.add(g); game.loose.push({ g, b, type }); }
+  const l = type === 'money' ? cash(value).map(k => [makeMoney(k), .012, .03]) : [[type === 'cone' ? makeCone() : type === 'cup' ? makeCup() : type === 'shake' ? makeShakeCup() : layingSpoon(), { cone: CONE.h, cup: CUP.h, shake: SHAKE.h, spoon: .036 }[type], { cone: CONE.r, cup: CUP.r, shake: SHAKE.r, spoon: .03 }[type]]];
+  for (const [m, h, r] of l) { const b = new CANNON.Body({ mass: .15, linearDamping: .15, angularDamping: .3, allowSleep: true, sleepSpeedLimit: .15, sleepTimeLimit: .5, collisionFilterGroup: 2, collisionFilterMask: 1 }); b.addShape(type === 'cone' ? new CANNON.Cylinder(r, .014, h, 9) : type === 'cup' || type === 'shake' ? new CANNON.Cylinder(r, r * .75, h, 9) : new CANNON.Box(new CANNON.Vec3(type === 'spoon' ? .034 : r, h / 2, type === 'spoon' ? .13 : r))); b.position.set(p.x + rr(-.03, .03), Math.max(.08, p.y + rr(-.02, .03)), p.z + rr(-.03, .03)); b.velocity.set(v.x + rr(-1, 1), v.y + rr(.4, 1.6), v.z + rr(-1, 1)); type === 'spoon' ? b.angularVelocity.set(rr(-2, 2), rr(-7, 7), rr(-2, 2)) : b.angularVelocity.set(rr(-9, 9), rr(-4, 4), rr(-9, 9)); W.phys.addBody(b); const g = new THREE.Group(); m.position.y = -h / 2; g.add(m); scene.add(g); game.loose.push({ g, b, type }); }
   let n = game.loose.filter(o => !o.fade).length; for (const o of game.loose) if (n > CFG.loose && !o.fade) { o.fade = 1; n--; }
 }
 /** 配料顆粒：一部分黏在打到的地方，其他噴開掉滿地 */
@@ -388,7 +393,7 @@ function step(real) {
   if (game.charge >= 0) { game.charge += dt; } $('smash').firstElementChild.style.setProperty('--p', game.charge > .08 ? Math.min(100, game.charge * 100) + '%' : '0%'); if (tip.t > 0 && (tip.t -= dt) <= 0) $('tip').classList.remove('on');
   walk(dt); game.shk = damp(game.shk, 0, 9, dt); const t = game.time * 60; cam.position.set(P.x + Math.sin(t * 1.3) * game.shk, CFG.eye + Math.abs(Math.sin(game.bob)) * .012 + Math.sin(t * 1.7) * game.shk, P.z + Math.cos(t * 1.1) * game.shk); cam.rotation.set(game.pitch, game.yaw, Math.sin(t * .9) * game.shk * .5, 'YXZ'); cam.updateMatrixWorld(true); cam.getWorldDirection(look);
   O.R.on = O.L.on = false; if (game.act) { const r = game.act.g.next(dt); if (r.done) game.act = null; }
-  for (const s of ['R', 'L']) { const o = O[s], g = s === 'R' ? 1 : -1; if (!o.on) { const h = s === 'R' && game.hold; o.p = rest(s); const ty = h ? gt() : 0; if (game.purse && game.purse.side === s && !h) { o.q = yawQ(game.yaw, ORI.palmUp, g); o.pose = POSE.money; o.p.y += .06; } else if (h) { o.q = yawQ(game.yaw, ty === 'ball' ? ORI.palmUp : ORI.hold, g); o.pose = ty === 'ball' ? POSE.cradle : ty === 'shake' ? POSE.cup : POSE[ty]; if (ty === 'ball') o.p.y -= .02; } else { o.q = yawQ(game.yaw, ORI.thumbUp, g); o.pose = POSE.empty; } o.k = 13; if (game.charge > .08 && (h || (!game.hold && game.purse && game.purse.side === s))) { const c = Math.min(1, game.charge); o.p.add(V(.05 * c, .05 * c + Math.sin(t) * .004 * c, .17 * c).applyAxisAngle(UP, game.yaw)); } } const sd = V(g * .2, -.32, .17).applyAxisAngle(UP, game.yaw).add(cam.position); if (o.k < 30 && !game.warm) { arm[s].pos.copy(o.p); arm[s].quat.copy(o.q); } else { arm[s].pos.x += game.vx * dt; arm[s].pos.z += game.vz * dt; } arm[s].update(dt, sd, o.p, o.q, o.pose, o.k); arm[s].root.updateMatrixWorld(true); } game.warm = true;
+  for (const s of ['R', 'L']) { const o = O[s], g = s === 'R' ? 1 : -1; if (!o.on) { const h = s === 'R' && game.hold; o.p = rest(s); const ty = h ? gt() : 0; if (game.purse && game.purse.side === s && !h) { o.q = yawQ(game.yaw, ORI.palmUp, g); o.pose = POSE.money; o.p.y += .06; } else if (h) { o.q = yawQ(game.yaw, holdOri(ty), g); o.pose = ty === 'ball' ? POSE.cradle : ty === 'shake' ? POSE.cup : POSE[ty]; if (ty === 'ball') o.p.y -= .02; } else { o.q = yawQ(game.yaw, ORI.thumbUp, g); o.pose = POSE.empty; } o.k = 13; if (game.charge > .08 && (h || (!game.hold && game.purse && game.purse.side === s))) { const c = Math.min(1, game.charge); o.p.add(V(.05 * c, .05 * c + Math.sin(t) * .004 * c, .17 * c).applyAxisAngle(UP, game.yaw)); } } const sd = V(g * .2, -.32, .17).applyAxisAngle(UP, game.yaw).add(cam.position); if (o.k < 30 && !game.warm) { arm[s].pos.copy(o.p); arm[s].quat.copy(o.q); } else { arm[s].pos.x += game.vx * dt; arm[s].pos.z += game.vz * dt; } arm[s].update(dt, sd, o.p, o.q, o.pose, o.k); arm[s].root.updateMatrixWorld(true); } game.warm = true;
   if (game.hold) { carryHold(dt); if (game.robK != null) { game.hold.root.position.lerpVectors(game.robFrom, game.hold.root.position.clone(), ease(game.robK)); } const s = game.hold.soft; if (s && !W.machine.on) feedSoft(s.soft, game.hold, dt); }
   if (game.mcup) { const m = game.mcup; m.root.position.copy(W.shake.cup); m.root.rotation.y = W.shake.g.rotation.y; if (m.root.scale.x < 1) m.root.scale.setScalar(Math.min(1, m.root.scale.x + dt * 1.5)); m.update(dt); } else if ((game.cupT -= dt) <= 0) { game.mcup = new Shake(); game.mcup.root.scale.setScalar(.02); }
   W.door.want = game.customers.some(c => Math.hypot(c.pos.x, c.pos.z - ROOM.z0) < 1.6) || (P.z < ROOM.z0 + 1.1 && Math.abs(P.x) < 1) ? 1 : 0; W.update(dt);

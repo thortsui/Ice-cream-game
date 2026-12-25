@@ -15,3 +15,14 @@
 4. `MODTOOLS=<套件資料夾> node tools/pack_assets.mjs <key…>`：接上節點、壓縮成 `assets/models/`，並更新 `manifest.json`。
 
 只改節點位置或壓縮設定時，從第 4 步開始就好。
+
+## 客人（貼圖臉版）
+
+`raw/people/` 的 8 個檔案不是用 `icecream_shop.py` 做的，而是用素材庫的分類檔加上貼圖臉設定另外建的（素材庫只讀不改）：
+
+1. `python -X utf8 tools/models/people_face.py <工作資料夾>`：複製分類檔與工具，並印出要在 Blender MCP 執行的程式。
+2. 在 Blender MCP 執行印出來的程式，一類做完再送下一類。
+3. `MODTOOLS=<資料夾> node tools/models/people_face.mjs <工作資料夾>`：壓縮後放進 `raw/people/`。
+4. `MODTOOLS=<資料夾> node tools/pack_assets.mjs cust_01 … cust_08`
+
+素材庫正式換成貼圖臉後，拿掉 `pack_assets.mjs` 裡各客人的 `raw`，就會直接用素材庫的檔案。

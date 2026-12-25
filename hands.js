@@ -30,8 +30,7 @@ export const ORI = {
   hold: Q(.05, .25, -Math.PI / 2),
   dig: Q(-1.35, .1, .1),                 // 手指朝下插入
   palmUp: Q(.25, .15, -Math.PI + .15),   // 掌心轉向上
-  spoon: Q(-.1, .35, -1.15),
-  spoonDig: Q(-.75, .2, -1.9),
+  spoon: Q(-.6, 0, 0).multiply(Q(.05, .25, -Math.PI / 2)),   // 握湯匙：拳頭往前傾，柄朝前上方
   reach: Q(-.25, .1, -.5),
 };
 export const mirrorQ = q => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);

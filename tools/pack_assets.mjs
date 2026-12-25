@@ -4,6 +4,7 @@
 //   MODTOOLS=<資料夾> node tools/pack_assets.mjs [key…]
 // 想先試跑、不覆蓋遊戲正在用的檔案，加 OUT_DIR=<別的資料夾>。
 // 只給部分 key 時，只重做那幾個，manifest 其他項目保留。
+// 客人是貼圖臉版，來自 tools/models/raw/people/（重建方式同樣看 tools/models/README.md）；素材庫正式版換成貼圖臉後，拿掉 LIST 的 raw 就會直接用素材庫的。
 // 素材庫沒有的（奶昔機、紙杯、錢、霜淇淋機…）來自 tools/models/raw/，重建方式看 tools/models/README.md。
 import fs from 'fs'; import path from 'path'; import {createRequire} from 'module'; import {pathToFileURL} from 'url';
 const ROOT=path.resolve(import.meta.dirname,'..'),LIB=path.resolve(ROOT,'../3D Model/glb'),OUT=process.env.OUT_DIR?path.resolve(process.env.OUT_DIR):ROOT+'/assets/models',RAW=ROOT+'/tools/models/raw';
@@ -15,7 +16,7 @@ const draco=(await imp('draco3dgltf')).default,{MeshoptSimplifier,MeshoptEncoder
 MeshoptSimplifier.useExperimentalFeatures=true;await MeshoptSimplifier.ready;await MeshoptEncoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule(),'meshopt.encoder':MeshoptEncoder});
 
-const PERSON={person:1,target:8600};
+const PERSON={person:1,target:6900,note:''},FACE='貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。';
 // drop(材質, 下界, 上界, 面數)：回傳 true 就拆掉這個零件。dropBones：拆掉掛在這些骨頭上的東西（手上的道具、地墊）。
 const LIST={
   register:{src:'state_shop/state_shop_register_open',label:'黃銅收銀機',ratio:.6,close:{drawer:[0,0,-.17]},
@@ -38,19 +39,19 @@ const LIST={
   deco_pilea:{src:'flower/flower_pot_pilea',label:'笑臉陶盆鏡面草',ratio:.6,note:'放桌上的小盆栽。'},
   deco_shelf:{src:'storage/storage_shelf_wall',label:'牆上層板',ratio:.9,drop:(m,lo,hi)=>hi[2]<-.07||hi[0]-lo[0]>.8,note:'拆掉原本的牆板，直接貼牆；書和小物顏色偏鮮豔。'},
   deco_cone:{src:'food_sweet/fs_gelato_cone',label:'雙球冰淇淋模型',ratio:.7,note:'高彩度，可放大當招牌擺飾；當環境物件會搶過真的冰淇淋，請少量使用。'},
-  cust_01:{...PERSON,src:'people_modern/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',dropBones:/^bag/},
-  cust_02:{...PERSON,src:'people_modern/people_modern_trash_uncle',label:'白汗衫大叔',dropBones:/^bag/},
-  cust_03:{...PERSON,src:'people_modern/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
-  cust_04:{...PERSON,src:'people_modern/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
-  cust_05:{...PERSON,src:'people_modern/people_modern_chic_grandma',label:'銀髮奶奶',dropBones:/^bag/,note:'外套是彩色拼布，彩度偏高。'},
-  cust_06:{...PERSON,src:'people_elder/people_elder_netbag',label:'吊帶褲爺爺',dropBones:/^(leek|prop|net)/},
-  cust_07:{...PERSON,src:'people_kid/people_kid_exam38',label:'白上衣國中男生',dropBones:/^prop/},
-  cust_08:{...PERSON,src:'people_kid/people_kid_newglasses',label:'紅眼鏡女孩',dropBones:/^(prop|stage)/},
+  cust_01:{...PERSON,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',part:{fur:1.5,skin:1},dropBones:/^bag/},
+  cust_02:{...PERSON,src:'people_modern/people_modern_trash_uncle',raw:'people/people_modern_trash_uncle',label:'白汗衫大叔',tuck:[.548,.16],part:{fur:2},dropBones:/^bag/},
+  cust_03:{...PERSON,src:'people_modern/people_modern_grocery_mom',raw:'people/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
+  cust_04:{...PERSON,src:'people_modern/people_modern_sign_language',raw:'people/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
+  cust_05:{...PERSON,src:'people_modern/people_modern_chic_grandma',raw:'people/people_modern_chic_grandma',label:'銀髮奶奶',part:{gloss:2.2},dropBones:/^bag/,note:'外套是彩色拼布，彩度偏高。'},
+  cust_06:{...PERSON,src:'people_elder/people_elder_netbag',raw:'people/people_elder_netbag',label:'吊帶褲爺爺',tuck:[.655,.14],part:{fur:1.5},dropBones:/^(leek|prop|net)/},
+  cust_07:{...PERSON,src:'people_kid/people_kid_exam38',raw:'people/people_kid_exam38',label:'白上衣國中男生',tuck:[.65,.12],hem:.65,dropBones:/^prop/},
+  cust_08:{...PERSON,src:'people_kid/people_kid_newglasses',raw:'people/people_kid_newglasses',label:'紅眼鏡女孩',tuck:[.448,.12],hem:.448,dropBones:/^(prop|stage)/},
   // ---- 自製（own）：parts＝另外的獨立節點 {節點名:[原始檔,位置]}，nodes＝空節點 {名稱:[x,y,z] 或 [x,y,z,rx,ry,rz 角度]}，座標是 Y 朝上、正面 +Z ----
   shake_machine:{own:1,label:'復古奶昔機',parts:{spindle:['shake_machine__spindle',[0,.008,.075]]},nodes:{cup_anchor:[0,.072,.075]},note:'spindle 繞 Y 軸轉。奶昔杯的原點放到 cup_anchor，攪拌棒會剛好伸進杯裡。'},
   shake_cup:{own:1,label:'玻璃金屬奶昔杯',nodes:{inner_bottom:[0,.0255,0],inner_top:[0,.226,0]},alpha:.26,extra:{innerRadius:[.043,.0575]},note:'杯身玻璃半透明，看得到內容物；innerRadius 是內部底與頂的半徑。'},
   cup:{own:1,label:'空紙杯',nodes:{inner_bottom:[0,.0105,0],inner_top:[0,.154,0]},extra:{innerRadius:[.04,.055],nestStep:.03},note:'nestStep 是互相套疊時每個往上移的距離（模型公尺）。'},
-  spoon:{own:1,label:'挖冰湯匙',nodes:{grip:[0,.0255,-.067],bowl:[0,.0034,.0893]},note:'平放：匙面朝上，匙頭朝 +Z，握柄朝 -Z。bowl 在匙面凹底。'},
+  spoon:{own:1,label:'挖冰湯匙',nodes:{grip:[0,.0344,-.067],bowl:[0,.0034,.0893]},note:'2026-12-26 重做：柄直、匙面深凹。平放：匙面朝上，匙頭朝 +Z，握柄朝 -Z。bowl 在匙面凹底。'},
   trash_bin:{own:1,label:'木條垃圾桶',parts:{lid:['trash_bin__lid',[0,.735,-.205]]},nodes:{inner_bottom:[0,.036,0],inner_top:[0,.70,0]},extra:{innerRadius:[.172,.196],lidOpen:-1.35},note:'lid 轉軸在後方，lid.rotation.x＝lidOpen 就全開，0 是關。'},
   coin_50:{own:1,label:'玩具硬幣 50',tex:128,note:'平放，兩面都有數字。'},
   coin_10:{own:1,label:'玩具硬幣 10',tex:128,note:'平放，兩面都有數字。'},
@@ -77,6 +78,14 @@ function components(p){ // 用位置相同的頂點相連，切成一個個零�
   for(let i=0;i<I.length;i+=3)C[f(I[i])].t++;
   return i=>C[f(i)];
 }
+// 褲腰藏在上衣裡的那一段往內縮，彎腰、跌倒或減面後才不會從上衣穿出來。h＝開始縮的高度，k＝縮的比例
+function tuck(d,h,k){for(const p of d.getRoot().listMeshes().flatMap(m=>m.listPrimitives())){if(p.getMaterial().getName()!=='cloth')continue;const c=components(p),P=p.getAttribute('POSITION'),S=new Map();
+  for(let i=0;i<P.getCount();i++){const x=c(i);if(x.t<1200||x.lo[1]>.4||x.hi[1]>h+.2)continue;const v=P.getElement(i,[]);if(v[1]>h){const a=S.get(x)||[0,0,0];a[0]+=v[0];a[1]+=v[2];a[2]++;S.set(x,a)}}
+  for(let i=0;i<P.getCount();i++){const a=S.get(c(i));if(!a)continue;const v=P.getElement(i,[]),t=Math.min(1,Math.max(0,(v[1]-h)/.035)),q=1-k*t*t*(3-2*t);v[0]=a[0]/a[2]+(v[0]-a[0]/a[2])*q;v[2]=a[1]/a[2]+(v[2]-a[1]/a[2])*q;P.setElement(i,v)}}}
+// 上衣分成上下兩片時，下片藏在裡面的那段烘得很暗，彎腰就露出黑邊；改成和外面同色。h＝上片下緣的高度
+function hem(d,h){for(const p of d.getRoot().listMeshes().flatMap(m=>m.listPrimitives())){if(p.getMaterial().getName()!=='cloth')continue;const c=components(p),P=p.getAttribute('POSITION'),C=p.getAttribute('COLOR_0'),ok=x=>x.t>700&&x.lo[1]>.4&&x.lo[1]<h-.01&&x.hi[1]<h+.2,s=[0,0,0,0];
+  for(let i=0;i<P.getCount();i++){const y=P.getElement(i,[])[1];if(ok(c(i))&&y<h-.005&&y>h-.03){C.getElement(i,[]).slice(0,3).forEach((v,k)=>s[k]+=v);s[3]++}}
+  for(let i=0;i<P.getCount();i++){if(!s[3]||!ok(c(i)))continue;const y=P.getElement(i,[])[1],t=Math.min(1,Math.max(0,(y-h+.02)/.02)),v=C.getElement(i,[]);for(let k=0;k<3;k++)v[k]+=(Math.max(v[k],s[k]/s[3])-v[k])*t;C.setElement(i,v)}}}
 function strip(d,keep){for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives()){const k=keep(p),I=p.getIndices().getArray(),o=[];
   for(let i=0;i<I.length;i+=3)if(k(I[i],I[i+1],I[i+2]))o.push(I[i],I[i+1],I[i+2]);
   if(!o.length){m.removePrimitive(p);p.dispose()}else p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(d.getRoot().listBuffers()[0]))}}
@@ -97,15 +106,18 @@ function bounds(d){const lo=[9e9,9e9,9e9],hi=[-9e9,-9e9,-9e9],v=new T.Vector3(),
         [r.x,r.y,r.z].forEach((c,k)=>{lo[k]=Math.min(lo[k],c);hi[k]=Math.max(hi[k],c)})}}}
   return {lo,hi}}
 
-// 減面：把法線和頂點色一起算進誤差，臉部（頭骨上非頭髮的部分）整個鎖住，不然五官和膚色會糊掉
-function simplify(d,ratio,error,skin){for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives()){
-  const P=p.getAttribute('POSITION'),N=p.getAttribute('NORMAL'),C=p.getAttribute('COLOR_0'),n=P.getCount(),pos=new Float32Array(n*3),at=new Float32Array(n*6),lock=new Uint8Array(n),I=new Uint32Array(p.getIndices().getArray());
-  const head=skin&&!/fur/.test(p.getMaterial().getName())?skin.listJoints().findIndex(j=>j.getName()==='head'):-1,ji=p.getAttribute('JOINTS_0'),wi=p.getAttribute('WEIGHTS_0');
-  for(let i=0;i<n;i++){pos.set(P.getElement(i,[]),i*3);if(N)at.set(N.getElement(i,[]),i*6);if(C)at.set(C.getElement(i,[]).slice(0,3),i*6+3);
-    if(head>=0){const a=ji.getElement(i,[]),w=wi.getElement(i,[]);for(let k=0;k<4;k++)if(a[k]===head&&w[k]>.5)lock[i]=1}}
-  const [o]=MeshoptSimplifier.simplifyWithAttributes(I,pos,3,at,6,[.4,.4,.4,1,1,1],lock,Math.floor(I.length*ratio/3)*3,error,[]);
-  if(o.length)p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(d.getRoot().listBuffers()[0]));
-  F.compactPrimitive(p)}}
+// 減面：把法線、頂點色和貼圖座標一起算進誤差。貼圖臉（材質 skin）五官畫在貼圖上，座標不歪就不會糊，所以不必鎖住整顆頭。
+// 客人給 target（總面數）：頭上的小零件（眼鏡、助聽器、鼻子、耳朵）近看最明顯，分到比較多面，衣服分少一點；part 可逐件指定各材質的比重。
+function simplify(d,ratio,error,skin,target,part={}){
+  const L=d.getRoot().listMeshes().flatMap(m=>m.listPrimitives()),J=skin&&target?skin.listJoints().findIndex(j=>j.getName()==='head'):-1;
+  const T0=L.map(p=>p.getIndices().getCount()/3),hw=L.map(p=>{const n=p.getAttribute('POSITION').getCount(),h=new Uint8Array(n);if(J<0||/^fur/.test(p.getMaterial().getName()))return h;const a=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0');for(let i=0;i<n;i++){const b=a.getElement(i,[]),c=w.getElement(i,[]);if(b.some((x,k)=>x===J&&c[k]>.5))h[i]=1}return h});
+  const f=L.map((p,k)=>part[p.getMaterial().getName()]??(/^skin/.test(p.getMaterial().getName())?1.3:hw[k].reduce((x,y)=>x+y,0)>hw[k].length*.3?1.9:/^fur/.test(p.getMaterial().getName())?1:.75));
+  const run=(p,k,r)=>{const P=p.getAttribute('POSITION'),N=p.getAttribute('NORMAL'),C=p.getAttribute('COLOR_0'),U=J>=0&&/^skin/.test(p.getMaterial().getName())?p.getAttribute('TEXCOORD_0'):null,n=P.getCount(),q=U?8:6,pos=new Float32Array(n*3),at=new Float32Array(n*q),I=new Uint32Array(p.getIndices().getArray());
+    for(let i=0;i<n;i++){pos.set(P.getElement(i,[]),i*3);const h=hw[k][i]?2.5:1;if(N)at.set(N.getElement(i,[]).map(v=>v*h),i*q);if(C)at.set(C.getElement(i,[]).slice(0,3),i*q+3);if(U)at.set(U.getElement(i,[]).map(v=>v*h),i*q+6)}
+    return MeshoptSimplifier.simplifyWithAttributes(I,pos,3,at,q,[.4,.4,.4,1,1,1,1,1].slice(0,q),null,Math.max(3,Math.floor(I.length*r/3)*3),error,[])[0]};
+  let R=T0.map(()=>ratio),out;const sum=o=>o.reduce((a,b)=>a+b.length/3,0);
+  if(target){const all=T0.reduce((a,b)=>a+b,0);let k=target/all;for(let i=0;i<8;i++){R=f.map(x=>Math.min(1,x*k));out=L.map((p,j)=>run(p,j,R[j]));const s=sum(out);if(s<=target&&s>target*.985)break;k*=target/s}}else out=L.map((p,j)=>run(p,j,R[j]));
+  L.forEach((p,j)=>{if(out[j].length)p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(out[j])).setBuffer(d.getRoot().listBuffers()[0]));F.compactPrimitive(p)})}
 
 async function packOwn(key,o){ // 自製模型：原點、比例在建模時就定好，只接節點與壓縮
   const {Logger}=await imp('@gltf-transform/core'),d=await io.read(`${RAW}/${key}.glb`),r=d.getRoot(),sc=r.listScenes()[0];d.setLogger(new Logger(Logger.Verbosity.ERROR));
@@ -126,31 +138,32 @@ fs.mkdirSync(OUT,{recursive:true});let total=0;
 for(const [key,o] of Object.entries(LIST)){
   if(only.length&&!only.includes(key))continue;
   if(o.own){await packOwn(key,o);continue}
-  const {Logger}=await imp('@gltf-transform/core'),d=await io.read(`${LIB}/${o.src}.glb`),r=d.getRoot();d.setLogger(new Logger(Logger.Verbosity.ERROR));
+  const {Logger}=await imp('@gltf-transform/core'),d=await io.read(o.raw?`${RAW}/${o.raw}.glb`:`${LIB}/${o.src}.glb`),r=d.getRoot();d.setLogger(new Logger(Logger.Verbosity.ERROR));
   r.listExtensionsUsed().filter(e=>/draco/i.test(e.extensionName)).forEach(e=>e.dispose());
   if(o.drop)strip(d,p=>{const c=components(p),m=p.getMaterial().getName();return i=>{const x=c(i);return !o.drop(m,x.lo,x.hi,x.t)}});
   const skin=r.listSkins()[0],B={};if(skin)for(const j of skin.listJoints())B[j.getName()]=j;
   if(o.dropBones)strip(d,p=>{const j=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0'),J=skin.listJoints();const bad=i=>{const a=j.getElement(i,[]),b=w.getElement(i,[]);let k=0;for(let q=1;q<4;q++)if(b[q]>b[k])k=q;return o.dropBones.test(J[a[k]].getName())};return (a,b,c)=>!(bad(a)&&bad(b)&&bad(c))});
+  if(o.tuck)tuck(d,...o.tuck);if(o.hem)hem(d,o.hem);
   if(o.close)for(const [b,t] of Object.entries(o.close))B[b].setTranslation(B[b].getTranslation().map((x,i)=>x+t[i]));
   if(o.person)neutral(B);
   for(const [a,b] of Object.entries(o.rename||{}))B[a].setName(b);
   await d.transform(F.prune({keepLeaves:true}),F.weld());
   const count=()=>r.listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+p.getIndices().getCount()/3,0);
-  simplify(d,o.target?Math.min(1,o.target/count()):o.ratio,o.person?.02:.004,skin);await d.transform(F.prune({keepLeaves:true}));
+  simplify(d,o.ratio,o.person?.15:.004,skin,o.target,o.part);await d.transform(F.prune({keepLeaves:true}));
   // 縮放並把原點移到底部中心：外面包一層節點，骨架才不會壞
   const b=bounds(d),s=o.scale||[1,1,1],sc=r.getDefaultScene()||r.listScenes()[0],pivot=d.createNode('pivot').setScale(s);
   const cx=o.person?wpos(B.hips).x:(b.lo[0]+b.hi[0])/2,cz=o.person?wpos(B.hips).z:(b.lo[2]+b.hi[2])/2;
   pivot.setTranslation([-cx*s[0],-b.lo[1]*s[1],-cz*s[2]]);
   for(const c of sc.listChildren()){sc.removeChild(c);pivot.addChild(c)}sc.addChild(pivot);
   for(const [n,t] of Object.entries(o.nodes||{}))pivot.addChild(d.createNode(n).setTranslation(t));
-  await d.transform(F.prune({keepLeaves:true}),F.textureCompress({encoder:sharp,targetFormat:'webp',quality:82}),F.meshopt({encoder:MeshoptEncoder,level:'medium',quantizeTexcoord:12}));
+  await d.transform(F.prune({keepLeaves:true}),...(o.person?[F.textureCompress({encoder:sharp,targetFormat:'webp',quality:92,pattern:/^face/}),F.textureCompress({encoder:sharp,targetFormat:'webp',quality:80,pattern:/^(?!face)/})]:[F.textureCompress({encoder:sharp,targetFormat:'webp',quality:82})]),F.meshopt({encoder:MeshoptEncoder,level:'medium',quantizeTexcoord:12}));
   const buf=await io.writeBinary(d);fs.writeFileSync(`${OUT}/${key}.glb`,buf);total+=buf.length;
   const tris=count();
   const e={file:key+'.glb',source:o.src,label:o.label,size:b.hi.map((h,i)=>+((h-b.lo[i])*s[i]).toFixed(3)),rotY:o.rotY||0,tris};
   if(o.person){e.bones={};for(const n of BONES)for(const k of B[n]?[n]:[n+'.L',n+'.R'])if(B[k])e.bones[k.replace('.','')]=k}
   else if(skin)e.joints=skin.listJoints().map(j=>j.getName());
   if(o.nodes)e.nodes=[...Object.values(o.rename||{}),...Object.keys(o.nodes)];
-  e.note=o.note||'';man[key]=e;done.push(key);
+  e.note=(o.raw?FACE:'')+(o.note||'');man[key]=e;done.push(key);
   console.log(key.padEnd(14),(buf.length/1024|0)+'KB',tris+'面',e.size.join('×'),r.listMaterials().length+'材質');
 }
 // 寫入前重讀一次，只更新這次做的 key，避免蓋掉別人剛改的；先寫暫存檔再改名
