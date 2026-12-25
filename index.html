@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#cbbfa9">
+<title>黏土冰淇淋店</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M9 15l7 15 7-15z' fill='%23c99a5b'/><circle cx='16' cy='11' r='9' fill='%23ff5f8d'/></svg>">
+<style>
+:root{--l:env(safe-area-inset-left);--r:env(safe-area-inset-right);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#cbbfa9;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#4c3b2f}
+body{position:fixed;inset:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.clay{position:absolute;border:0;background:#f3eadb;color:#4c3b2f;box-shadow:inset 0 -4px 0 #0002,inset 0 3px 0 #fff9,0 3px 8px #0003;font:inherit;font-weight:700}
+#cash{left:calc(14px + var(--l));top:calc(12px + var(--t));padding:7px 16px 9px;border-radius:18px;font-size:23px;font-variant-numeric:tabular-nums}
+#cash.up{animation:pop .45s}@keyframes pop{40%{transform:scale(1.18)}}
+#sens{right:calc(14px + var(--r));top:calc(12px + var(--t));padding:8px 13px 10px;border-radius:16px;font-size:14px;cursor:pointer}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;pointer-events:none;--c:#fff}
+#cross:before,#cross:after{content:"";position:absolute;background:var(--c);border-radius:2px;box-shadow:0 0 3px #0008;transition:background .12s}
+#cross:before{left:10px;top:0;width:2.5px;height:22px}#cross:after{top:10px;left:0;height:2.5px;width:22px}
+#cross.on{--c:#ffd23e}
+#stick{position:absolute;left:calc(22px + var(--l));bottom:calc(26px + var(--b));width:124px;height:124px;border-radius:50%;background:#fff3;border:3px solid #fff8;box-shadow:0 2px 8px #0002}
+#nub{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#f3eadb;box-shadow:inset 0 -4px 0 #0002,inset 0 3px 0 #fff9,0 2px 6px #0004}
+.btn{right:calc(20px + var(--r));width:96px;height:96px;border-radius:50%;font-size:17px;line-height:1.2;padding:6px;cursor:pointer;transition:transform .08s,background .15s,opacity .15s}
+.btn.down{transform:scale(.93)}
+#act{bottom:calc(134px + var(--b));opacity:.75}#act.on{background:#ffdc68;opacity:1}
+#smash{bottom:calc(26px + var(--b));background:#e7a08f}
+#smash i{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffd23e var(--p,0%),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 87%,#000 88%);mask:radial-gradient(closest-side,#0000 87%,#000 88%)}
+#tip{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);padding:8px 15px;border-radius:14px;background:#3d3129d9;color:#fff8ea;font-size:16px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .22s;pointer-events:none}
+#tip.on{opacity:1}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#d9cdb8;text-align:center;padding:24px;transition:opacity .5s}
+#load h1{margin:0;font-size:32px}#load p{margin:0;font-size:16px;line-height:1.7;max-width:22em}#bar{width:210px;height:14px;border-radius:9px;background:#0002;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#e58a7c;border-radius:9px;transition:width .25s}
+#load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
+@media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
+</head>
+<body>
+<div id="cash" class="clay">$0</div>
+<button id="sens" class="clay">靈敏度 中</button>
+<div id="cross"></div><div id="tip"></div>
+<div id="stick"><div id="nub"></div></div>
+<button id="act" class="clay btn">互動</button>
+<button id="smash" class="clay btn"><i></i>砸</button>
+<div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
+<script>
+window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
+window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
+document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
+['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
+</script>
+<script type="module" src="game.js" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+</body>
+</html>

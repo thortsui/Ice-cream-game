@@ -1,0 +1,89 @@
+// 手與手臂：距離場建模、骨架手指、雙骨手臂反向運動
+import * as THREE from 'three';
+import { meshSDF, smin, capsule, box } from './sdf.js';
+import { mat, V, damp } from './kit.js';
+
+// 右手的骨架尺寸（公尺）。手指朝 -Z、掌心朝 -Y、拇指在 -X；左手把 X 反過來
+const FING = [
+  { p: [-.031, .001, -.083], fan: .13, l: [.036, .024, .02], r: [.0104, .0097, .0088] },
+  { p: [-.0105, .003, -.088], fan: .03, l: [.040, .027, .021], r: [.0106, .0099, .009] },
+  { p: [.0105, .002, -.085], fan: -.06, l: [.037, .025, .021], r: [.0102, .0095, .0087] },
+  { p: [.0305, -.001, -.076], fan: -.17, l: [.029, .019, .018], r: [.0092, .0086, .008] }];
+const TH = { p: [-.026, -.006, -.022], d: [-.62, -.22, -.75], to: [.75, -.62, -.1], l: [.040, .031, .025], r: [.0145, .0122, .0106] };
+
+// 手勢：四指三節彎曲、拇指三節彎曲
+const f4 = (a, b, c, k = 0) => [0, 1, 2, 3].map(i => [a + k * i, b + k * i, c]);
+export const POSE = {
+  empty: { f: f4(.1, .2, .14, .05), t: [-.05, .1, .1] },
+  open: { f: f4(.06, .1, .06, .02), t: [-.1, .05, .05] },
+  scoop: { f: f4(.3, .36, .26), t: [.3, .15, .1] },
+  cradle: { f: f4(.42, .4, .3), t: [.05, .15, .15] },
+  cone: { f: f4(.78, .82, .5, .06), t: [.72, .42, .3] },
+  cup: { f: f4(.5, .66, .46, .05), t: [.6, .3, .25] },
+  spoon: { f: f4(1.18, 1.3, .8, .04), t: [.85, .7, .4] },
+  money: { f: f4(.02, .04, .03, .03), t: [-.15, .02, .02] },
+};
+const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
+// 手掌方向（右手，相對於身體面向）；左手取鏡像
+export const ORI = {
+  thumbUp: Q(.12, .12, -Math.PI / 2),    // 拇指朝上、掌心朝左
+  hold: Q(.05, .25, -Math.PI / 2),
+  dig: Q(-1.35, .1, .1),                 // 手指朝下插入
+  palmUp: Q(.25, .15, -Math.PI + .15),   // 掌心轉向上
+  spoon: Q(-.1, .35, -1.15),
+  spoonDig: Q(-.75, .2, -1.9),
+  reach: Q(-.25, .1, -.5),
+};
+export const mirrorQ = q => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
+
+function buildHand(side) {
+  const m = p => [p[0] * side, p[1], p[2]], bones = [], segs = [];
+  const root = new THREE.Bone(); bones.push(root); segs.push({ palm: true });
+  const fingers = FING.map((F, fi) => {
+    const dir = V(-Math.sin(F.fan) * side, 0, -Math.cos(F.fan)), q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), F.fan * side), chain = []; let par = root, pos = V(...m(F.p));
+    F.l.forEach((l, i) => { const b = new THREE.Bone(); if (i) b.position.set(0, 0, -F.l[i - 1]); else { b.position.copy(pos); b.quaternion.copy(q); } par.add(b); par = b; bones.push(b); chain.push(b); const e = pos.clone().addScaledVector(dir, l); segs.push({ f: fi, i, a: pos.toArray(), b: e.toArray(), ra: F.r[i], rb: F.r[i + 1] || F.r[i] * .9 }); pos = e; });
+    return chain;
+  });
+  const td = V(...m(TH.d)).normalize(), tq = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), td), axis = td.clone().cross(V(...m(TH.to))).normalize().applyQuaternion(tq.clone().invert()), thumb = [];
+  { let par = root, pos = V(...m(TH.p)); TH.l.forEach((l, i) => { const b = new THREE.Bone(); if (i) b.position.set(0, 0, -TH.l[i - 1]); else { b.position.copy(pos); b.quaternion.copy(tq); } b.userData.q0 = b.quaternion.clone(); par.add(b); par = b; bones.push(b); thumb.push(b); const e = pos.clone().addScaledVector(td, l); segs.push({ f: 4, i, a: pos.toArray(), b: e.toArray(), ra: TH.r[i], rb: TH.r[i + 1] || TH.r[i] * .88 }); pos = e; }); }
+  const palm = (x, y, z) => { let d = box(x, y, z, [0, 0, -.046], [.041, .0145, .043], .0135); d = smin(d, capsule(x, y, z, m([.028, -.004, -.02]), m([.03, -.005, -.055]), .0145, .013), .012); d = smin(d, capsule(x, y, z, m([-.018, -.006, -.02]), m([-.032, -.008, -.045]), .0155, .012), .014); return smin(d, capsule(x, y, z, [0, 0, -.01], [0, 0, .05], .024, .023), .02); };
+  const fd = segs.slice(1), by = [0, 1, 2, 3, 4].map(k => fd.filter(s => s.f === k));
+  const sdf = (x, y, z) => { let F = 1; for (const l of by) { let d = 1; for (const s of l) d = smin(d, capsule(x, y, z, s.a, s.b, s.ra, s.rb), .004); F = Math.min(F, d); } return smin(palm(x, y, z), F, .011); };
+  const g = meshSDF(sdf, side > 0 ? [-.092, -.034, -.182] : [-.066, -.034, -.182], side > 0 ? [.066, .026, .07] : [.092, .026, .07], .0038);
+  const P = g.attributes.position, si = [], sw = [];
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i); let best = 0, bd = 1; fd.forEach(s => { const d = capsule(x, y, z, s.a, s.b, s.ra, s.rb); if (d < bd) { bd = d; best = s.f; } });
+    const w = [[0, 1 / Math.pow(Math.max(palm(x, y, z), 0) + .003, 3)]];
+    segs.forEach((s, k) => { if (s.f === best) w.push([k, 1 / Math.pow(Math.max(capsule(x, y, z, s.a, s.b, s.ra, s.rb), 0) + .003, 3)]); });
+    w.sort((a, b) => b[1] - a[1]); const t = w.slice(0, 4), sum = t.reduce((a, b) => a + b[1], 0); for (let k = 0; k < 4; k++) { si.push(t[k] ? t[k][0] : 0); sw.push(t[k] ? t[k][1] / sum : 0); }
+  }
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const mesh = new THREE.SkinnedMesh(g, mat('clay', 0xf0bd98)); mesh.add(root); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false; mesh.castShadow = true;
+  return { mesh, fingers, thumb, axis };
+}
+const L1 = .3, L2 = .27, X = V(1, 0, 0), TQ = new THREE.Quaternion(), FAN = [1, -1].map(s => FING.map(F => new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), F.fan * s)));
+export class Arm {
+  constructor(side, scene) {
+    this.side = side; this.hand = buildHand(side); this.root = new THREE.Group(); scene.add(this.root); this.grip = new THREE.Group(); this.grip.add(this.hand.mesh); this.root.add(this.grip);
+    const cloth = mat('clay', 0x9fb0a4), up = meshSDF((x, y, z) => capsule(x, y, z, [0, 0, 0], [0, 0, -L1], .062, .052), [-.075, -.075, -L1 - .07], [.075, .075, .075], .013);
+    const fo = meshSDF((x, y, z) => { const w = Math.sin(z * 90) * .0016 + Math.sin(z * 47 + x * 30) * .0016; return smin(capsule(x, y, z, [0, 0, 0], [0, 0, -L2 + .035], .053, .036) + w, capsule(x, y, z, [0, 0, -L2 + .045], [0, 0, -L2 + .025], .041, .041), .008); }, [-.066, -.066, -L2 - .03], [.066, .066, .066], .009);
+    this.up = new THREE.Mesh(up, cloth); this.fo = new THREE.Mesh(fo, cloth); this.root.add(this.up, this.fo);
+    for (const o of [this.up, this.fo]) { o.frustumCulled = false; o.castShadow = true; }
+    this.pos = V(); this.quat = new THREE.Quaternion(); this.cur = { f: f4(.3, .3, .2), t: [.1, .1, .1] };
+  }
+  /** shoulder、target 為世界座標；伸手時肩膀跟著前傾，手肘朝外下方避免手腕反折 */
+  update(dt, shoulder, target, quat, pose, k = 14) {
+    this.pos.lerp(target, 1 - Math.exp(-k * dt)); this.quat.slerp(quat, 1 - Math.exp(-k * dt)); this.grip.position.copy(this.pos); this.grip.quaternion.copy(this.quat);
+    const w = V(0, 0, .035).applyQuaternion(this.quat).add(this.pos), s = shoulder.clone(), d = w.clone().sub(s), len = d.length(), max = (L1 + L2) * .985;
+    if (len > max) s.addScaledVector(d.normalize(), len - max);
+    d.copy(w).sub(s); const L = Math.max(d.length(), .06); d.normalize();
+    const a = (L1 * L1 - L2 * L2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    const pole = V(0, 0, 1).applyQuaternion(this.quat).multiplyScalar(.9).add(V(0, -.75, 0)); pole.addScaledVector(d, -pole.dot(d)).normalize();
+    const e = s.clone().addScaledVector(d, a).addScaledVector(pole, h);
+    const aim = (o, p, q) => { o.position.copy(p); o.quaternion.setFromUnitVectors(V(0, 0, -1), q.clone().sub(p).normalize()); };
+    aim(this.up, shoulder, e); this.up.scale.z = Math.max(1, shoulder.distanceTo(e) / L1); aim(this.fo, e, w); this.wristBend = V(0, 0, -1).applyQuaternion(this.quat).angleTo(w.clone().sub(e));
+    const c = this.cur, H = this.hand, q = 1 - Math.exp(-13 * dt);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { c.f[i][j] += (pose.f[i][j] - c.f[i][j]) * q; const b = H.fingers[i][j]; b.quaternion.setFromAxisAngle(X, -c.f[i][j]); if (!j) b.quaternion.premultiply(FAN[this.side > 0 ? 0 : 1][i]); }
+    for (let j = 0; j < 3; j++) { c.t[j] += (pose.t[j] - c.t[j]) * q; H.thumb[j].quaternion.copy(H.thumb[j].userData.q0).multiply(TQ.setFromAxisAngle(H.axis, c.t[j])); }
+  }
+}

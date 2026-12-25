@@ -1,0 +1,859 @@
+{
+ "register": {
+  "file": "register.glb",
+  "source": "state_shop/state_shop_register_open",
+  "label": "黃銅收銀機",
+  "size": [
+   0.63,
+   0.791,
+   0.516
+  ],
+  "rotY": 0,
+  "tris": 11287,
+  "joints": [],
+  "note": "抽屜是骨頭 drawer，預設已關上；打開＝drawer.position.z += 0.17（模型本地公尺）。搖把是骨頭 crank（繞 X）。金色偏亮，可把 plastic 材質調暗。"
+ },
+ "table": {
+  "file": "table.glb",
+  "source": "furniture/fu_coffee_table",
+  "label": "小圓桌",
+  "size": [
+   0.841,
+   0.728,
+   0.84
+  ],
+  "rotY": 0,
+  "tris": 954,
+  "note": "原本是矮茶几，拆掉桌上的書、杯、花瓶，拉高到一般桌高。"
+ },
+ "chair": {
+  "file": "chair.glb",
+  "source": "street/st_barrel",
+  "label": "木桶椅",
+  "size": [
+   0.44,
+   0.472,
+   0.44
+  ],
+  "rotY": 0,
+  "tris": 2716,
+  "note": "用木桶縮成坐高，拆掉水龍頭；沒有椅背。"
+ },
+ "chair_b": {
+  "file": "chair_b.glb",
+  "source": "furniture/fu_stool",
+  "label": "圓板凳",
+  "size": [
+   0.355,
+   0.454,
+   0.355
+  ],
+  "rotY": 0,
+  "tris": 1411,
+  "note": "備用的木板凳。"
+ },
+ "window": {
+  "file": "window.glb",
+  "source": "home2/home2_mirror_window",
+  "label": "拱形窗",
+  "size": [
+   1.027,
+   1.903,
+   0.286
+  ],
+  "rotY": 0,
+  "tris": 3367,
+  "joints": [],
+  "note": "原本是拱窗造型的鏡子，玻璃是不透明灰藍色（材質 gloss）；貼牆用，背面在 -Z。"
+ },
+ "door": {
+  "file": "door.glb",
+  "source": "furniture/fu_door",
+  "label": "店門",
+  "size": [
+   1.163,
+   2.227,
+   0.751
+  ],
+  "rotY": 0,
+  "tris": 7481,
+  "note": "含門框、花圈和地墊；整件一體，門片不能單獨打開。"
+ },
+ "tray": {
+  "file": "tray.glb",
+  "source": "shop/shop_bread_tongs",
+  "label": "木托盤",
+  "size": [
+   0.344,
+   0.024,
+   0.247
+  ],
+  "rotY": 0,
+  "tris": 536,
+  "note": "拆掉麵包和夾子的空托盤。"
+ },
+ "cone": {
+  "file": "cone.glb",
+  "source": "food_sweet/fs_gelato_cone",
+  "label": "空甜筒",
+  "size": [
+   0.087,
+   0.152,
+   0.087
+  ],
+  "rotY": 0,
+  "tris": 1344,
+  "note": "從雙球甜筒拆出來的餅乾筒，上方是凹的；尖端在原點、開口朝 +Y。"
+ },
+ "deco_lamp": {
+  "file": "deco_lamp.glb",
+  "source": "state_furn2/state_furn2_lamp_new",
+  "label": "鬱金香吊燈",
+  "size": [
+   0.858,
+   1.075,
+   0.829
+  ],
+  "rotY": 0,
+  "tris": 8278,
+  "joints": [],
+  "note": "天花板吊燈，頂端貼天花板。"
+ },
+ "deco_walllamp": {
+  "file": "deco_walllamp.glb",
+  "source": "furniture/fu_lamp_wall",
+  "label": "壁燈",
+  "size": [
+   0.364,
+   0.269,
+   0.143
+  ],
+  "rotY": 0,
+  "tris": 2985,
+  "joints": [],
+  "note": "貼牆。"
+ },
+ "deco_menu": {
+  "file": "deco_menu.glb",
+  "source": "street/st_shop_sign_board",
+  "label": "立地菜單黑板",
+  "size": [
+   0.715,
+   1.104,
+   0.581
+  ],
+  "rotY": 0,
+  "tris": 7415,
+  "note": "寫著「今日特餐」和一個杯子。"
+ },
+ "deco_plant": {
+  "file": "deco_plant.glb",
+  "source": "flower/flower_pot_fiddleleaf",
+  "label": "琴葉榕盆栽",
+  "size": [
+   0.574,
+   1.494,
+   0.549
+  ],
+  "rotY": 0,
+  "tris": 4470,
+  "joints": [],
+  "note": ""
+ },
+ "deco_hanging": {
+  "file": "deco_hanging.glb",
+  "source": "flower/flower_pot_pothos",
+  "label": "編繩吊盆黃金葛",
+  "size": [
+   0.38,
+   1.215,
+   0.393
+  ],
+  "rotY": 0,
+  "tris": 10775,
+  "joints": [],
+  "note": "掛天花板，頂端是掛環。"
+ },
+ "deco_pilea": {
+  "file": "deco_pilea.glb",
+  "source": "flower/flower_pot_pilea",
+  "label": "笑臉陶盆鏡面草",
+  "size": [
+   0.25,
+   0.309,
+   0.259
+  ],
+  "rotY": 0,
+  "tris": 4869,
+  "joints": [],
+  "note": "放桌上的小盆栽。"
+ },
+ "deco_shelf": {
+  "file": "deco_shelf.glb",
+  "source": "storage/storage_shelf_wall",
+  "label": "牆上層板",
+  "size": [
+   0.882,
+   0.85,
+   0.201
+  ],
+  "rotY": 0,
+  "tris": 3547,
+  "note": "拆掉原本的牆板，直接貼牆；書和小物顏色偏鮮豔。"
+ },
+ "deco_cone": {
+  "file": "deco_cone.glb",
+  "source": "food_sweet/fs_gelato_cone",
+  "label": "雙球冰淇淋模型",
+  "size": [
+   0.075,
+   0.246,
+   0.075
+  ],
+  "rotY": 0,
+  "tris": 4358,
+  "note": "高彩度，可放大當招牌擺飾；當環境物件會搶過真的冰淇淋，請少量使用。"
+ },
+ "cust_01": {
+  "file": "cust_01.glb",
+  "source": "people_modern/people_modern_denim_vitiligo",
+  "label": "丹寧裙捲髮女士",
+  "size": [
+   0.573,
+   1.635,
+   0.472
+  ],
+  "rotY": 0,
+  "tris": 12765,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "cust_02": {
+  "file": "cust_02.glb",
+  "source": "people_modern/people_modern_trash_uncle",
+  "label": "白汗衫大叔",
+  "size": [
+   0.66,
+   1.475,
+   0.417
+  ],
+  "rotY": 0,
+  "tris": 11027,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "cust_03": {
+  "file": "cust_03.glb",
+  "source": "people_modern/people_modern_grocery_mom",
+  "label": "黃外套媽媽",
+  "size": [
+   0.585,
+   1.522,
+   0.423
+  ],
+  "rotY": 0,
+  "tris": 10876,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "cust_04": {
+  "file": "cust_04.glb",
+  "source": "people_modern/people_modern_sign_language",
+  "label": "綠外套青年",
+  "size": [
+   0.616,
+   1.488,
+   0.404
+  ],
+  "rotY": 0,
+  "tris": 12064,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "cust_05": {
+  "file": "cust_05.glb",
+  "source": "people_modern/people_modern_chic_grandma",
+  "label": "銀髮奶奶",
+  "size": [
+   0.617,
+   1.464,
+   0.513
+  ],
+  "rotY": 0,
+  "tris": 13431,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": "外套是彩色拼布，彩度偏高。"
+ },
+ "cust_06": {
+  "file": "cust_06.glb",
+  "source": "people_elder/people_elder_netbag",
+  "label": "吊帶褲爺爺",
+  "size": [
+   0.555,
+   1.461,
+   0.408
+  ],
+  "rotY": 0,
+  "tris": 11398,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "cust_07": {
+  "file": "cust_07.glb",
+  "source": "people_kid/people_kid_exam38",
+  "label": "白上衣國中男生",
+  "size": [
+   0.54,
+   1.545,
+   0.405
+  ],
+  "rotY": 0,
+  "tris": 10708,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "cust_08": {
+  "file": "cust_08.glb",
+  "source": "people_kid/people_kid_newglasses",
+  "label": "紅眼鏡女孩",
+  "size": [
+   0.434,
+   1.161,
+   0.416
+  ],
+  "rotY": 0,
+  "tris": 10802,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "note": ""
+ },
+ "shake_machine": {
+  "file": "shake_machine.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "復古奶昔機",
+  "size": [
+   0.301,
+   0.766,
+   0.411
+  ],
+  "rotY": 0,
+  "tris": 9656,
+  "nodes": [
+   "spindle",
+   "cup_anchor"
+  ],
+  "note": "spindle 繞 Y 軸轉。奶昔杯的原點放到 cup_anchor，攪拌棒會剛好伸進杯裡。"
+ },
+ "shake_cup": {
+  "file": "shake_cup.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "玻璃金屬奶昔杯",
+  "size": [
+   0.126,
+   0.24,
+   0.126
+  ],
+  "rotY": 0,
+  "tris": 2880,
+  "nodes": [
+   "inner_bottom",
+   "inner_top"
+  ],
+  "innerRadius": [
+   0.043,
+   0.0575
+  ],
+  "note": "杯身玻璃半透明，看得到內容物；innerRadius 是內部底與頂的半徑。"
+ },
+ "cup": {
+  "file": "cup.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "空紙杯",
+  "size": [
+   0.12,
+   0.159,
+   0.12
+  ],
+  "rotY": 0,
+  "tris": 1872,
+  "nodes": [
+   "inner_bottom",
+   "inner_top"
+  ],
+  "innerRadius": [
+   0.04,
+   0.055
+  ],
+  "nestStep": 0.03,
+  "note": "nestStep 是互相套疊時每個往上移的距離（模型公尺）。"
+ },
+ "spoon": {
+  "file": "spoon.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "挖冰湯匙",
+  "size": [
+   0.08,
+   0.04,
+   0.273
+  ],
+  "rotY": 0,
+  "tris": 1572,
+  "nodes": [
+   "grip",
+   "bowl"
+  ],
+  "note": "平放：匙面朝上，匙頭朝 +Z，握柄朝 -Z。bowl 在匙面凹底。"
+ },
+ "coin_50": {
+  "file": "coin_50.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "玩具硬幣 50",
+  "size": [
+   0.07,
+   0.014,
+   0.07
+  ],
+  "rotY": 0,
+  "tris": 2568,
+  "nodes": [],
+  "note": "平放，兩面都有數字。"
+ },
+ "coin_10": {
+  "file": "coin_10.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "玩具硬幣 10",
+  "size": [
+   0.06,
+   0.013,
+   0.06
+  ],
+  "rotY": 0,
+  "tris": 2760,
+  "nodes": [],
+  "note": "平放，兩面都有數字。"
+ },
+ "coin_5": {
+  "file": "coin_5.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "玩具硬幣 5",
+  "size": [
+   0.05,
+   0.013,
+   0.05
+  ],
+  "rotY": 0,
+  "tris": 2320,
+  "nodes": [],
+  "note": "平放，兩面都有數字。"
+ },
+ "bill_100": {
+  "file": "bill_100.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "玩具鈔票 100",
+  "size": [
+   0.2,
+   0.013,
+   0.1
+  ],
+  "rotY": 0,
+  "tris": 2640,
+  "nodes": [],
+  "note": "平放，兩面都有數字，紙面微微起伏。"
+ },
+ "softserve_machine": {
+  "file": "softserve_machine.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "霜淇淋機",
+  "size": [
+   0.446,
+   0.918,
+   0.746
+  ],
+  "rotY": 0,
+  "tris": 9648,
+  "nodes": [
+   "lever",
+   "nozzle"
+  ],
+  "note": "裝在 softserve_column 頂端。nozzle 是花嘴出口。lever 繞 X 轉：rotation.x 約 +0.6 是往前拉下出料，0 是關。"
+ },
+ "softserve_column": {
+  "file": "softserve_column.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "升降柱",
+  "size": [
+   0.149,
+   1,
+   0.149
+  ],
+  "rotY": 0,
+  "tris": 1056,
+  "nodes": [],
+  "note": "長 1 公尺，scale.y＝需要的高度。"
+ },
+ "softserve_drip": {
+  "file": "softserve_drip.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "接水盤",
+  "size": [
+   0.34,
+   0.036,
+   0.3
+  ],
+  "rotY": 0,
+  "tris": 1576,
+  "nodes": [],
+  "note": "留在檯面，不跟機器升降。"
+ },
+ "tub": {
+  "file": "tub.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "銀色金屬深桶",
+  "size": [
+   0.57,
+   1.032,
+   0.57
+  ],
+  "rotY": 0,
+  "tris": 6272,
+  "nodes": [
+   "inner_bottom",
+   "inner_top"
+  ],
+  "innerRadius": [
+   0.238,
+   0.252
+  ],
+  "note": "開口朝上、內部中空。"
+ },
+ "rack_cone": {
+  "file": "rack_cone.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "甜筒架",
+  "size": [
+   0.4,
+   0.187,
+   0.17
+  ],
+  "rotY": 0,
+  "tris": 4396,
+  "nodes": [
+   "slot",
+   "slot_2",
+   "slot_3"
+  ],
+  "note": "slot 是甜筒尖端（cone 的原點）位置。"
+ },
+ "rack_cup": {
+  "file": "rack_cup.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "紙杯架",
+  "size": [
+   0.184,
+   0.266,
+   0.184
+  ],
+  "rotY": 0,
+  "tris": 3376,
+  "nodes": [
+   "slot"
+  ],
+  "note": "slot 是最下面那個紙杯的原點，往上用 nestStep 套疊。"
+ },
+ "rack_spoon": {
+  "file": "rack_spoon.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "湯匙罐",
+  "size": [
+   0.117,
+   0.127,
+   0.119
+  ],
+  "rotY": 0,
+  "tris": 3672,
+  "nodes": [
+   "slot"
+  ],
+  "note": "slot 含旋轉：把 spoon 掛到這個節點下（位置、旋轉歸零）就會匙頭朝上插著。"
+ },
+ "sink": {
+  "file": "sink.glb",
+  "source": "state_furn2/state_furn2_sink_new",
+  "label": "農家陶瓷洗手台",
+  "size": [
+   0.775,
+   1.084,
+   0.574
+  ],
+  "rotY": 0,
+  "tris": 7878,
+  "joints": [],
+  "nodes": [
+   "tap",
+   "tap_2",
+   "water_out",
+   "basin"
+  ],
+  "note": "龍頭把手是骨頭 tap（另一個是 tap_2），繞 Y 軸轉。水從 water_out 往下流到 basin（水槽底中央）。檯面高 0.84。"
+ },
+ "trash_bin": {
+  "file": "trash_bin.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "木條垃圾桶",
+  "size": [
+   0.461,
+   0.846,
+   0.478
+  ],
+  "rotY": 0,
+  "tris": 7512,
+  "nodes": [
+   "lid",
+   "inner_bottom",
+   "inner_top"
+  ],
+  "innerRadius": [
+   0.172,
+   0.196
+  ],
+  "lidOpen": -1.35,
+  "note": "lid 轉軸在後方，lid.rotation.x＝lidOpen 就全開，0 是關。"
+ },
+ "shelf_empty": {
+  "file": "shelf_empty.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "空木貨架",
+  "size": [
+   1.2,
+   1.83,
+   0.406
+  ],
+  "rotY": 0,
+  "tris": 3508,
+  "nodes": [
+   "shelf_1",
+   "shelf_2",
+   "shelf_3",
+   "shelf_4"
+  ],
+  "shelfInner": [
+   1.09,
+   0.33
+  ],
+  "pitch": 1.2,
+  "note": "shelf_1 是最下層，節點在層板上表面中央；shelfInner 是每層可放東西的寬×深。並排時每座間隔 pitch＝1.2。背面 z=-0.2 是平的，直接貼牆。"
+ },
+ "topping_box": {
+  "file": "topping_box.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "配料盒",
+  "size": [
+   0.22,
+   0.149,
+   0.268
+  ],
+  "rotY": 0,
+  "tris": 1284,
+  "nodes": [
+   "inner_bottom",
+   "inner_top",
+   "label"
+  ],
+  "inner": [
+   0.198,
+   0.238
+  ],
+  "pitch": 0.22,
+  "labelSize": [
+   0.116,
+   0.046
+  ],
+  "note": "inner 是內部寬×深（圓角長方形，圓角約 .012）；inner_top 是前緣高度，盒口往後升到 .15。並排間隔 pitch＝.22。label 是標籤面中心，朝 +Z。"
+ },
+ "topping_jam": {
+  "file": "topping_jam.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "敞口果醬罐",
+  "size": [
+   0.203,
+   0.18,
+   0.212
+  ],
+  "rotY": 0,
+  "tris": 2824,
+  "nodes": [
+   "inner_bottom",
+   "inner_top",
+   "label"
+  ],
+  "innerRadius": [
+   0.088,
+   0.084
+  ],
+  "innerRadiusMid": 0.097,
+  "labelSize": [
+   0.098,
+   0.04
+  ],
+  "note": "玻璃半透明，看得到果醬。innerRadius 是底與罐口半徑，中段（高 .03～.11）是 innerRadiusMid；果醬填到約 .12 最好看。label 是標籤面中心，朝 +Z。"
+ }
+}
