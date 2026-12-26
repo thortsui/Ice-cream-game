@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, buzz, loadModels, models } from './kit.js';
+import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, buzz, loadModels, models, setMood } from './kit.js';
 import { buildWorld, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeSpoon, layingSpoon, standSpoon, makeBall, makeSwirl, makeMoney, CONE, CUP, BOWL, SPOON, SHAKE, TOP, ROOM } from './world.js';
 import { TOPS, Heap, Crumbs, MISS } from './toppings.js';
 import { Soft, starR, chunk } from './rope.js';
@@ -549,7 +549,7 @@ async function warmUp(extra) {
 
 async function main() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.prepend(renderer.domElement); ratio = Math.min(2, devicePixelRatio || 1); size();
-  scene.background = new THREE.Color(0xd9e4e4); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb79c80, 1.15)); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 18 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.intensity = .75; scene.add(sun, sun.target);
+  scene.background = new THREE.Color(0xd9e4e4); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb79c80, 1.15)); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 18 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.intensity = .75; scene.add(sun, sun.target); setMood(renderer, scene, sun);
   const bar = $('bar').firstElementChild; await loadModels(k => { bar.style.width = 5 + k * 80 + '%'; }); $('msg').textContent = '正在開店…'; await new Promise(r => setTimeout(r, 30));
   W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); game.guide = new Guide(scene); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
    clearTimeout(window.loadTimer); menu(); $('load').classList.add('off'); requestAnimationFrame(loop); if (/[?&]debug=1/.test(location.search)) import('./debug.js');

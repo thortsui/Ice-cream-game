@@ -44,6 +44,22 @@ export const iceMat = f => f === 'soft' ? mat('clay', FLAVOR.soft.color, { rough
 /** 霜淇淋：滑順有光澤，凹處的深淺存在頂點顏色裡 */
 let softM; export const softMat = () => softM ||= new THREE.MeshStandardMaterial({ color: FLAVOR.soft.color, roughness: .4, vertexColors: true, side: THREE.DoubleSide });
 
+/** 字的深色 */
+export const INK = '#43213a';
+const paper = (w, draw, o) => { const c = document.createElement('canvas'); c.width = c.height = w; draw(c.getContext('2d'), w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, normalMap: tex('clay').nm, ...o }); };
+/** 大圓點牆：圓點直徑 20～50 公分，遠看不會閃。牆的貼圖座標是每公尺 .5，圖樣每 1.8 公尺重複 */
+export function dots(bg, a, b) {
+  const m = paper(512, (g, w) => { g.fillStyle = bg; g.fillRect(0, 0, w, w); for (const [x, y, r, c] of [[.25, .25, .125, a], [.75, .75, .125, a], [.75, .25, .062, b], [.25, .75, .062, b]]) { g.fillStyle = c; g.beginPath(); g.arc(x * w, y * w, r * w, 0, 7); g.fill(); } }, { roughness: .7 }); m.map.repeat.setScalar(1 / .9); m.normalScale.setScalar(.6); return m;
+}
+/** 大格亮面磚：80 公分一格，奶油白與水藍；每格深淺稍微不同，像手工磚 */
+export function checker() {
+  return paper(1024, (g, w) => { const n = 4, q = w / n; g.fillStyle = '#e9c9bd'; g.fillRect(0, 0, w, w); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const k = ((i * 7 + j * 5) % 4) * 1.6, l = (i + j) % 2 ? [198, 82, 74 - k] : [30, 100, 97 - k]; g.fillStyle = `hsl(${l[0]} ${l[1]}% ${l[2]}%)`; g.beginPath(); g.roundRect ? g.roundRect(i * q + 3, j * q + 3, q - 6, q - 6, 12) : g.rect(i * q + 3, j * q + 3, q - 6, q - 6); g.fill(); } }, { roughness: .32, normalScale: new THREE.Vector2(.25, .25) });
+}
+/** 整間店的光：少一點平均的環境光、主光強一點，暗處帶顏色；色調映射用不會把顏色洗淡的 Neutral */
+export function setMood(renderer, scene, sun) {
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; scene.background = new THREE.Color(0x9adcf8); scene.environmentIntensity = .62; scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffffff); o.groundColor.set(0xffd2c6); o.intensity = 1.25; } }); sun.color.set(0xfff2e0); sun.intensity = 1.7; sun.shadow.intensity = .85;
+}
+
 /** 依比例混合口味顏色，並維持高飽和。list：[[口味, 量], ...] */
 export function mixColor(list) { const c = new THREE.Color(0, 0, 0), t = list.reduce((a, b) => a + b[1], 0) || 1, k = new THREE.Color(), h = {}; for (const [f, w] of list) { k.set(FLAVOR[f].color); c.r += k.r * w / t; c.g += k.g * w / t; c.b += k.b * w / t; } c.getHSL(h); return c.setHSL(h.h, Math.min(1, h.s * 1.2), h.l); }
 
