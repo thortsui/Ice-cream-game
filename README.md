@@ -149,4 +149,4 @@
   - 右邊 L 型櫃檯改成刨冰店：刨冰機、紙碗、8 種配料、第二台收銀機、另一隊客人。
   - 修正空手把配料砸出去時程式出錯的可能（這次改版途中發現，沒有上線過）。
   - 新增 `progress.js`、`locks.js`、`tests/unlock.mjs`、`tests/ice.mjs`。
-  - 連結確認：待確認（尚未上版）。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
