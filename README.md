@@ -116,7 +116,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/furniture.mjs a`（a～d，搬桌椅、丟桌椅）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/teach.mjs a`（a～d：觸控、鍵盤各走一遍教學，做錯再補救，重新整理與略過）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/furniture.mjs a`（a～d，搬桌椅、丟桌椅）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 **改過任何 `.js` 之後、上版之前，要執行 `node tools/version.mjs`**：替所有程式檔換上新的版本參數，手機才不會新舊檔混用。
 
@@ -237,4 +237,12 @@
   - 配料盒和刨冰店的鐵盒也一樣。
   - 效能：躺平的硬幣和容器以前會一直微微顫動、一直計算，現在停下來約一秒就休息。
   - 新增 `tubs.js`、`tests/tubs.mjs`。
+  - 連結確認：上線後補。
+- **2026-12-27（教學加上文字）**：
+  - 第一次玩會一步一步帶著做完一份：看客人要什麼、拿甜筒、挖冰、拿給客人、收錢、放進收銀機。除了箭頭，還有一句話說現在要做什麼、怎麼按。
+  - 手機和電腦的文字不同：手機寫「互動」，電腦寫 E、F。
+  - 做錯會說怎麼補救，例如「口味不對，丟到垃圾桶重做」。教學期間只有一位客人。
+  - 可以按「略過教學」；教過的不再出現。
+  - 解鎖後的新東西、道具、貨架也有同樣的文字；第一次對準桌椅會教怎麼搬。
+  - 新增 `tests/teach.mjs`。
   - 連結確認：上線後補。
