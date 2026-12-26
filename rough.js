@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { V, rnd, rr, clamp, damp, ease, mat, mesh, rbox, models, loadExtra, sfx } from './kit.js';
 import { Customer, price, ik, wp } from './npc.js';
-import { BAR, ROOM, makeMoney } from './world.js';
+import { BAR, ROOM } from './world.js';
+import { makePiece } from './coins.js';
 import { DOOR } from './lounge.js';
 import { DISHES } from './dishes.js';
 import { HAIR, growHair, wear } from './hair.js';
@@ -41,7 +42,7 @@ function paint(c, k) {
 }
 /** 換表情：null 是平常的臉 */
 function feel(c, m) { if (!c.face || c.mood === m) return; c.mood = m; for (const [t, d] of c.skin) t.map = m ? face(c.face, m) : d; }
-function wadMesh() { const g = new THREE.Group(), M = models.bill_wad; if (M) g.add(M.scene.clone(true)); else for (let i = 0; i < 4; i++) { const m = makeMoney(100); m.position.y = i * .009; m.rotation.y = i * .12; g.add(m); } return g; }
+const wadMesh = () => makePiece({ k: 'wad' });
 
 /* ================= 西裝客：正常點餐；被砸就瞄準、丟錢、走人 ================= */
 export class Suit extends Customer {

@@ -92,6 +92,9 @@ export class Crumbs {
   put(k, e) { const K = this.k[k]; if (!K) return; e.id = K.i++ % 190; e.q ||= new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)); K.l = K.l.filter(o => o.id !== e.id); K.l.push(e); K.m.count = Math.min(190, K.i); K.m.setColorAt(e.id, C.set(tint(k))); K.m.instanceColor.needsUpdate = true; }
   toss(k, p, v) { this.put(k, { p: p.clone(), v: v.clone() }); }
   stick(k, p, parent, npc) { const e = { p: p.clone(), parent, npc, still: false }; if (parent) { parent.updateWorldMatrix(true, false); e.p.applyMatrix4(parent.matrixWorld.clone().invert()); } this.put(k, e); }
+  /** 離 p 不到 r 的碎粒（黏在客人身上的不算），逐一交給 f(碎粒, 位置)；drop 拿掉一粒 */
+  near(p, r, f) { for (const K of Object.values(this.k)) for (const e of K.l) { if (e.npc || e.v) continue; P.copy(e.p); if (e.parent) P.applyMatrix4(e.parent.matrixWorld); if (P.distanceToSquared(p) < r * r) f(Object.assign(e, { K }), P); } }
+  drop(e) { const K = e.K; K.l = K.l.filter(o => o !== e); K.m.setMatrixAt(e.id, M.makeScale(0, 0, 0)); K.m.instanceMatrix.needsUpdate = true; }
   get count() { return Object.values(this.k).reduce((a, K) => a + K.l.length, 0); }
   update(dt) {
     for (const K of Object.values(this.k)) { let ch = false; K.l = K.l.filter(e => { if (e.still) return true; ch = true; if (e.npc && e.npc.gone) { K.m.setMatrixAt(e.id, M.makeScale(0, 0, 0)); return false; } if (e.v) { e.v.y -= 9 * dt; e.p.addScaledVector(e.v, dt); const y = this.surface(e.p); if (e.p.y < y + .003 && e.v.y < 0) { e.p.y = y + .003; e.v = null; e.still = true; } } else if (!e.parent) e.still = true; P.copy(e.p); if (e.parent) P.applyMatrix4(e.parent.matrixWorld); K.m.setMatrixAt(e.id, M.compose(P, e.q, S.setScalar(1))); return true; }); if (ch) K.m.instanceMatrix.needsUpdate = true; }
