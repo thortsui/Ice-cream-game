@@ -96,7 +96,7 @@ export class Thug extends Customer {
   /** 走到店中間站著 */
   roam() { const t = V(R.spot[0], 0, R.spot[1]), w = this.game.world, d = V(0, 0, ROOM.z0 + .5); this.go(this.out ? [d, ...w.path(d, t)] : w.path(this.pos, t), 'prowl', 1.35); }
   arrive() { if (this.state === 'prowl') { this.state = 'menace'; this.t = 0; sfx.angry(); } else if (this.state !== 'hunt') super.arrive(); }
-  /** 只有冰能扣血；其他東西丟到只會瞪人 */
+  /** 冰和桌椅能扣血；其他東西丟到只會瞪人 */
   hit(dir, power, big, icy) {
     if (icy === false) { this.annoy(); return; } if (this.fleeing) return; this.w.hit = .8; sfx.oof(); this.say({ hp: this.hp - 1 }); this.pushed.copy(dir).setY(0).normalize().multiplyScalar(1.6 + power * .9); this.hitYaw = Math.atan2(-dir.x, -dir.z); this.path = []; this.game.rough.stats.thugHits++;
     if (this.hp > 0) { this.state = 'reel'; this.t = 0; } else { sfx.angry(); this.go(this.exit(), 'storm', 3); }
