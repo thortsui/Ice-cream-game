@@ -4,6 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { models, mat, mesh, rbox, V, rnd, clamp, damp, ease, sfx, FLAVOR, mixColor } from './kit.js';
 import { TOPS, TOP_KEYS, ICE_KEYS, Heap } from './toppings.js';
 import { charge } from './progress.js';
+import { makeDish } from './dishes.js';
 import { BAR, SPOT, TOP, ROOM, ICE, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeBall, makeSwirl, CONE, CUP, BOWL, SHAKE, mute } from './world.js';
 
 /* ---------- 點單機率（容易調整）：奶昔 20%，其他按原比例縮成 80% ---------- */
@@ -57,6 +58,7 @@ let bubG, tailG, cupG; const strawG = new THREE.CylinderGeometry(.007, .007, .17
 class Bubble {
   constructor(scene) { this.g = new THREE.Group(); bubG ||= rbox(.46, .52, .06, .05); tailG ||= new THREE.ConeGeometry(.05, .12, 14); const m = mat('clay', 0xf4eee0), t = mesh(tailG, m, 0, -.3, 0, false); t.rotation.x = Math.PI; this.box = new THREE.Group(); this.box.add(mesh(bubG, m, 0, 0, 0, false), t); this.g.add(this.box); scene.add(this.g); this.s = 0; this.want = 0; this.scene = scene; }
   order(o) {
+    if (o.type === 'none') return; if (o.type === 'dish') { const g = this.inner = makeDish(o.dish); g.position.z = .1; g.traverse(m => { m.castShadow = false; }); this.box.add(g); return; } // 亂點餐的客人
     const g = this.inner = new THREE.Group(), r = .062; let y;
     if (o.type === 'shake') { g.add(makeShakeCup()); cupG ||= new THREE.CylinderGeometry(SHAKE.r1 - .002, SHAKE.r0, SHAKE.y1 - SHAKE.y0 - .03, 26); const c = mesh(cupG, this.cm = new THREE.MeshStandardMaterial({ color: mixColor(o.items.map(f => [f, 1])), roughness: .4 }), 0, (SHAKE.y1 + SHAKE.y0 - .03) / 2, 0); const st = mesh(strawG, mat('clay', 0x8ba09b), .02, SHAKE.h + .02, 0); st.rotation.z = -.2; g.add(c, st); o.items.forEach((f, i) => { const b = makeBall(f); b.scale.setScalar(.036); b.position.set((i - (o.items.length - 1) / 2) * .075 - .012, SHAKE.h + .012, .03); g.add(b); }); y = SHAKE.h + .1; }
     else { const C = o.type === 'cone' ? CONE : o.type === 'bowl' ? BOWL : CUP; g.add(o.type === 'cone' ? makeCone() : o.type === 'bowl' ? makeBowl() : makeCup()); y = C.h; o.items.forEach((f, i) => { if (f === 'ice') { const s = makeSnow(); s.scale.set(BOWL.r * .98, BOWL.r * 1.05, BOWL.r * .98); s.position.y = y - .008; g.add(s); y += BOWL.r * 1.05; } else if (f === 'soft') { const s = makeSwirl(); s.scale.setScalar(.155 / s.userData.h); s.position.y = y - .004; g.add(s); y += .15; } else { const b = makeBall(f); b.scale.setScalar(r); b.position.y = y + (i ? r * .72 : r * .45); g.add(b); y = b.position.y + r; } }); }
@@ -88,8 +90,8 @@ export function ik(a, b, c, t, pole) {
   const A = wp(a), B = wp(b), C = wp(c), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = t.clone().sub(A), L = clamp(d.length(), Math.abs(l1 - l2) + .01, (l1 + l2) * .995); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), E = A.clone().addScaledVector(d, x).addScaledVector(p, h);
   turn(a, q3.setFromUnitVectors(B.sub(A).normalize(), E.sub(A).normalize())); const B2 = wp(b), C2 = wp(c); turn(b, q3.setFromUnitVectors(C2.sub(B2).normalize(), A.addScaledVector(d, L).sub(B2).normalize()));
 }
-function fallback(i) { // 模型載入失敗時的簡單黏土人
-  const g = new THREE.Group(), B = {}, bone = (n, p, x, y, z) => { const b = new THREE.Bone(); b.name = n; b.position.set(x, y, z); p.add(b); return B[n] = b; }, sk = mat('clay', 0xe8b997), cl = mat('clay', [0x8c9aa0, 0xa08c8c, 0x98a088, 0xa39a82][i % 4]), pt = mat('clay', 0x6d6a70), limb = (p, r, l, m) => p.add(mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m, 0, -l / 2 - r * .4, 0));
+function fallback(i, cloth) { // 模型載入失敗時的簡單黏土人
+  const g = new THREE.Group(), B = {}, bone = (n, p, x, y, z) => { const b = new THREE.Bone(); b.name = n; b.position.set(x, y, z); p.add(b); return B[n] = b; }, sk = mat('clay', 0xe8b997), cl = mat('clay', cloth ?? [0x8c9aa0, 0xa08c8c, 0x98a088, 0xa39a82][i % 4]), pt = mat('clay', 0x6d6a70), limb = (p, r, l, m) => p.add(mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m, 0, -l / 2 - r * .4, 0));
   bone('hips', g, 0, .78, 0); bone('spine', B.hips, 0, .12, 0); bone('chest', B.spine, 0, .18, 0); bone('neck', B.chest, 0, .2, 0); bone('head', B.neck, 0, .08, 0); B.spine.add(mesh(new THREE.CapsuleGeometry(.16, .28, 8, 18), cl, 0, .1, 0)); B.head.add(mesh(new THREE.SphereGeometry(.15, 24, 18), sk, 0, .12, 0), mesh(new THREE.SphereGeometry(.158, 24, 14, 0, 7, 0, 1.5), mat('clay', 0x5a4436), 0, .135, -.012)); for (const x of [-.05, .05]) B.head.add(mesh(new THREE.SphereGeometry(.014, 8, 8), mat('clay', 0x2c2520), x, .12, .143));
   for (const [s, x] of [['L', 1], ['R', -1]]) { bone('shoulder' + s, B.chest, x * .08, .14, 0); bone('upperArm' + s, B['shoulder' + s], x * .12, 0, 0); bone('lowerArm' + s, B['upperArm' + s], 0, -.24, 0); bone('hand' + s, B['lowerArm' + s], 0, -.22, 0); limb(B['upperArm' + s], .05, .16, cl); limb(B['lowerArm' + s], .042, .15, sk); B['hand' + s].add(mesh(new THREE.SphereGeometry(.05, 14, 10), sk)); bone('upperLeg' + s, B.hips, x * .09, -.02, 0); bone('lowerLeg' + s, B['upperLeg' + s], 0, -.35, 0); bone('foot' + s, B['lowerLeg' + s], 0, -.34, 0); limb(B['upperLeg' + s], .07, .24, pt); limb(B['lowerLeg' + s], .058, .24, pt); B['foot' + s].add(mesh(rbox(.1, .07, .2, .03), mat('clay', 0x5a4a40), 0, -.03, .04)); }
   return g;
@@ -106,13 +108,13 @@ const pt = a => V(a[0], 0, a[1]);
 /** 付完錢坐下來吃的機率、吃多久（秒）、店內總人數上限 */
 export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 /** 客人的狀態名稱；多人連線用順序傳，所以新的加在最後面 */
-export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm'];
+export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim'];
 let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
 export class Customer {
   constructor(game, slot, order, shop = 0, o = {}) {
     this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce() : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
     const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; const used = i => game.customers.some(c => c.kind === i); let i = o.kind, n = 0; if (i == null) do i = Math.floor(rnd() * N); while (n++ < 40 && (i === lastKind || used(i))); if (o.kind == null && (used(i) || i === lastKind)) { const free = [...Array(N).keys()].filter(k => !used(k)); if (free.length) i = free[Math.floor(rnd() * free.length)]; } this.kind = lastKind = i; // 長相都在場時就重複，不能一直找
-    const M = models[ks[i]]; if (ks[i] === 'cust_05' && !M.muted) { M.muted = true; mute(M.scene, .6); } this.body = M ? clone(M.scene) : fallback(i);
+    const M = o.look ? models[o.look] : models[ks[i]]; if (ks[i] === 'cust_05' && !M.muted) { M.muted = true; mute(M.scene, .6); } this.body = M ? clone(M.scene) : fallback(i, o.cloth);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
     this.skins = []; this.B = {}; this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; });
     this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
@@ -125,7 +127,7 @@ export class Customer {
   /** 多人：出現時、中途加入時要一起帶過去的額外資料（特殊身分、血量…），在建構子的 o.more 收到 */
   more() { return undefined; }
   /** 多人：途中的變化。房主呼叫 this.say(資料)，每個人的畫面收到 heard(資料) */
-  heard(d) { }
+  heard(d) { if (d.fear) { this.fear = true; this.dodgeT = 99; this.dodgeK = .75; this.bubble.want = 0; sfx.oof(); } }
   say(d) { this.heard(d); if (this.game.co) this.game.co.say(this, d); }
   get pos() { return this.g.position; }
   get queued() { return this.state === 'enter' || this.state === 'wait'; }
@@ -155,7 +157,7 @@ export class Customer {
   /** 決定要做什麼、走到哪裡（多人時只有房主算） */
   think(dt, cam) {
     const S = this.state, p = this.pos; this.t += dt; cam = this.seen = this.game.near ? this.game.near(p) : cam; let sp = 0, face = null; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
-    if (['enter', 'topay', 'toseat', 'leave', 'storm'].includes(S)) {
+    if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt'].includes(S)) {
       const out = S === 'leave' || S === 'storm', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
       if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
     } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
@@ -180,7 +182,7 @@ export class Customer {
   /** 動作、表情、對話框（每個人自己畫） */
   show(dt, eye) {
     const S = this.state, W = this.w, cam = this.seen || eye; { const c = this.t % 2.6; if (S === 'sit') W.sit = ease(this.t / .8); else if (S === 'eat') W.sit = 1; else if (S === 'stand') W.sit = 1 - ease(this.t / .8); else W.sit = damp(W.sit, 0, 9, dt); W.bite = damp(W.bite, S === 'eat' && c > 1.2 && c < 2.2 ? 1 : 0, 7, dt); if (this.carry && this.eaten > this.ate) { this.ate = this.eaten; this.carry.consume(this.eaten); } }
-    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 ? 1 : 0, 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('rage', S === 'angry' || S === 'storm' ? 1 : 0, 7);
+    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 ? 1 : 0, 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
     W.fall = S === 'fall' ? (this.t < .42 ? ease(this.t / .42) : this.t < 1.35 ? 1 : 1 - ease((this.t - 1.35) / .95)) : damp(W.fall, 0, 10, dt); if (S === 'fall' && this.t > .4 && !this.boom) { this.boom = true; sfx.thud(.8); this.game.shake(.012); }
     this.pose(cam); const hp = wp(this.B.head), top = hp.y + .28 + this.h * .1, an = this.anger, as = W.rage * (1 + Math.sin(this.t * 11) * .1); this.bubble.update(dt, hp.x, Math.min(top + .32, 2.35), hp.z, eye); an.visible = as > .02; an.scale.setScalar(Math.max(.001, as)); an.position.set(hp.x, top + .1, hp.z); an.rotation.y = Math.atan2(eye.x - hp.x, eye.z - hp.z);
     this.head.position.copy(hp).y += .09; const c = wp(this.B.chest), u = wp(this.B.hips); this.torso.quaternion.setFromUnitVectors(V(0, 1, 0), c.clone().sub(u).normalize()); this.torso.position.copy(c.lerp(u, .55)); this.head.updateMatrixWorld(); this.torso.updateMatrixWorld();

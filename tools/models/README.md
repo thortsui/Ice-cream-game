@@ -38,6 +38,26 @@
 
 圍裙和帽子是材質 `tint`（白底），程式改 `color` 就能換色。
 
+## 特別客人（暴躁西裝男女、爆炸頭大哥）
+
+`suit`、`suit_f`、`thug` 由 `special.py` 產生，流程和店員相同，第 3 步把 `staff` 換成 `special`：
+
+1. `python -X utf8 tools/models/special.py <工作資料夾>`
+2. 在 Blender MCP 執行印出來的程式。
+3. `MODTOOLS=<資料夾> node tools/models/people_face.mjs <工作資料夾> special`
+4. `MODTOOLS=<資料夾> node tools/pack_assets.mjs suit suit_f thug`
+
+- key 故意不用 `cust_` 開頭，才不會被當成一般客人抽到。
+- 西裝是材質 `tint`、墨鏡是材質 `tint2`，複製材質後改 `color` 就能各自換色。
+- 大哥手臂的刺青畫在 `tattoo.mjs`（原創的龍鱗、波浪、花），只改圖案時重跑第 4 步即可。
+- 表情圖在 manifest 的 `faces`：`hurt`、`angry`。
+
+## 膚色
+
+`cust_01`（丹寧裙女士）在素材庫是白斑造型，遊戲裡看起來像膚色出錯，所以 `people_face.py` 準備檔案時拿掉那一行，全身改成均勻的深棕色。素材庫的原檔沒有改。
+
+專案不在素材庫旁邊時（例如 git worktree），以上步驟都要加環境變數 `MODEL_LIB=<3D Model 資料夾>`。
+
 ## 遠景版（`<key>_lod.glb`）
 
 店員和 8 位客人打包時會一起產生同骨架的低面數版，檔名記在 manifest 該筆的 `lod` 欄位、面數在 `lodTris`。

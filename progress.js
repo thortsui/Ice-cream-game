@@ -29,4 +29,6 @@ export function credit(room, l, mem) {
   const s = load(), had = s ? s.cash : mem; let n = got(room), v = 0; if (Array.isArray(l)) for (const e of l) { if (!Array.isArray(e) || !Number.isInteger(e[0]) || e[0] <= n || e[0] > 1e9) continue; n = e[0]; if (Number.isInteger(e[1]) && e[1] > 0 && e[1] <= ONE) v += e[1]; }
   if (n === got(room)) return { cash: had, v: 0, n }; seen.delete(room); seen.set(room, n); const cash = Math.min(MAX, had + v); write(cash, v > 0 || !!(s && s.tut)); return { cash, v, n };
 }
+/** 這支手機的隨機代號：只用來避免同一個人被算兩次，不含任何個人資料 */
+let mine = 0; export function phone() { if (mine) return mine; try { mine = +localStorage.getItem('iceMe') || 0; } catch { } if (!Number.isInteger(mine) || mine < 1 || mine > 4294967295) { mine = 1 + Math.floor(Math.random() * 4294967294); try { localStorage.setItem('iceMe', mine); } catch { } } return mine; }
 export function wipe() { if (frozen) return; try { localStorage.removeItem(KEY); } catch { } }

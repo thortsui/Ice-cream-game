@@ -2,12 +2,13 @@
 // 用法（套件裝在專案外的任意資料夾，用 MODTOOLS 指過去）：
 //   npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions draco3dgltf meshoptimizer@0.22 sharp three@0.180.0
 //   MODTOOLS=<資料夾> node tools/pack_assets.mjs [key…]
+// 專案不在素材庫旁邊時（例如 git worktree），用 MODEL_LIB=<3D Model 資料夾> 指定。
 // 想先試跑、不覆蓋遊戲正在用的檔案，加 OUT_DIR=<別的資料夾>。
 // 只給部分 key 時，只重做那幾個，manifest 其他項目保留。
 // 客人是貼圖臉版，來自 tools/models/raw/people/（重建方式同樣看 tools/models/README.md）；素材庫正式版換成貼圖臉後，拿掉 LIST 的 raw 就會直接用素材庫的。
 // 素材庫沒有的（奶昔機、紙杯、錢、霜淇淋機…）來自 tools/models/raw/，重建方式看 tools/models/README.md。
 import fs from 'fs'; import path from 'path'; import {createRequire} from 'module'; import {pathToFileURL} from 'url';
-const ROOT=path.resolve(import.meta.dirname,'..'),LIB=path.resolve(ROOT,'../3D Model/glb'),OUT=process.env.OUT_DIR?path.resolve(process.env.OUT_DIR):ROOT+'/assets/models',RAW=ROOT+'/tools/models/raw';
+const ROOT=path.resolve(import.meta.dirname,'..'),LIB=process.env.MODEL_LIB?path.resolve(process.env.MODEL_LIB,'glb'):path.resolve(ROOT,'../3D Model/glb'),OUT=process.env.OUT_DIR?path.resolve(process.env.OUT_DIR):ROOT+'/assets/models',RAW=ROOT+'/tools/models/raw';
 if(!process.env.MODTOOLS)throw new Error('請用環境變數 MODTOOLS 指向裝好套件的資料夾');
 const req=createRequire(path.resolve(process.env.MODTOOLS)+'/package.json');
 const imp=async n=>{const m=await import(pathToFileURL(req.resolve(n)));return m};
@@ -16,9 +17,12 @@ const draco=(await imp('draco3dgltf')).default,{MeshoptSimplifier,MeshoptEncoder
 MeshoptSimplifier.useExperimentalFeatures=true;await MeshoptSimplifier.ready;await MeshoptEncoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule(),'meshopt.encoder':MeshoptEncoder});
 
+const DISH='菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。';
 const BIT='真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。';
-const PERSON={person:1,target:6900,lod:1780,note:''},FACE=k=>`貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/${k==='staff'?'staff':'people_face'}.py），再減面、擺成自然站姿。`;
+const SPECIAL=/^(suit|thug)/,PERSON={person:1,target:6900,lod:1780,note:''},FACE=k=>`貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/${SPECIAL.test(k)?'special':k==='staff'?'staff':'people_face'}.py），再減面、擺成自然站姿。`;
 // drop(材質, 下界, 上界, 面數)：回傳 true 就拆掉這個零件。dropBones：拆掉掛在這些骨頭上的東西（手上的道具、地墊）。
+const SUIT={src:'people_modern/people_modern_suit',target:5600,lod:1780,part:{skin:1.3,clay:1,tint:.85,tint2:1.2},lodPart:{tint2:2.6},err:1,clean:1,dropBones:/^$/,rename2:{paper:'tint',gloss:'tint2'},tints:{tint:'#3a4c8c',tint2:'#23242e'},hands:1,faces:['hurt','angry'],
+  note:'西裝（外套、褲子）是材質 tint，墨鏡是材質 tint2，複製材質後設 color 就能各自換色，預設深藍西裝、黑墨鏡。預設是不耐煩的臉，faces 有 hurt（被砸到）、angry（暴怒、額頭有生氣記號）。骨架與客人相同。'};
 const LIST={
   register:{src:'state_shop/state_shop_register_open',label:'黃銅收銀機',ratio:.6,close:{drawer:[0,0,-.17]},
     note:'抽屜是骨頭 drawer，預設已關上；打開＝drawer.position.z += 0.17（模型本地公尺）。搖把是骨頭 crank（繞 X）。金色偏亮，可把 plastic 材質調暗。'},
@@ -40,16 +44,21 @@ const LIST={
   deco_pilea:{src:'flower/flower_pot_pilea',label:'笑臉陶盆鏡面草',ratio:.6,note:'放桌上的小盆栽。'},
   deco_shelf:{src:'storage/storage_shelf_wall',label:'牆上層板',ratio:.9,drop:(m,lo,hi)=>hi[2]<-.07||hi[0]-lo[0]>.8,note:'拆掉原本的牆板，直接貼牆；書和小物顏色偏鮮豔。'},
   deco_cone:{src:'food_sweet/fs_gelato_cone',label:'雙球冰淇淋模型',ratio:.7,note:'高彩度，可放大當招牌擺飾；當環境物件會搶過真的冰淇淋，請少量使用。'},
-  cust_01:{...PERSON,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',lodPart:{fur:2.6,skin:1.7},part:{fur:1.5,skin:1},dropBones:/^bag/},
-  cust_02:{...PERSON,src:'people_modern/people_modern_trash_uncle',raw:'people/people_modern_trash_uncle',label:'白汗衫大叔',tuck:[.548,.16],part:{fur:2},dropBones:/^bag/},
-  cust_03:{...PERSON,src:'people_modern/people_modern_grocery_mom',raw:'people/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
-  cust_04:{...PERSON,src:'people_modern/people_modern_sign_language',raw:'people/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
-  cust_05:{...PERSON,src:'people_modern/people_modern_chic_grandma',raw:'people/people_modern_chic_grandma',label:'銀髮奶奶',part:{gloss:2.2},dropBones:/^bag/,note:'外套是彩色拼布，彩度偏高。'},
-  cust_06:{...PERSON,src:'people_elder/people_elder_netbag',raw:'people/people_elder_netbag',label:'吊帶褲爺爺',tuck:[.655,.14],part:{fur:1.5},dropBones:/^(leek|prop|net)/},
-  cust_07:{...PERSON,src:'people_kid/people_kid_exam38',raw:'people/people_kid_exam38',label:'白上衣國中男生',tuck:[.65,.12],hem:.65,dropBones:/^prop/},
-  cust_08:{...PERSON,src:'people_kid/people_kid_newglasses',raw:'people/people_kid_newglasses',label:'紅眼鏡女孩',tuck:[.448,.12],hem:.448,dropBones:/^(prop|stage)/},
+  cust_01:{...PERSON,vivid:1.3,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',lodPart:{fur:2.6,skin:1.7},part:{fur:1.5,skin:1},dropBones:/^bag/},
+  cust_02:{...PERSON,vivid:1.3,src:'people_modern/people_modern_trash_uncle',raw:'people/people_modern_trash_uncle',label:'白汗衫大叔',tuck:[.548,.16],part:{fur:2},dropBones:/^bag/},
+  cust_03:{...PERSON,vivid:1.3,warm:[1.03,.99,.92],src:'people_modern/people_modern_grocery_mom',raw:'people/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
+  cust_04:{...PERSON,vivid:1.3,src:'people_modern/people_modern_sign_language',raw:'people/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
+  cust_05:{...PERSON,vivid:1.3,warm:[1.05,.98,.9],src:'people_modern/people_modern_chic_grandma',raw:'people/people_modern_chic_grandma',label:'銀髮奶奶',part:{gloss:2.2},dropBones:/^bag/,note:'外套是彩色拼布，彩度偏高。'},
+  cust_06:{...PERSON,vivid:1.3,src:'people_elder/people_elder_netbag',raw:'people/people_elder_netbag',label:'吊帶褲爺爺',tuck:[.655,.14],part:{fur:1.5},dropBones:/^(leek|prop|net)/},
+  cust_07:{...PERSON,vivid:1.3,src:'people_kid/people_kid_exam38',raw:'people/people_kid_exam38',label:'白上衣國中男生',tuck:[.65,.12],hem:.65,dropBones:/^prop/},
+  cust_08:{...PERSON,vivid:1.3,warm:[1.05,.98,.9],src:'people_kid/people_kid_newglasses',raw:'people/people_kid_newglasses',label:'紅眼鏡女孩',tuck:[.448,.12],hem:.448,dropBones:/^(prop|stage)/},
   staff:{...PERSON,target:4480,src:'people_modern/people_modern_staff',raw:'people/people_modern_staff',label:'冰淇淋店店員',lod:1480,part:{skin:1.3,clay:.95,tint:.8},err:1,clean:1,dropBones:/^$/,rename2:{paper:'tint'},hands:1,faces:['hurt','happy'],
     note:'多人模式的別人。圍裙與船形帽是材質 tint（白底），把複製出來的 tint.color 設成玩家顏色即可，其他材質不受影響。骨架與客人相同，直接套 npc.js 的 pose／ik。hand_R、hand_L 是手掌中心的空節點，靜止時 Y 朝上、+Z 朝前。換表情：把 skin 材質的 map 換成 faces 裡的圖（flipY=false、SRGBColorSpace）。'},
+  // 特別客人：key 不用 cust_ 開頭，免得被當成一般客人抽到
+  suit:{...PERSON,...SUIT,raw:'people/people_modern_suit',label:'暴躁的西裝男'},
+  suit_f:{...PERSON,...SUIT,raw:'people/people_modern_suit_f',label:'暴躁的西裝女'},
+  thug:{...PERSON,target:6600,src:'people_modern/people_modern_thug',raw:'people/people_modern_thug',label:'爆炸頭大哥',lod:1780,part:{skin:1.3,skin_tattoo:1.5,fur:1,leather:.95,gold:1,clay:.8},lodPart:{skin_tattoo:1.6,gold:2.4,fur:1.2},err:1,clean:1,dropBones:/^$/,rename2:{rubber:'skin_tattoo'},tattoo:1,hands:1,faces:['hurt','angry'],
+    note:'黑皮衣、金鏈子、手臂原創刺青（龍鱗、波浪、花，畫在材質 skin_tattoo 的貼圖）。預設是兇臉，faces 有 hurt（被打痛）、angry（要動手）。骨架與客人相同。'},
   // ---- 自製（own）：parts＝另外的獨立節點 {節點名:[原始檔,位置]}，nodes＝空節點 {名稱:[x,y,z] 或 [x,y,z,rx,ry,rz 角度]}，座標是 Y 朝上、正面 +Z ----
   shake_machine:{own:1,label:'復古奶昔機',parts:{spindle:['shake_machine__spindle',[0,.008,.075]]},nodes:{cup_anchor:[0,.072,.075]},note:'spindle 繞 Y 軸轉。奶昔杯的原點放到 cup_anchor，攪拌棒會剛好伸進杯裡。'},
   shake_cup:{own:1,label:'玻璃金屬奶昔杯',nodes:{inner_bottom:[0,.0255,0],inner_top:[0,.226,0]},alpha:.26,extra:{innerRadius:[.043,.0575]},note:'杯身玻璃半透明，看得到內容物；innerRadius 是內部底與頂的半徑。'},
@@ -79,6 +88,13 @@ const LIST={
   ladle_small:{own:1,label:'配料小湯勺',nodes:{grip:[0,.0300,-.070],bowl:[0,.0030,.078]},extra:{bowlRadius:.031},note:'平放：勺面朝上，勺頭朝 +Z，握柄朝 -Z，和 spoon 同方向。bowl 在勺面凹底。'},
   register_b:{own:1,label:'薄荷綠復古收銀機',ratio:.62,err:.0024,parts:{drawer:['register_b__drawer',[0,.034,0]]},extra:{drawerOpen:.17},note:'drawer 是節點不是骨頭，預設關上；drawer.position.z＝drawerOpen 就打開，內有四格。'},
   sign_ice:{own:1,label:'「冰」小招牌',note:'背面 z=0 是平的，可貼牆；底部木座可立在檯面。正面朝 +Z。'},
+  dish_fish:{own:1,label:'訂單圖示：烤魚',notex:1,target:590,err:1,note:DISH},
+  dish_steak:{own:1,label:'訂單圖示：牛排',notex:1,target:590,err:1,note:DISH},
+  dish_ramen:{own:1,label:'訂單圖示：拉麵',notex:1,target:590,err:1,note:DISH},
+  dish_burger:{own:1,label:'訂單圖示：漢堡',notex:1,target:590,err:1,note:DISH},
+  dish_sushi:{own:1,label:'訂單圖示：壽司',notex:1,target:590,err:1,note:DISH},
+  dish_hotpot:{own:1,label:'訂單圖示：火鍋',notex:1,target:590,err:1,note:DISH},
+  bill_wad:{own:1,label:'一疊鈔票',notex:1,target:560,err:1,note:'原點在中心，平放，兩面都有 100。給暴躁客人丟，也可以拿來撿。'},
   arrow_guide:{own:1,label:'教學箭頭',notex:1,note:'尖端在原點、往下指，可直接放到目標上方再上下浮動。'},
   bit_taro:{own:1,label:'芋頭塊',notex:1,note:BIT},
   bit_longan:{own:1,label:'桂圓乾',notex:1,note:BIT},
@@ -149,7 +165,7 @@ async function packOwn(key,o){ // 自製模型：原點、比例在建模時就�
   const B=r.listBuffers();for(const a of r.listAccessors())a.setBuffer(B[0]);B.slice(1).forEach(b=>b.dispose());
   const b=bounds(d);
   if(o.notex){for(const m of r.listMaterials())m.setBaseColorTexture(null).setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setEmissiveTexture(null);for(const p of r.listMeshes().flatMap(m=>m.listPrimitives()))for(const k of ['TEXCOORD_0','TANGENT'])p.setAttribute(k,null)} // 只留頂點色
-  if(o.ratio){await d.transform(F.prune({keepLeaves:true}),F.weld());simplify(d,o.ratio,o.err||.0015)}
+  if(o.ratio||o.target){await d.transform(F.prune({keepLeaves:true}),F.weld());simplify(d,o.ratio,o.err||.0015,null,o.target)}
   await d.transform(F.dedup({keepUniqueNames:false}),F.prune({keepLeaves:true}),F.weld(),F.textureCompress({encoder:sharp,targetFormat:'webp',quality:80,resize:[o.tex||256,o.tex||256]}),F.meshopt({encoder:MeshoptEncoder,level:'medium',quantizeTexcoord:12}));
   const buf=await io.writeBinary(d);fs.writeFileSync(`${OUT}/${key}.tmp`,buf);fs.renameSync(`${OUT}/${key}.tmp`,`${OUT}/${key}.glb`);total+=buf.length;
   const tris=r.listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+p.getIndices().getCount()/3,0);
@@ -188,6 +204,27 @@ function boxUV(d,tile=.65){const B0=d.getRoot().listBuffers()[0];for(const p of 
   for(let i=0;i<I.length;i+=3){a.fromArray(P.getElement(I[i],[]));b.fromArray(P.getElement(I[i+1],[]));c.fromArray(P.getElement(I[i+2],[]));const n=b.clone().sub(a).cross(c.clone().sub(a)),x=Math.abs(n.x),y=Math.abs(n.y),z=Math.abs(n.z),k=x>y&&x>z?0:y>z?1:2;[a,b,c].forEach((v,j)=>{const key=I[i+j]*3+k;let q=M.get(key);if(q===undefined){M.set(key,q=src.length);src.push(I[i+j]);uv.push(...(k===0?[v.z,v.y]:k===1?[v.x,v.z]:[v.x,v.y]).map(x=>x/tile))}o.push(q)})}
   for(const s of p.listSemantics()){if(s==='TEXCOORD_0')continue;const A=p.getAttribute(s),w=A.getElementSize(),r=new Float32Array(src.length*w);src.forEach((i,j)=>r.set(A.getElement(i,[]),j*w));const arr=s==='JOINTS_0'?new Uint8Array(r):r;p.setAttribute(s,d.createAccessor().setType(A.getType()).setArray(arr).setBuffer(B0))}
   p.setAttribute('TEXCOORD_0',d.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(B0));p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(B0))}}
+// 人物調色：衣服彩度乘 vivid；皮膚被烘得太暗的地方提亮（保留色相），再乘 warm 修掉偏灰。近景、遠景都從這裡出來，顏色才一致
+function tone(d,o){for(const p of d.getRoot().listMeshes().flatMap(m=>m.listPrimitives())){const n=p.getMaterial().getName(),C=p.getAttribute('COLOR_0');if(!C||/^(fur|metal|gold|glass|leather)/.test(n))continue;const sk=/^(skin|wax)/.test(n),w=o.warm||[1,1,1],s=o.vivid||1;if(!sk&&s===1)continue;
+  const out=new Float32Array(C.getCount()*3);for(let i=0;i<C.getCount();i++){const v=C.getElement(i,[]).slice(0,3);let q;if(sk){const k=Math.max(.05,...v)**-.38;q=v.map((x,j)=>Math.min(1,x*k*w[j]))}else{const L=v[0]*.2126+v[1]*.7152+v[2]*.0722;q=v.map(x=>Math.min(1,Math.max(0,L+(x-L)*s)))}out.set(q,i*3)}
+  p.setAttribute('COLOR_0',d.createAccessor().setType('VEC3').setArray(out).setBuffer(d.getRoot().listBuffers()[0]))}}
+// 刺青：把手臂（材質 skin_tattoo）沿骨頭攤開成 [繞一圈, 肩到手腕]，換上自己畫的圖。底色取手掌皮膚的實際顏色，手腕才接得起來
+async function tattoo(d,B,skin){const {tattooSVG}=await import(pathToFileURL(ROOT+'/tools/models/tattoo.mjs')),r=d.getRoot(),B0=r.listBuffers()[0],ib=skin.getInverseBindMatrices(),J=skin.listJoints(),bind=J.map((j,i)=>new T.Matrix4().fromArray(ib.getElement(i,[])).invert()),at=n=>new T.Vector3().setFromMatrixPosition(bind[J.findIndex(j=>j.getName()===n)]);
+  const m=r.listMaterials().find(m=>m.getName()==='skin_tattoo'),sk=r.listMaterials().find(m=>m.getName()==='skin'),L=r.listMeshes().flatMap(m=>m.listPrimitives());
+  m.setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setRoughnessFactor(sk.getRoughnessFactor()).setMetallicFactor(0).setBaseColorFactor([1,1,1,1]);
+  // 手掌底色（貼圖 × 頂點色，線性）；手臂的頂點色只留明暗
+  const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,srgb=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055,img=await sharp(sk.getBaseColorTexture().getImage()).removeAlpha().raw().toBuffer({resolveWithObject:true}),ps=L.find(p=>p.getMaterial()===sk),pa=L.find(p=>p.getMaterial()===m),hi=J.findIndex(j=>j.getName()==='hand.R'),px=(u,v)=>{const w=img.info.width,h=img.info.height,k=(Math.min(h-1,Math.max(0,v*h|0))*w+Math.min(w-1,Math.max(0,u*w|0)))*3;return [0,1,2].map(i=>lin(img.data[k+i]/255))},med=a=>a.sort((x,y)=>x-y)[a.length>>1];
+  const H=[[],[],[]];for(let i=0;i<ps.getAttribute('POSITION').getCount();i++){const a=ps.getAttribute('JOINTS_0').getElement(i,[]),w=ps.getAttribute('WEIGHTS_0').getElement(i,[]);if(!a.some((x,k)=>x===hi&&w[k]>.9))continue;const c=px(...ps.getAttribute('TEXCOORD_0').getElement(i,[])),v=ps.getAttribute('COLOR_0').getElement(i,[]);for(let k=0;k<3;k++)H[k].push(c[k]*v[k])}
+  const C=pa.getAttribute('COLOR_0'),A=[[],[],[]];for(let i=0;i<C.getCount();i++){const v=C.getElement(i,[]);for(let k=0;k<3;k++)A[k].push(v[k])}
+  const hand=H.map(med),arm=A.map(med),base=hand.map(v=>Math.round(srgb(v)*255));for(let i=0;i<C.getCount();i++){const v=C.getElement(i,[]);for(let k=0;k<3;k++)v[k]=Math.min(1,v[k]/arm[k]);C.setElement(i,v)}
+  const P=pa.getAttribute('POSITION'),I=pa.getIndices().getArray(),src=[],uv=[],o=[],M=new Map(),S={};for(const s of ['L','R'])S[s]=[at('upperArm.'+s),at('lowerArm.'+s),at('hand.'+s)];
+  const uvOf=(i)=>{const v=new T.Vector3().fromArray(P.getElement(i,[]));const s=v.distanceTo(S.L[1])<v.distanceTo(S.R[1])?'L':'R',[a,b,c]=S[s],la=a.distanceTo(b),lb=b.distanceTo(c);let best;for(const [p,q,o0,l] of [[a,b,0,la],[b,c,la,lb]]){const e=q.clone().sub(p).normalize(),t=v.clone().sub(p).dot(e),tc=Math.min(l+(p===b?.05:0),Math.max(p===a?-.05:0,t)),w=v.clone().sub(p).addScaledVector(e,-tc),k=w.length();if(!best||k<best.k)best={k,t:(o0+tc)/(la+lb),e,w}}
+    const f=V([0,0,1]);f.addScaledVector(best.e,-f.dot(best.e)).normalize();const g=best.e.clone().cross(f),x=s==='L'?1:-1;return [Math.atan2(best.w.dot(g)*x,best.w.dot(f))/(2*Math.PI)*.5+(s==='L'?.25:.75),Math.min(.999,Math.max(.001,best.t)),s]};
+  const U=Array.from({length:P.getCount()},(_,i)=>uvOf(i));
+  for(let i=0;i<I.length;i+=3){const t=[I[i],I[i+1],I[i+2]].map(k=>[k,U[k][0]]),lo=Math.min(...t.map(x=>x[1])),wrap=Math.max(...t.map(x=>x[1]))-lo>.25;for(const [k,u] of t){const c=U[k][2]==='L'?.25:.75,uu=wrap?(u<c?c+.25:Math.min(u,c+.25)):u,key=k+'|'+uu.toFixed(4);let q=M.get(key);if(q===undefined){M.set(key,q=src.length);src.push(k);uv.push(uu,U[k][1])}o.push(q)}}
+  for(const s of pa.listSemantics()){if(s==='TEXCOORD_0')continue;const A=pa.getAttribute(s),w=A.getElementSize(),q=new Float32Array(src.length*w);src.forEach((i,j)=>q.set(A.getElement(i,[]),j*w));pa.setAttribute(s,d.createAccessor().setType(A.getType()).setArray(s==='JOINTS_0'?new Uint8Array(q):q).setBuffer(B0))}
+  pa.setAttribute('TEXCOORD_0',d.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(B0));pa.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(B0));
+  m.setBaseColorTexture(d.createTexture('face_tattoo').setMimeType('image/png').setImage(await sharp(Buffer.from(tattooSVG('rgb('+base.join()+')'))).png().toBuffer()));console.log('  刺青底色',base.join())}
 const only=process.argv.slice(2),mf=OUT+'/manifest.json',done=[],man=only.length&&fs.existsSync(mf)?JSON.parse(fs.readFileSync(mf)):{};
 fs.mkdirSync(OUT,{recursive:true});let total=0;const pivots={};
 for(const [key,o] of Object.entries(LIST).flatMap(([k,o])=>o.lod?[[k,o],[k+'_lod',{...o,of:k,target:o.lod}]]:[[k,o]])){
@@ -205,10 +242,12 @@ for(const [key,o] of Object.entries(LIST).flatMap(([k,o])=>o.lod?[[k,o],[k+'_lod
   await d.transform(F.prune({keepLeaves:true}),F.weld());
   const count=()=>r.listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+p.getIndices().getCount()/3,0);
   for(const m of r.listMaterials())if(o.rename2?.[m.getName()])m.setName(o.rename2[m.getName()]);
+  if(o.person)tone(d,o);
+  if(o.tattoo)await tattoo(d,B,skin);
   if(o.of||o.clean)seen(d,B,skin);
   if(o.clean&&!o.of){for(const p of r.listMeshes().flatMap(m=>m.listPrimitives()))if(!/^face/.test(p.getMaterial().getBaseColorTexture()?.getName()))p.setAttribute('TEXCOORD_0',null);weldPos(d)}
-  const join=o.of?await flat(d,['tint']):null;if(join)weldPos(d); // 先分材質減面，再合併
-  simplify(d,o.ratio,o.of?1:o.err||(o.person?.15:.004),skin,o.target,o.of?{skin:1.6,tint:.9,...o.lodPart}:o.part,!!(o.of||o.clean));if(join)join();if(o.clean&&!o.of)boxUV(d);await d.transform(F.prune({keepLeaves:true}));
+  const join=o.of?await flat(d,['tint','tint2']):null;if(join)weldPos(d); // 先分材質減面，再合併
+  simplify(d,o.ratio,o.of?1:o.err||(o.person?.15:.004),skin,o.target,o.of?{skin:1.6,tint:.9,...o.lodPart}:o.part,!!(o.of||o.clean));if(join)join();if(o.tints)for(const m of r.listMaterials())if(o.tints[m.getName()])m.setBaseColorFactor([...new T.Color(o.tints[m.getName()]).toArray(),1]);if(o.clean&&!o.of)boxUV(d);await d.transform(F.prune({keepLeaves:true}));
   if(o.hands)for(const s of ['L','R']){ // 手掌中心的空節點
     const h=B['hand.'+s],c=new T.Vector3(),J=skin.listJoints(),ib=skin.getInverseBindMatrices(),hi=J.indexOf(h),M=world(h).multiply(new T.Matrix4().fromArray(ib.getElement(hi,[])));let n=0;
     for(const p of r.listMeshes().flatMap(m=>m.listPrimitives())){const P=p.getAttribute('POSITION'),j=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0');for(let i=0;i<P.getCount();i++){const a=j.getElement(i,[]),b=w.getElement(i,[]);if(a.some((x,k)=>x===hi&&b[k]>.9)){c.add(new T.Vector3().fromArray(P.getElement(i,[])).applyMatrix4(M));n++}}}

@@ -5,7 +5,7 @@
 #   3. MODTOOLS=<資料夾> node tools/models/people_face.mjs <工作資料夾>   壓縮後放進 tools/models/raw/people/
 import ast,json,os,re,shutil,sys
 if len(sys.argv)<2:sys.exit(__doc__ or '用法：python -X utf8 tools/models/people_face.py <工作資料夾>')
-W=sys.argv[1].replace('\\','/').rstrip('/');G=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))));L=os.path.join(os.path.dirname(G),'3D Model')
+W=sys.argv[1].replace('\\','/').rstrip('/');G=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))));L=os.environ.get('MODEL_LIB') or os.path.join(os.path.dirname(G),'3D Model')
 C={}
 for c,i in re.findall(r"cust_\d+:\{[^\n]*?src:'(\w+)/(\w+)'",open(G+'/tools/pack_assets.mjs',encoding='utf8').read()):C.setdefault(c,[]).append(i)
 line=json.load(open(L+'/docs/貼圖臉清單.json',encoding='utf8'))
@@ -14,6 +14,8 @@ for f in('run.py','kit.py','job.py'):shutil.copy2(f'{L}/tools/{f}',f'{W}/tools/{
 for c in C:
     s=open(f'{L}/cats/{c}.py',encoding='utf8').read()
     if '_FT26=' not in s:s+='\n# ---------- 2D 貼圖臉 ----------\n'+line[c]['line']+'\n'
+    if c=='people_modern': # 丹寧裙女士原本是白斑造型（膚色一塊深一塊淺），遊戲裡看起來像出錯，改成全身均勻的深棕色
+        assert s.count("p.spots(5,6,'#efc8ac');")==1;s=s.replace("p.spots(5,6,'#efc8ac');",'')
     ast.parse(s);open(f'{W}/cats/{c}.py','w',encoding='utf8').write(s)
     if not os.path.exists(f'{W}/lists/{c}.json'):open(f'{W}/lists/{c}.json','w').write('{}')
 print(f"import importlib.util as U\ns=U.spec_from_file_location('icecream_face_run',r'{W}/tools/run.py');m=U.module_from_spec(s);s.loader.exec_module(m);m.JD=r'{W}/jobs'")

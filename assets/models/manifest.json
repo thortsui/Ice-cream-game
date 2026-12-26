@@ -248,7 +248,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_01_lod.glb",
-  "lodTris": 1779
+  "lodTris": 1774
  },
  "cust_02": {
   "file": "cust_02.glb",
@@ -260,7 +260,7 @@
    0.414
   ],
   "rotY": 0,
-  "tris": 6900,
+  "tris": 6899,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -296,7 +296,7 @@
    0.416
   ],
   "rotY": 0,
-  "tris": 6891,
+  "tris": 6889,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -329,7 +329,7 @@
   "size": [
    0.616,
    1.488,
-   0.402
+   0.403
   ],
   "rotY": 0,
   "tris": 6900,
@@ -356,7 +356,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_04_lod.glb",
-  "lodTris": 1779
+  "lodTris": 1778
  },
  "cust_05": {
   "file": "cust_05.glb",
@@ -392,7 +392,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。外套是彩色拼布，彩度偏高。",
   "lod": "cust_05_lod.glb",
-  "lodTris": 1777
+  "lodTris": 1779
  },
  "cust_06": {
   "file": "cust_06.glb",
@@ -428,7 +428,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_06_lod.glb",
-  "lodTris": 1779
+  "lodTris": 1777
  },
  "cust_07": {
   "file": "cust_07.glb",
@@ -440,7 +440,7 @@
    0.405
   ],
   "rotY": 0,
-  "tris": 6867,
+  "tris": 6864,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -464,7 +464,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_07_lod.glb",
-  "lodTris": 1777
+  "lodTris": 1775
  },
  "cust_08": {
   "file": "cust_08.glb",
@@ -476,7 +476,7 @@
    0.422
   ],
   "rotY": 0,
-  "tris": 6898,
+  "tris": 6899,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -500,7 +500,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_08_lod.glb",
-  "lodTris": 1778
+  "lodTris": 1765
  },
  "shake_machine": {
   "file": "shake_machine.glb",
@@ -1177,5 +1177,235 @@
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/staff.py），再減面、擺成自然站姿。多人模式的別人。圍裙與船形帽是材質 tint（白底），把複製出來的 tint.color 設成玩家顏色即可，其他材質不受影響。骨架與客人相同，直接套 npc.js 的 pose／ik。hand_R、hand_L 是手掌中心的空節點，靜止時 Y 朝上、+Z 朝前。換表情：把 skin 材質的 map 換成 faces 裡的圖（flipY=false、SRGBColorSpace）。",
   "lod": "staff_lod.glb",
   "lodTris": 1476
+ },
+ "dish_fish": {
+  "file": "dish_fish.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "訂單圖示：烤魚",
+  "size": [
+   0.18,
+   0.142,
+   0.113
+  ],
+  "rotY": 0,
+  "tris": 590,
+  "nodes": [],
+  "note": "菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。"
+ },
+ "dish_steak": {
+  "file": "dish_steak.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "訂單圖示：牛排",
+  "size": [
+   0.232,
+   0.115,
+   0.099
+  ],
+  "rotY": 0,
+  "tris": 496,
+  "nodes": [],
+  "note": "菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。"
+ },
+ "dish_ramen": {
+  "file": "dish_ramen.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "訂單圖示：拉麵",
+  "size": [
+   0.165,
+   0.157,
+   0.128
+  ],
+  "rotY": 0,
+  "tris": 590,
+  "nodes": [],
+  "note": "菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。"
+ },
+ "dish_burger": {
+  "file": "dish_burger.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "訂單圖示：漢堡",
+  "size": [
+   0.137,
+   0.114,
+   0.141
+  ],
+  "rotY": 0,
+  "tris": 590,
+  "nodes": [],
+  "note": "菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。"
+ },
+ "dish_sushi": {
+  "file": "dish_sushi.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "訂單圖示：壽司",
+  "size": [
+   0.18,
+   0.095,
+   0.094
+  ],
+  "rotY": 0,
+  "tris": 484,
+  "nodes": [],
+  "note": "菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。"
+ },
+ "dish_hotpot": {
+  "file": "dish_hotpot.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "訂單圖示：火鍋",
+  "size": [
+   0.221,
+   0.132,
+   0.128
+  ],
+  "rotY": 0,
+  "tris": 590,
+  "nodes": [],
+  "note": "菜單上沒有的餐點，放訂單板用。已經斜立朝正面（+Z），原點在底部中心，約 0.14–0.23 公尺寬、0.1–0.15 公尺高，無貼圖只有頂點色。"
+ },
+ "bill_wad": {
+  "file": "bill_wad.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "一疊鈔票",
+  "size": [
+   0.207,
+   0.045,
+   0.108
+  ],
+  "rotY": 0,
+  "tris": 560,
+  "nodes": [],
+  "note": "原點在中心，平放，兩面都有 100。給暴躁客人丟，也可以拿來撿。"
+ },
+ "suit": {
+  "file": "suit.glb",
+  "source": "people_modern/people_modern_suit",
+  "label": "暴躁的西裝男",
+  "size": [
+   0.592,
+   1.525,
+   0.405
+  ],
+  "rotY": 0,
+  "tris": 5554,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "nodes": [
+   "hand_L",
+   "hand_R"
+  ],
+  "faces": {
+   "hurt": "suit_face_hurt.webp",
+   "angry": "suit_face_angry.webp"
+  },
+  "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。西裝（外套、褲子）是材質 tint，墨鏡是材質 tint2，複製材質後設 color 就能各自換色，預設深藍西裝、黑墨鏡。預設是不耐煩的臉，faces 有 hurt（被砸到）、angry（暴怒、額頭有生氣記號）。骨架與客人相同。",
+  "lod": "suit_lod.glb",
+  "lodTris": 1780
+ },
+ "suit_f": {
+  "file": "suit_f.glb",
+  "source": "people_modern/people_modern_suit",
+  "label": "暴躁的西裝女",
+  "size": [
+   0.511,
+   1.571,
+   0.403
+  ],
+  "rotY": 0,
+  "tris": 5600,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "nodes": [
+   "hand_L",
+   "hand_R"
+  ],
+  "faces": {
+   "hurt": "suit_f_face_hurt.webp",
+   "angry": "suit_f_face_angry.webp"
+  },
+  "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。西裝（外套、褲子）是材質 tint，墨鏡是材質 tint2，複製材質後設 color 就能各自換色，預設深藍西裝、黑墨鏡。預設是不耐煩的臉，faces 有 hurt（被砸到）、angry（暴怒、額頭有生氣記號）。骨架與客人相同。",
+  "lod": "suit_f_lod.glb",
+  "lodTris": 1775
+ },
+ "thug": {
+  "file": "thug.glb",
+  "source": "people_modern/people_modern_thug",
+  "label": "爆炸頭大哥",
+  "size": [
+   0.665,
+   1.802,
+   0.567
+  ],
+  "rotY": 0,
+  "tris": 6599,
+  "bones": {
+   "hips": "hips",
+   "spine": "spine",
+   "chest": "chest",
+   "neck": "neck",
+   "head": "head",
+   "shoulderL": "shoulder.L",
+   "shoulderR": "shoulder.R",
+   "upperArmL": "upperArm.L",
+   "upperArmR": "upperArm.R",
+   "lowerArmL": "lowerArm.L",
+   "lowerArmR": "lowerArm.R",
+   "handL": "hand.L",
+   "handR": "hand.R",
+   "upperLegL": "upperLeg.L",
+   "upperLegR": "upperLeg.R",
+   "lowerLegL": "lowerLeg.L",
+   "lowerLegR": "lowerLeg.R",
+   "footL": "foot.L",
+   "footR": "foot.R"
+  },
+  "nodes": [
+   "hand_L",
+   "hand_R"
+  ],
+  "faces": {
+   "hurt": "thug_face_hurt.webp",
+   "angry": "thug_face_angry.webp"
+  },
+  "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。黑皮衣、金鏈子、手臂原創刺青（龍鱗、波浪、花，畫在材質 skin_tattoo 的貼圖）。預設是兇臉，faces 有 hurt（被打痛）、angry（要動手）。骨架與客人相同。",
+  "lod": "thug_lod.glb",
+  "lodTris": 1767
  }
 }

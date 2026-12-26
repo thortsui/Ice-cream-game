@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, buzz, loadModels, models } from './kit.js';
+import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, audio, buzz, loadModels, models, setMood } from './kit.js';
 import { buildWorld, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeSpoon, layingSpoon, standSpoon, makeBall, makeSwirl, makeMoney, CONE, CUP, BOWL, SPOON, SHAKE, TOP, ROOM } from './world.js';
 import { TOPS, Heap, Crumbs, MISS } from './toppings.js';
 import { Soft, starR, chunk } from './rope.js';
@@ -12,6 +12,8 @@ import { LOCKS, RATE, rate, charge, load, save, wipe } from './progress.js';
 import { Locks, Guide } from './locks.js';
 import { hurt, stain, darken } from './hurt.js';
 import { Swipe } from './swipe.js';
+import { RoughSquad, ROUGH, summon } from './rough.js';
+import { Music } from './music.js';
 const swipe = new Swipe();
 
 /* ---------- 可調整的數值 ---------- */
@@ -30,6 +32,8 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, .03, 3
 class Stack {
   constructor() { this.root = new THREE.Group(); scene.add(this.root); this.items = []; this.bend = { value: new THREE.Vector3(0, 0, 1) }; this.v = V(); this.last = null; this.top = 0; }
   get base() { return this.items[0]; }
+  /** 太快放開、一點都沒擠出來：拿掉空的霜淇淋，不然會被當成多一層 */
+  trimSoft() { const t = this.items[this.items.length - 1]; if (!t || t.type !== 'soft' || t.eaten || t.soft.n) return; this.items.pop(); t.mesh.removeFromParent(); t.soft.dispose(); this.top = t.base; }
   get grip() { return { cone: .118, cup: .08, bowl: .06, spoon: .07, ball: 0 }[this.base.type] ?? 0; }
   get hand() { const t = this.base.type; return t === 'topping' || t === 'ice' ? 'ball' : t; }
   get tops() { const o = {}; for (const i of this.items) if (i.heap) for (const k in i.heap.tot) o[k] = (o[k] || 0) + i.heap.tot[k]; return o; }
@@ -69,8 +73,6 @@ class Stack {
     else { t.r = Math.min(t.lim, .022 + t.lim * Math.sqrt(u)); t.h = t.r * (.35 + .95 * u); t.y = t.y0 - t.sink; }
     t.mesh.scale.set(t.r, t.h, t.r); this.top = Math.max(t.on === 'hand' ? 0 : t.y0, t.y + t.h); return u < 1;
   }
-  /** 太快放開、一點都沒擠出來：拿掉空的霜淇淋，不然會被當成多一層 */
-  trimSoft() { const t = this.items[this.items.length - 1]; if (!t || t.type !== 'soft' || t.eaten || t.soft.n) return; this.items.pop(); t.mesh.removeFromParent(); t.soft.dispose(); this.top = t.base; }
   startSoft() { let t = this.soft; if (!t) { const p = this.settle(), T = TYPES[p.type], h = p.type === 'topping' && !p.eaten && p.heap, sup = p.type === 'ball' && !p.eaten ? { kind: 'ball', y: p.y, r: p.r } : h && h.surf.ball ? { kind: 'ball', y: p.y, r: h.rise } : h ? { kind: 'bowl', y: this.top - .002, r: Math.max(.036, h.surf.r) } : p.type === 'ice' && !p.eaten ? { kind: 'ball', y: this.top - Math.min(p.r, p.h), r: Math.min(p.r, p.h) } : p.type === 'bowl' ? { kind: 'bowl', y: this.top - BOWL.h + BOWL.in + .014, r: .058 } : { kind: 'bowl', y: this.top - (T ? 0 : .004), r: T ? T.r - .004 : p.type === 'soft' ? .035 : .05 }; const s = new Soft(sup, this.bend); t = { type: 'soft', f: 'soft', soft: s, mesh: s.mesh, y: 0, x: 0, z: 0, pop: 1, base: this.top }; this.root.add(s.mesh); this.items.push(t); } t.soft.start(); return t.soft; }
   /** 整疊彎曲：越高彎越多 */
   place() { const H = Math.max(this.top, .1), b = this.bend.value; b.z = H; for (const i of this.items) { if (i.type === 'soft' && !i.eaten) continue; const k = Math.max(0, i.y) / H, q = k * k, m = i.mesh; m.position.set(i.x + b.x * q, i.y, i.z + b.y * q); if (i.from && i.pop < 1) m.position.lerp(i.from, 1 - ease(i.pop)); m.rotation.x = 2 * b.y * k / H; m.rotation.z = -2 * b.x * k / H; } }
@@ -170,11 +172,13 @@ const fx = {
 /* ================= 遊戲狀態 ================= */
 const game = {
   scene, customers: [], player: V(0, 0, -.35), yaw: 0, pitch: -.2, world: null, hold: null, purse: null, cash: 0, shown: 0, till: [0, 1].map(() => ({ v: 0, g: new THREE.Group() })), get tray() { return this.till[0].v; }, set tray(v) { this.till[0].v = v; }, get trayG() { return this.till[0].g; }, all: false, tut: true, open: k => game.all || !game.locks || game.locks.has(k), spawnT: 1.5, spawnI: 1.5, spawning: true, time: 0, act: null, held: false, drag: V(), charge: -1, flying: [], loose: [], tweens: [], shk: 0, stop: 0, stats: { splats: 0 }, bob: 0, sp: -.2, sy: 0,
-  tmp: [], mates: new Map(), guest: false, halt: false, folks: () => [P], crowd: () => STAY.crowd, co: null, /** 解鎖和售價看的總額：單人是自己的，多人是這一局出現過最有錢的人的 */ rich() { return this.co ? this.co.top : this.cash; },
+  tmp: [], mates: new Map(), guest: false, halt: false, folks: () => [P], crowd: () => STAY.crowd, co: null, /** 解鎖和售價看的總額：單人是自己的，多人是大家加起來、這一局出現過的最高值 */ rich() { return this.co ? this.co.top : this.cash; },
   /** 玩家被打到：id 是玩家編號（單人是 1）；o＝{dist 公尺, colors 沾色, dark 邊緣變黑}。只由單人或房主呼叫 */
   knock(id, dir, o = {}) { this.co ? this.co.knock(id, dir, o) : hurt(this, { dir, ...o }); }, stain, darken,
   /** 離 p 最近的玩家：{id, pos} */
   nearest(p) { let b = { id: this.co ? this.co.id : 1, pos: P }, d = Math.hypot(P.x - p.x, P.z - p.z); for (const m of this.mates.values()) { const e = Math.hypot(m.pos.x - p.x, m.pos.z - p.z); if (m.state && e < d) { d = e; b = { id: m.id, pos: m.pos }; } } return b; },
+  /** 編號是 id 的玩家；不在了就用離 p 最近的 */
+  who(id, p) { if (id && id === (this.co ? this.co.id : 1)) return { id, pos: P }; const m = this.mates.get(id); return m && m.state ? { id, pos: m.pos } : this.nearest(p); },
   shake(a) { this.shk = Math.min(.05, this.shk + a); },
   putMoney(v, from, n = 0) { this.till[n].v += v; this.redoTray(from, n); sfx.coin(); if (this.co) this.co.paid(n, from); },
   redoTray(from, n = 0) { const g = this.till[n].g; while (g.children.length) g.remove(g.children[0]); let b = 0, c = 0; for (const k of cash(this.till[n].v)) { const m = makeMoney(k), a = c * 2.4; if (k === 100) { m.position.set(-.05 + (b % 2) * .02, .005 + .006 * b, .01 * (b % 3)); m.rotation.y = .1 * b++; } else { m.position.set(.085 + Math.cos(a) * .03, .004 + .008 * Math.floor(c / 4), Math.sin(a) * .045); m.rotation.y = a; c++; } g.add(m); if (from) { m.userData.to = m.position.clone(); m.userData.fr = g.worldToLocal(from.clone()); m.userData.t = -g.children.length * .05; } } },
@@ -248,7 +252,7 @@ function* ask(t, d) { const q = typeof t === 'string' ? game.co.ask(t, d) : t; l
 const op = (h, k, o) => { if (game.co) game.co.op(h, k, o); };
 /** 打斷正在做的動作，收掉暫時的東西、關掉機器 */
 function abort() {
-  if (game.act) try { game.act.g.return(); } catch (e) { console.warn(e); } for (const o of game.tmp) o.removeFromParent(); game.tmp = []; game.act = null; game.late = null; O.R.on = O.L.on = false; game.robK = null; game.charge = -1; game.queued = false;
+  if (game.act && game.co) { game.co.recheck = true; game.co.broke(); } if (game.act) try { game.act.g.return(); } catch (e) { console.warn(e); } for (const o of game.tmp) o.removeFromParent(); game.tmp = []; game.act = null; game.late = null; game.target = null; /* 目標是照舊的手上東西算的，下一格重算 */ O.R.on = O.L.on = false; game.robK = null; game.charge = -1; game.queued = false;
   if (game.lspoon) { game.lspoon.removeFromParent(); game.lspoon = null; (lrack || W.spoons).out = false; } W.spoons.out = false; if (game.co) game.co.release(); W.sink.on = false; W.trash.want = 0; if (game.hold) game.hold.root.visible = true;
 }
 
@@ -294,7 +298,7 @@ function* leftSpoon() { if (game.lspoon) return; const K = lrack = nearRack(); y
 /** 匙面移到右手那疊東西的上方 */
 function* overTop(h, p0, gap, sec, f) { yield* wait(sec, k => { const e = topPoint(h).add(V(-.012, gap, 0)), q = p0.clone().lerp(e, ease(k)); q.y += Math.sin(k * 3.1) * .05; bowlTo('L', q, (1 - ease(k)) * .6, 18, 0, sideYaw()); f && f(k); }); }
 function* scoopLeft(t) { // 左手自動拿湯匙挖一球，加到右手的東西上，再把湯匙放回架上
-  const h = game.hold; yield* leftSpoon(); const tool = game.lspoon, b = makeBall(t.f); b.scale.setScalar(.001); tmp(b); const at = r => tool.localToWorld(b.position.set(0, SPOON.h + r * .7, 0)), max = CFG.ballSpoon;
+  const h = game.hold; if (!h) return; yield* leftSpoon(); const tool = game.lspoon, b = makeBall(t.f); b.scale.setScalar(.001); tmp(b); const at = r => tool.localToWorld(b.position.set(0, SPOON.h + r * .7, 0)), max = CFG.ballSpoon;
   const r = yield* digBall(t, b, max, (p, k) => bowlTo('L', p, k, 18, 0, faceTo(t.pos)), at); if (r >= max - .001) hint('湯匙裝滿了'); yield* overTop(h, tool.localToWorld(V(0, SPOON.h, 0)), .035, .36, () => late(() => at(r))); yield* wait(.16, k => { const e = topPoint(h).add(V(-.012, .035, 0)); bowlTo('L', e, 0, 22, k, sideYaw()); late(() => at(r)); });
   scene.remove(b); op(h, 'ball', { f: t.f, v: h instanceof Shake ? r / .065 : r }); if (h instanceof Shake) { h.add(t.f, r / .065, b.position); sfx.plop(); } else { h.push({ type: 'ball', f: t.f, r }, b.position); sfx.put(); } game.act.soft = true; // 之後可被下一個動作接手
   yield* wait(.12, () => bowlTo('L', topPoint(h).add(V(-.05, .06, .02)), 0, 14, 0, sideYaw())); yield* returnSpoon();
@@ -303,7 +307,7 @@ function* scoopLeft(t) { // 左手自動拿湯匙挖一球，加到右手的東�
 function spoonful(k) { const u = new Heap({ r: .026 }, { shadow: false }); u.add(k, TOPS[k].liquid ? 1.5 : Math.min(TOPS[k].pinch, 46)); return u; }
 /** 左手拿湯匙挖一點配料，灑在右手的東西上；連按（或按住）可以一直加 */
 function* addTop(t) {
-  const h = game.hold, T = TOPS[t.k]; game.queued = false; yield* leftSpoon();
+  const h = game.hold, T = TOPS[t.k]; game.queued = false; if (!h) return; yield* leftSpoon();
   do {
     game.queued = false; const tool = game.lspoon, u = spoonful(t.k); u.g.position.y = SPOON.h - .012; u.g.visible = false; tool.add(u.g); const a = tool.localToWorld(V(0, SPOON.h, 0)); yield* wait(.2, k => { const q = a.clone().lerp(t.pos.clone().add(V(0, .03 - .035 * k, .03 - .03 * k)), ease(k)); bowlTo('L', q, .75, 22, 0, faceTo(t.pos)); }); u.g.visible = true; T.liquid ? sfx.glug() : sfx.scoop(); buzz(8); const f = tool.localToWorld(V(0, SPOON.h, 0)); yield* overTop(h, f, .085, .27);
     const src = V(), n = Math.round(T.pinch * rr(.85, 1.15)); let sent = 0, got = 0; yield* wait(.3, (k) => { const e = topPoint(h).add(V(-.012 + Math.sin(k * Math.PI * 2) * .012, .085, 0)); bowlTo('L', e, 0, 24, .4 + k * .6, sideYaw()); u.g.scale.setScalar(Math.max(.01, 1 - k)); tool.localToWorld(src.set(0, SPOON.h + .01, 0)); const w = T.liquid ? (k > .4 && !sent ? 1 : 0) : Math.round(n * ease(k)) - sent; if (w > 0) { sent += w; let ok = w; if (!T.liquid && !(h instanceof Shake)) for (let i = 0; i < w; i++) if (rnd() < MISS) { ok--; crumbs.toss(t.k, src, V(rr(-.4, .4), rr(0, .3), rr(-.4, .4))); } got += ok; if (ok > 0) h instanceof Shake ? h.addTop(t.k, ok, src) : h.sprinkle(t.k, ok, src); if (!T.liquid && rnd() < .5) sfx.clack(.12); } });
@@ -328,7 +332,7 @@ function* addLeft(type, w, n = 0) {
   if (game.lspoon) yield* returnSpoon(); const h = game.hold, y = game.yaw; yield* wait(.27, () => lh(w.pos.clone().add(V(-.05, .03, .06)), type === 'money' ? ORI.reach : ORI.hold, POSE.open, 20)); let v = 0, m;
   if (type === 'money') { if (game.co) { const e = yield* ask('cash', { n, id: h.id }); if (!e) return; v = e.v; } else v = game.till[n].v; game.till[n].v = 0; game.redoTray(null, n); m = moneyPile(v); sfx.coin(); } else { m = MAKE[type](); type === 'spoon' ? W.spoons.out = true : w.take(); sfx.take(); } const g = { cone: .118, cup: .08, bowl: .06, spoon: .07, shake: SHAKE.h * .5 }[type] || 0; tmp(m); const turn = () => type === 'spoon' ? sideYaw() : game.yaw, follow = () => { const p = gripPos('L', type === 'money' ? 'ball' : type); m.position.set(p.x, p.y - g + (type === 'money' ? .01 : 0), p.z); m.rotation.y = turn(); if (type === 'spoon') m.position.add(V(0, 0, -SPOON.back).applyAxisAngle(UP, turn())); }; follow();
   const p0 = arm.L.root.localToWorld(arm.L.pos.clone()), q = type === 'money' ? ORI.palmUp : holdOri(type), ps = type === 'money' ? POSE.cradle : type === 'shake' ? POSE.cup : POSE[type]; yield* wait(.36, k => { const e = topPoint(h).add(V(0, g + .03, type === 'spoon' ? SPOON.back : 0).applyAxisAngle(UP, turn())), qq = yawQ(turn(), q, -1), wr = wristFor(type === 'money' ? 'ball' : type, e, qq, -1), p = p0.clone().lerp(wr, ease(k)); p.y += Math.sin(k * 3.1) * .08; Object.assign(O.L, { on: true, p, q: qq, pose: ps, k: 18 }); late(follow); });
-  scene.remove(m); if (type === 'spoon') W.spoons.out = false; if (type !== 'money') op(h, type); if (h instanceof Shake) { h.addJunk(type, v, m.position); sfx.clack(.6); } else { h.push(type === 'money' ? { type, value: v } : { type: type === 'spoon' ? 'layspoon' : type }, m.position); sfx.put(); if (type === 'money') sfx.coin(); }
+  scene.remove(m); if (type === 'spoon') W.spoons.out = false; if (type !== 'money') op(h, type); else if (game.co) game.co.debt = null; if (h instanceof Shake) { h.addJunk(type, v, m.position); sfx.clack(.6); } else { h.push(type === 'money' ? { type, value: v } : { type: type === 'spoon' ? 'layspoon' : type }, m.position); sfx.put(); if (type === 'money') sfx.coin(); }
   yield* wait(.1, () => { O.L.pose = POSE.open; });
 }
 function* squeeze() { // 按住擠霜淇淋；同一根手指滑動就移動手
@@ -375,10 +379,10 @@ function* shaveIt() {
   S.on = false; if (game.co) game.co.release(); yield* wait(.12);
 }
 /* 給客人、搶回來 */
-function* give(c) { const h = game.hold; yield* wait(.36, () => { const d = V(c.pos.x - P.x, 0, c.pos.z - P.z).normalize(); moveHold(V(c.pos.x, Math.min(1.12, ROOM.h - .3 - h.top + h.grip), c.pos.z).addScaledVector(d, -.42), faceTo(c.pos), 15); }); if (c.state !== 'wait') return; if (h.soft) h.soft.soft.freeze(); if (game.co) { yield* ask('give', { npc: c.id, id: h.id }); yield* wait(.16); return; } game.hold = null; const a = score(c.order, h.made()), v = price(c.order, h.made(), a, game.all ? 1e9 : game.rich()); c.receive(h, a, v); game.lastSale = { acc: a, pay: v, order: c.order, made: h.made(), verdict: verdict(a) }; yield* wait(.16); }
+function* give(c) { const h = game.hold; yield* wait(.36, () => { const d = V(c.pos.x - P.x, 0, c.pos.z - P.z).normalize(); moveHold(V(c.pos.x, Math.min(1.12, ROOM.h - .3 - h.top + h.grip), c.pos.z).addScaledVector(d, -.42), faceTo(c.pos), 15); }); if (c.state !== 'wait') return; if (h.soft) h.soft.soft.freeze(); if (game.co) { yield* ask('give', { npc: c.id, id: h.id }); yield* wait(.16); return; } if (c.refuse) { c.refuse(); return; } game.hold = null; const a = score(c.order, h.made()), v = price(c.order, h.made(), a, game.all ? 1e9 : game.rich()); c.receive(h, a, v); game.lastSale = { acc: a, pay: v, order: c.order, made: h.made(), verdict: verdict(a) }; yield* wait(.16); }
 function* rob(c) { const y = faceTo(c.pos); yield* wait(.28, () => { if (c.carry && !c.gone) rh(c.carry.root.position.clone().add(V(0, c.carry.grip, 0)).add(V(.04, 0, .06).applyAxisAngle(UP, y)), ORI.hold, POSE.open, 20); }); if (!c.carry || c.gone || c.dead) return; if (game.co) { if (!(yield* ask('rob', { npc: c.id, id: c.carry.id }))) return; } else { const s = c.robbed(); game.robFrom = s.root.position.clone(); game.hold = s; s.rob = 1; } yield* wait(.25, k => { game.robK = k; }); game.robK = null; }
 /** 其他玩家：我空手就搶，對方空手就遞過去。帶的編號是按下去那一刻看到的那一件 */
-function* steal(m) { const y = faceTo(m.pos), it = m.item || m.purse; yield* wait(.28, () => { const v = m.item; rh(v ? v.root.position.clone().add(V(0, v.grip, 0)).add(V(.04, 0, .06).applyAxisAngle(UP, y)) : m.hand('L'), ORI.hold, POSE.open, 20); }); if (!(yield* ask('steal', { to: m.id, id: it.id }))) return; sfx.take(); yield* wait(.25, k => { game.robK = k; }); game.robK = null; }
+function* steal(m) { const y = faceTo(m.pos), it = m.item || m.purse; if (!it) return; yield* wait(.28, () => { const v = m.item; rh(v ? v.root.position.clone().add(V(0, v.grip, 0)).add(V(.04, 0, .06).applyAxisAngle(UP, y)) : m.hand('L'), ORI.hold, POSE.open, 20); }); if (!(yield* ask('steal', { to: m.id, id: it.id }))) return; sfx.take(); yield* wait(.25, k => { game.robK = k; }); game.robK = null; }
 function* pass(m) { const h = game.hold, b = game.purse; if (!h && !b) return; yield* wait(.34, () => { const d = V(m.pos.x - P.x, 0, m.pos.z - P.z).normalize(), p = V(m.pos.x, 1.12, m.pos.z).addScaledVector(d, -.42); if (h) { p.y = Math.min(1.12, ROOM.h - .3 - h.top + h.grip); moveHold(p, faceTo(m.pos), 15); } else (b.side === 'L' ? lh : rh)(p, ORI.palmUp, POSE.money, 15); }); if (yield* ask('pass', { to: m.id, id: (h || b).id })) sfx.put(); yield* wait(.14); }
 /* 丟掉、沖洗 */
 function* trash() { const T = W.trash; T.want = 1; const h = game.hold; if (h) { yield* wait(.36, () => moveHold(T.pos.clone().add(V(0, .3 + h.grip, -.08)), game.yaw, 14)); const o = h.root, p = o.position.clone(); if (h.soft) h.soft.soft.freeze(); if (game.hold !== h || (game.co && !(yield* ask('trash', { id: h.id })))) { T.want = 0; return; } game.tmp.push(o); game.hold = null; const e = V(rr(-.4, .4), rr(-1, 1), rr(-.4, .4)); yield* wait(.36, k => { o.position.set(p.x + (T.pos.x - p.x) * k, p.y - (p.y - .1) * k * k, p.z + (T.pos.z - p.z) * k); o.rotation.set(e.x * k, o.rotation.y, e.z * k); o.scale.setScalar(1 - .75 * k * k); O.R.on = false; }); h.dispose(); } else { yield* wait(.34, () => lh(T.pos.clone().add(V(0, .25, -.06)), ORI.reach, POSE.money, 15)); const b = game.purse; if (!b || (game.co && !(yield* ask('trash', { id: b.id })))) { T.want = 0; return; } const m = b.mesh; const p = m.getWorldPosition(V()); tmp(m); m.position.copy(p); game.purse = null; yield* wait(.3, k => { m.position.y = p.y - (p.y - .15) * k * k; m.scale.setScalar(1 - k * .6); }); scene.remove(m); sfx.coin(); } sfx.thud(.6); setTimeout(() => { T.want = 0; }, 200); yield* wait(.1); }
@@ -450,7 +454,7 @@ game.shatter = (h, p, n, v, k, d) => { shatter(h, p, n, v, k, d); sfx.splat(.3);
 function impact(f, hit, dir) {
   const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(dir) > 0) n.negate(); const o = hit.object.userData, I = { p: hit.point.clone(), n, dir: dir.clone(), power: f.power, npc: o.npc || null, fu: o.furn || null, mate: o.mate || 0, tag: o.tag }, co = game.co; if (co) co.landed(f, I); const h = f.h, cash = h.cash, { p, has, str, back } = splash(h, I); if (cash) spill(cash, p.clone().addScaledVector(n, .08), back.multiplyScalar(.7));
   const { npc, fu } = I; if (fu) { const k = (fu.kind === 'table' ? 26 : 13) * (.3 + str) * (has ? 1 : .5); fu.b.wakeUp(); fu.b.applyImpulse(new CANNON.Vec3(dir.x * k, Math.max(0, dir.y * k) + k * .14, dir.z * k), new CANNON.Vec3(p.x - fu.b.position.x, p.y - fu.b.position.y, p.z - fu.b.position.z)); if (fu.used && ['eat', 'sit', 'stand'].includes(fu.used.state)) fu.used.hit(dir, .4, true); }
-  if (npc && has) npc.hit(dir, str, str > .72);
+  if (npc) npc.foe = f.by; /* 誰丟的：西裝客會丟回去給他 */ if (npc && has) npc.hit(dir, str, str > .72, !!f.h.edible);
 }
 /** 砸中的外觀：噴濺、碎粒、彈開的容器、聲音。每個人自己播，不必一樣 */
 function splash(h, { p: at, n, dir, power, npc, fu, mate, tag }) {
@@ -466,7 +470,7 @@ const ptr = {}, keys = {}; let sens = '中'; try { const s = localStorage.getIte
 const move = { x: 0, y: 0 }, stick = $('stick'), nub = $('nub'), setSens = () => { $('sens').textContent = '靈敏度 ' + sens; };
 function press(run) { if (!run) return; if (run.no) { hint(run.no); return; } if (game.halt) return; const tidy = game.lspoon && game.target && !/^(tub|top)_/.test(game.target.id); game.act = { g: tidy ? (function* () { yield* returnSpoon(); yield* run(); })() : run(), held: true }; game.act.g.next(); }
 function bind() {
-  bindMenu(); setSens(); $('sens').addEventListener('click', () => { const k = Object.keys(CFG.sens); sens = k[(k.indexOf(sens) + 1) % 3]; try { localStorage.setItem('iceSens', sens); } catch { } setSens(); });
+  bindMenu(); setSens(); bindMusic(); $('sens').addEventListener('click', () => { const k = Object.keys(CFG.sens); sens = k[(k.indexOf(sens) + 1) % 3]; try { localStorage.setItem('iceSens', sens); } catch { } setSens(); });
   const down = (el, f) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioOn(); try { el.setPointerCapture(e.pointerId); } catch { } f(e); });
   const setNub = e => { const b = stick.getBoundingClientRect(), r = b.width / 2, x = (e.clientX - b.left - r) / r, y = (e.clientY - b.top - r) / r, l = Math.max(1, Math.hypot(x, y)); move.x = x / l; move.y = y / l; nub.style.transform = `translate(${move.x * r * .6}px,${move.y * r * .6}px)`; };
   down(stick, e => { if (ptr.stick != null) return; ptr.stick = e.pointerId; setNub(e); }); down(renderer.domElement, e => { if (ptr.look == null) { ptr.look = e.pointerId; swipe.down(e.timeStamp, e.clientX, e.clientY); } });
@@ -483,7 +487,7 @@ let ratio = 1, redraw = true; function size() { redraw = true; const w = innerWi
 /** 存檔；測試用的全解鎖模式不存 */
 function keep() { if (!game.guest && !game.all && !game.menu) save(game.cash, game.tut); }
 /** 用存檔（或空的）開始：設定總額、解鎖和教學。total：多人時解鎖看的是別的數 */
-function start(s, total) { game.cash = game.shown = s ? s.cash : 0; game.tut = s ? s.tut : false; $('cash').textContent = '$' + game.cash; game.locks.reset(total ?? game.cash, game.all); for (const l of Object.values(game.locks.L)) if (l.sign) renderer.initTexture(l.sign.t); }
+function start(s, total) { game.rough.reset(); game.cash = game.shown = s ? s.cash : 0; game.tut = s ? s.tut : false; $('cash').textContent = '$' + game.cash; game.locks.reset(total ?? game.cash, game.all); for (const l of Object.values(game.locks.L)) if (l.sign) renderer.initTexture(l.sign.t); }
 /** 某樣東西剛解鎖 */
 function opened(id, pos, size) { hint(LOCKS[id].name + ' 解鎖了！', 2); sfx.unlock(); buzz(40); for (const c of [0xffd23e, 0xff8fb0, 0x9fe0c8]) fx.burst(pos.clone(), UP, c, .5 * Math.min(2, size), 12); if (id === 'ice') game.spawnI = 2; }
 /** 教學：每一格都從目前的狀態決定下一步，做錯或丟掉都會回到正確的步驟 */
@@ -496,9 +500,11 @@ function lesson() {
   if (game.purse) return at('register', W.register.pos, .55, '把錢放進收銀機'); if (game.tray) return at('tray', W.tray.pos, .08, '拿托盤上的錢'); const c = coins.find(c => !c.pick && !c.to); if (c) return at('coin', c.g.position, .05, '把錢撿起來');
   return game.customers.some(c => ['taste', 'topay', 'pay'].includes(c.state)) ? null : at('cones', W.cones.pos, .12, '拿一支甜筒');
 }
+/** 音樂：觸控之後才開始，切到背景會暫停；開關存在這台裝置，和遊戲進度分開 */
+function bindMusic() { const b = $('bgm'), M = game.music, show = () => { b.classList.toggle('off', !M.on); b.setAttribute('aria-label', M.on ? '關掉音樂' : '打開音樂'); }; show(); b.tabIndex = -1; b.addEventListener('click', () => { audioOn(); M.toggle(); show(); }); for (const n of ['pointerup', 'click']) addEventListener(n, () => M.sync()); document.addEventListener('visibilitychange', () => M.hush(document.hidden)); }
 /** 開始畫面：背後是店裡的樣子；「重新開始」要按第二次確認 */
 function menu() { game.menu = true; const s = load(); $('saved').textContent = s && s.cash ? `已存 $${s.cash}` : ''; $('menu').classList.remove('off', 'ask'); }
-function play() { game.menu = false; $('menu').classList.add('off'); }
+function play() { game.rough.on = true; game.rough.load(); game.menu = false; $('menu').classList.add('off'); }
 function bindMenu() {
   const on = (id, f) => $(id).addEventListener('click', () => { audioOn(); f(); }); const team = async auto => { $('team').disabled = true; $('saved').textContent = '正在準備多人模式…'; try { (await multi()).open(auto === true); $('saved').textContent = ''; } catch (e) { console.warn(e); $('saved').textContent = '多人模式下載失敗，請確認網路後再按一次'; } $('team').disabled = false; }; on('team', () => team()); game.team = team; on('go', () => { play(); keep(); }); let asked = 0; on('again', () => { asked = performance.now(); $('menu').classList.add('ask'); }); on('no', () => $('menu').classList.remove('ask'));
   on('yes', () => { if (!$('menu').classList.contains('ask') || performance.now() - asked < 600) return; /* 連點兩下不算確認 */ wipe(); start(null); play(); keep(); }); addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
@@ -507,11 +513,12 @@ function bindMenu() {
 /* ================= 每一幀 ================= */
 const between = (b, g) => { const i = b.interpolatedPosition, far = i.distanceTo(b.position) > .5; g.position.copy(far ? b.position : i); g.quaternion.copy(far ? b.quaternion : b.interpolatedQuaternion); }; // 物理每秒固定 90 步，畫面取兩步之間的位置
 const eye = V(), CP = V(), bq = new THREE.Quaternion(), dq = new THREE.Quaternion();
+const NOOK = [-.12, 1.3, .24]; // 垃圾桶和洗手台中間的凹槽比人窄，被擊退進去會動不了，所以補起來
 function walk(dt) {
   let x = move.x, y = move.y; if (keys.KeyA || keys.ArrowLeft) x -= 1; if (keys.KeyD || keys.ArrowRight) x += 1; if (keys.KeyW || keys.ArrowUp) y -= 1; if (keys.KeyS || keys.ArrowDown) y += 1; const l = Math.hypot(x, y), K = 12, a = Math.exp(-K * dt), g = (1 - a) / K; let tx = 0, tz = 0;
   if (l >= .12) { const s = CFG.walk * Math.min(1, l) / l, c = Math.cos(game.yaw), n = Math.sin(game.yaw); tx = (x * c + y * n) * s; tz = (-x * n + y * c) * s; } const ox = P.x, oz = P.z, vx = game.vx || 0, vz = game.vz || 0; P.x += tx * dt + (vx - tx) * g; P.z += tz * dt + (vz - tz) * g; if (game.kick) { const k = game.kick, q = .07 * (1 - Math.exp(-dt / .07)), e = Math.exp(-dt / .07); P.x += k.x * q; P.z += k.z * q; k.multiplyScalar(e); if (k.lengthSq() < .001) game.kick = null; } /* 被砸到往後退一小步，照樣會被牆和櫃檯擋住 */ game.vx = tx + (vx - tx) * a; game.vz = tz + (vz - tz) * a; // 起步、煞車和幀率無關
   const wx = P.x, wz = P.z, rad = .25, out = (cx, cz, r) => { const dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { P.x = cx + dx / d * r; P.z = cz + dz / d * r; } };
-  for (let i = 0; i < 3; i++) { W.push(P, rad); for (const f of W.furniture) if (Math.abs(f.g.position.x - P.x) < 1 && Math.abs(f.g.position.z - P.z) < 1) out(f.g.position.x, f.g.position.z, f.r + rad - .05); for (const c of game.customers) if (!c.wasHit) out(c.pos.x, c.pos.z, .22 + rad); for (const o of W.obst) if (Math.abs(o[0] - P.x) < 1 && Math.abs(o[1] - P.z) < 1) out(o[0], o[1], o[2] + rad); for (const m of game.mates.values()) { const dx = P.x - m.pos.x, dz = P.z - m.pos.z, d = Math.hypot(dx, dz), R = .42; if (d < R && d > 1e-4) { const k = Math.min(R - d, 1.6 * dt / 3) / d; P.x += dx * k; P.z += dz * k; } } P.x = clamp(P.x, ROOM.x0 + .3, ROOM.x1 - .3); P.z = clamp(P.z, ROOM.z0 + .3, ROOM.z1 - .3); }
+  for (let i = 0; i < 3; i++) { W.push(P, rad); for (const f of W.furniture) if (Math.abs(f.g.position.x - P.x) < 1 && Math.abs(f.g.position.z - P.z) < 1) out(f.g.position.x, f.g.position.z, f.r + rad - .05); for (const c of game.customers) if (!c.wasHit) out(c.pos.x, c.pos.z, .22 + rad); for (const o of W.obst) if (Math.abs(o[0] - P.x) < 1 && Math.abs(o[1] - P.z) < 1) out(o[0], o[1], o[2] + rad); out(NOOK[0], NOOK[1], NOOK[2] + rad); for (const m of game.mates.values()) { const dx = P.x - m.pos.x, dz = P.z - m.pos.z, d = Math.hypot(dx, dz), R = .42; if (d < R && d > 1e-4) { const k = Math.min(R - d, 1.6 * dt / 3) / d; P.x += dx * k; P.z += dz * k; } } P.x = clamp(P.x, ROOM.x0 + .3, ROOM.x1 - .3); P.z = clamp(P.z, ROOM.z0 + .3, ROOM.z1 - .3); } W.push(P, rad); /* 牆和櫃檯最後算，被黑道擠到也不會陷進去 */
   if (!(dt > 0)) return; { const nx = P.x - wx, nz = P.z - wz, n = Math.hypot(nx, nz); if (n > 1e-6) { const d = Math.min(0, (game.vx * nx + game.vz * nz) / n); game.vx -= d * nx / n; game.vz -= d * nz / n; } } // 撞到東西：只留下沿著表面的速度
   const mx = (P.x - ox) / dt, mz = (P.z - oz) / dt, E = 22, e = Math.exp(-E * dt); if (Math.hypot(CP.x - ox, CP.z - oz) > .6) CP.set(ox, 0, oz); CP.x = P.x - mx / E + (CP.x - ox + mx / E) * e; CP.z = P.z - mz / E + (CP.z - oz + mz / E) * e; // 鏡頭位置跟上腳步，碰撞的尖角被磨平（只有位置，視角不平滑）
   game.pace = damp(game.pace || 0, Math.hypot(mx, mz), 7, dt); game.bob += game.pace * dt * 2.6; game.sway = Math.min(1, game.pace / 1.6);
@@ -546,7 +553,7 @@ function step(real) {
   if (game.co) game.co.tick(dt);
   W.door.want = game.folks().some(q => q.z < ROOM.z0 + 1.1 && Math.abs(q.x) < 1) || game.customers.some(c => Math.hypot(c.pos.x, c.pos.z - ROOM.z0) < 1.6) ? 1 : 0; W.update(dt);
   W.phys.step(1 / 90, dt, 10); if (!game.guest) for (const f of W.furniture) if (f.b.sleepState !== 2) f.sync(true); game.flying = game.flying.filter(f => fly(f, dt)); game.loose = game.loose.filter(o => { if (o.b.sleepState !== 2) between(o.b, o.g); if (o.fade) { o.fade -= dt * .8; o.g.scale.setScalar(Math.max(.001, o.fade)); if (o.fade <= 0) { scene.remove(o.g); W.phys.removeBody(o.b); return false; } } return true; });
-  const boss = !game.guest; if (boss && game.spawning && (game.spawnT -= dt) <= 0) { game.spawnT = rr(...CFG.spawn); spawn(); } if (boss && game.spawning && game.open('ice') && (game.spawnI -= dt) <= 0) { game.spawnI = rr(...CFG.spawn); spawn(null, 1); } for (const c of game.customers) boss ? c.update(dt, eye) : c.show(dt, eye); game.customers = game.customers.filter(c => { if (!c.dead) return true; c.gone = true; if (game.co) game.co.gone(c); fx.sp = fx.sp.filter(s => s.npc !== c); c.dispose(); return false; });
+  const boss = !game.guest; game.rough.update(dt); if (boss && game.spawning && (game.spawnT -= dt) <= 0) { game.spawnT = rr(...CFG.spawn); spawn(); } if (boss && game.spawning && game.open('ice') && (game.spawnI -= dt) <= 0) { game.spawnI = rr(...CFG.spawn); spawn(null, 1); } for (const c of game.customers) boss ? c.update(dt, eye) : c.show(dt, eye); game.customers = game.customers.filter(c => { if (!c.dead) return true; c.gone = true; if (game.co) game.co.gone(c); fx.sp = fx.sp.filter(s => s.npc !== c); c.dispose(); return false; });
   game.locks.update(dt, cam.position, game.time, opened); game.guide.update(dt, lesson(), cam, game.time); flakes(dt);
   for (const m of game.till.flatMap(t => t.g.children)) if (m.userData.to) { const u = m.userData; u.t += dt * 3.2; m.position.lerpVectors(u.fr, u.to, ease(u.t)); m.position.y += Math.sin(clamp(u.t, 0, 1) * Math.PI) * .06; m.visible = u.t > 0; } game.tweens = game.tweens.filter(w => { w.t += dt * 3; w.m.position.lerpVectors(w.a, w.b, ease(w.t)); w.m.position.y += Math.sin(clamp(w.t, 0, 1) * 3.14) * .05; if (w.t < 1) return true; scene.remove(w.m); return false; });
   crumbs.update(dt); updateCoins(dt); fx.update(dt); game.shown = Math.abs(game.cash - game.shown) < 1 ? game.cash : damp(game.shown, game.cash, 7, dt); const c$ = '$' + Math.round(game.shown); if ($('cash').textContent !== c$) $('cash').textContent = c$;
@@ -555,7 +562,7 @@ function step(real) {
 /** 叫一位客人來。shop：0 冰淇淋、1 刨冰；兩隊各最多 3 位、全店最多 8 位。快客滿時，讓排隊比較少的那一店先進客人 */
 function spawn(order, shop = order && order.type === 'bowl' ? 1 : 0) {
   const A = game.customers.filter(c => c.shop === shop), q = A.filter(c => c.queued), sl = [0, 1, 2].filter(s => !A.some(c => c.slot === s && (c.queued || c.state === 'taste'))); if (q.length >= CFG.queue || !sl.length || game.customers.length >= game.crowd()) return null;
-  if (!order && game.open('ice') && game.customers.length >= game.crowd() - 2 && q.length > game.customers.filter(c => c.shop !== shop && c.queued).length) return null; const c = new Customer(game, sl[Math.floor(rnd() * sl.length)], order, shop, { id: npcId() }); game.customers.push(c); if (game.co) game.co.came(c); return c; }
+  if (!order && game.open('ice') && game.customers.length >= game.crowd() - 2 && q.length > game.customers.filter(c => c.shop !== shop && c.queued).length) return null; const sn = sl[Math.floor(rnd() * sl.length)], no = { id: npcId() }, c = (!order && game.rough.make(sn, shop, no)) || new Customer(game, sn, order, shop, no); game.customers.push(c); if (game.co) game.co.came(c); return c; }
 let npcN = 0; function npcId() { do npcN = npcN % 255 + 1; while (game.customers.some(c => c.id === npcN)); return npcN; }
 function render() { // 看不到的客人不畫；遠的不投影
   fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const c of game.customers) { bs.center.copy(c.pos).y = .9; c.g.visible = fr.intersectsSphere(bs); farSwap(c, c.pos.distanceTo(cam.position)); const near = c.pos.distanceTo(P) < (c.near ? 6.6 : 6); if (near !== c.near) { c.near = near; c.skins.forEach(s => { s.castShadow = near; }); } }
@@ -588,22 +595,27 @@ async function warmUp(extra) {
 }
 
 /** 多人模式（coop.js）要用的東西 */
-const kit = () => ({ THREE, PALM, parts, game, W, scene, cam, P, eye, arm, O, CFG, POSE, fx, coins, Stack, Shake, Customer, TYPES, LOCKS, abort, setPurse, clearPurse, moneyPile, hint, start, keep, play, launch, splash, shatter, spill, score, price, verdict, topPoint, move, renderer });
+const kit = () => ({ THREE, PALM, parts, game, W, scene, cam, P, eye, arm, O, CFG, POSE, fx, coins, Stack, Shake, Customer: summon, TYPES, LOCKS, abort, setPurse, clearPurse, moneyPile, hint, start, keep, play, launch, splash, shatter, spill, score, price, verdict, topPoint, move, renderer });
 /** 按下「多人模式」才下載連線、店員和大廳 */
-let party = null; const multi = () => party ||= import('./lobby.js').then(m => m.lobby(kit())).catch(e => { party = null; throw e; });
+const TEAM = true; // 多人模式的總開關：改成 false 就沒有按鈕、也不能用 ?room= 進入
+const teamOn = () => TEAM || !!window.TEAMTEST;
+let party = null; const multi = () => !teamOn() ? Promise.reject(new Error('多人模式還沒開放')) : party ||= import('./lobby.js').then(m => m.lobby(kit())).catch(e => { party = null; throw e; });
+
+/** 之後才下載的模型：分次編譯、上傳貼圖 */
+async function warmLate(list, tex) { const nap = () => new Promise(r => setTimeout(r, 30)); for (const s of list) { await renderer.compileAsync(s, cam, scene); const t = new Set(); s.traverse(m => { for (const k of ['map', 'normalMap']) if (m.material && m.material[k]) t.add(m.material[k]); }); for (const x of t) { renderer.initTexture(x); await nap(); } } for (const t of tex) { for (let i = 0; i < 100 && !(t.image && t.image.width); i++) await nap(); if (t.image) { renderer.initTexture(t); await nap(); } } }
 
 async function main() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.prepend(renderer.domElement); ratio = Math.min(2, devicePixelRatio || 1); size();
-  scene.background = new THREE.Color(0xd9e4e4); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb79c80, 1.15)); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 18 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.intensity = .75; scene.add(sun, sun.target);
+  scene.background = new THREE.Color(0xd9e4e4); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb79c80, 1.15)); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 18 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.intensity = .75; scene.add(sun, sun.target); setMood(renderer, scene, sun);
   const bar = $('bar').firstElementChild; await loadModels(k => { bar.style.width = 5 + k * 80 + '%'; }); $('msg').textContent = '正在開店…'; await new Promise(r => setTimeout(r, 30));
-  W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); game.guide = new Guide(scene); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
-   clearTimeout(window.loadTimer); menu(); let back = false; try { back = /[?&]room=/.test(location.search) || !!sessionStorage.getItem('iceRoom'); } catch { } if (back) await game.team(true); /* 掃 QR Code 進來，或房主重新整理：直接接回去 */ $('load').classList.add('off'); requestAnimationFrame(loop); if (/[?&]debug=1/.test(location.search)) import('./debug.js');
+  W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); game.guide = new Guide(scene); game.rough = new RoughSquad(game, { spill, targets, id: npcId, warm: warmLate }); game.music = new Music(audio); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
+   clearTimeout(window.loadTimer); menu(); let back = false; if (teamOn()) $('team').hidden = false; try { back = teamOn() && ( /[?&]room=/.test(location.search) || !!sessionStorage.getItem('iceRoom')); } catch { } if (back) await game.team(true); /* 掃 QR Code 進來，或房主重新整理：直接接回去 */ $('load').classList.add('off'); game.music.prepare(() => !game.menu); requestAnimationFrame(loop); if (/[?&]debug=1/.test(location.search)) import('./debug.js');
 }
 // 只供測試：讀狀態、固定亂數、快轉時間
 window.__game = { swipe, multi, abort, get co() { return game.co; },
-  game, CFG, arms: arm, W: () => W, fx, coins, canReach, price: (o, m, a, t) => price(o, m, a, t), rate, charge, LOCKS, RATE, makeIce, cam,
+  game, CFG, arms: arm, W: () => W, fx, coins, canReach, price: (o, m, a, t) => price(o, m, a, t), rate, charge, LOCKS, RATE, ROUGH, makeIce, cam,
   /** 略過開始畫面。all：全部解鎖、原價、不存檔（測玩法用）；或指定 cash、tut */
-  begin(o = {}) { game.all = !!o.all; start(o.all ? { cash: 0, tut: true } : { cash: o.cash || 0, tut: o.tut ?? true }); if (o.all) { game.locks.reset(0, true); } play(); },
+  begin(o = {}) { game.all = !!o.all; start(o.all ? { cash: 0, tut: true } : { cash: o.cash || 0, tut: o.tut ?? true }); if (o.all) { game.locks.reset(0, true); } play(); game.rough.on = !!o.rough; },
   start, menu, renderer: () => renderer, setSeed, spawn, makeOrder, score, pay, ORDER, STAY, hint: () => game.lastHint, sens: () => sens, frames: () => ft.slice(), tick, ratio: () => ratio,
   fast(s, dt = 1 / 60) { const w = swipe.flush(); if (w.x || w.y) turn(w.x, w.y); for (let i = 0; i < s / dt; i++) step(dt); }, pause(v) { ps = v; }, render() { render(); render(); }, at(x, z, tx, ty, tz) { P.set(x, 0, z); CP.copy(P); game.vx = game.vz = game.pace = 0; if (tx != null) { const d = V(tx - x, ty - CFG.eye, tz - z); game.yaw = Math.atan2(-d.x, -d.z); game.pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), CFG.down * D2R, CFG.up * D2R); } game.sp = game.pitch; game.spv = 0; game.sy = game.yaw; game.syv = 0; rigP.set(x, CFG.eye, z); for (const a of [arm.R, arm.L]) a.aimW = null; if (isStack()) game.hold.last = null; },
   state: () => ({ hold: game.hold ? game.hold instanceof Shake ? { type: 'shake', units: game.hold.units, blended: game.hold.blended, prog: game.hold.prog, junk: game.hold.junk.map(j => j.type) } : { items: game.hold.items.map(i => i.type === 'ball' ? `${i.f}:${i.r.toFixed(3)}` : i.type === 'soft' ? 'soft:' + (i.count ?? i.soft.count) : i.type === 'ice' ? 'ice:' + i.u.toFixed(3) : i.type), top: game.hold.top, bend: Math.hypot(game.hold.bend.value.x, game.hold.bend.value.y) } : null, purse: game.purse && { v: game.purse.value, side: game.purse.side }, holdId: game.hold && game.hold.id || 0, purseId: game.purse && game.purse.id || 0, tray: game.tray, tray2: game.till[1].v, cash: game.cash, rich: game.rich(), open: Object.keys(LOCKS).filter(k => game.open(k)), tut: game.tut, step: game.tut ? null : (lesson() || {}).id || null, ice: { left: W.shaver.left, on: W.shaver.on }, menu: !!game.menu, sink: W.sink.money, tops: game.hold && game.hold.tops, crumbs: crumbs.count, target: game.target && { id: game.target.id, label: game.target.label, d: game.target.d }, act: !!game.act, busy: !!(game.act && !game.act.soft), lspoon: !!game.lspoon, customers: game.customers.map(c => ({ state: c.state, order: c.order, x: c.pos.x, z: c.pos.z, slot: c.slot, shop: c.shop, carry: !!c.carry })), yaw: game.yaw, pitch: game.pitch, x: P.x, z: P.z, lift: W.machine.lift, splats: fx.sp.length, loose: game.loose.length, wrist: [arm.R.wristBend, arm.L.wristBend] }),
