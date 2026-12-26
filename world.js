@@ -110,7 +110,7 @@ function fitModels() {
 }
 /** 重複的模型用 instancing 一次畫完 */
 class Many {
-  constructor(scene, src, n) { src.updateMatrixWorld(true); this.l = []; src.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.m = o.matrixWorld.clone(); scene.add(m); this.l.push(m); }); }
+  constructor(scene, src, n) { src.updateMatrixWorld(true); this.l = []; src.traverse(o => { if (!o.isMesh) return; const mt = o.material.clone(); mt.onBeforeCompile = o.material.onBeforeCompile; mt.customProgramCacheKey = o.material.customProgramCacheKey; /* 合批的和單獨的各用一份材質，才不用每格重設 */ const m = new THREE.InstancedMesh(o.geometry, mt, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.m = o.matrixWorld.clone(); scene.add(m); this.l.push(m); }); }
   set(i, mx) { for (const m of this.l) { m.setMatrixAt(i, TM.multiplyMatrices(mx, m.userData.m)); m.instanceMatrix.needsUpdate = true; } }
 }
 const TM = new THREE.Matrix4();

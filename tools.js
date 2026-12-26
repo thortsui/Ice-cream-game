@@ -36,10 +36,10 @@ export class Tools {
   do(d, from) {
     const { co, X, own } = this, G = this.game, me = own.get(from), a = d.a, k = me ? me.k : d.k, D = PROPS[k], b = co.body(from); if (!b) return { no: 'gone' };
     if (a === 'take') {
-      if (me || co.L.in('h' + from) || co.L.in('p' + from) || G.mopper.by === from) return { no: 'full' }; if (!D) return { no: 'bad' }; if (!X.open(k)) return { no: 'lock' }; if (co.far(from, X.show[k].g.position) || !inside(b)) return { no: 'far' }; if (this.out(k) || co.slow(from, 'tool', 1, 8, 16)) return { no: 'busy' }; this.all({ a, by: from, k, n: ++this.n }); return { n: this.n };
+      if (me || co.L.in('h' + from) || co.L.in('p' + from) || G.mopper.held(from)) return { no: 'full' }; if (!D) return { no: 'bad' }; if (!X.open(k)) return { no: 'lock' }; if (co.far(from, X.show[k].g.position) || !inside(b)) return { no: 'far' }; if (this.out(k) || co.slow(from, 'tool', 1, 8, 16)) return { no: 'busy' }; this.all({ a, by: from, k, n: ++this.n }); return { n: this.n };
     }
     if (a === 'rob') {
-      const o = own.get(d.to), L = co.L; if (d.to === from) return { no: 'bad' }; if (!o) return { no: 'gone' }; if (me || L.in('h' + from) || L.in('p' + from) || G.mopper.by === from) return { no: 'full' }; if (!co.reach(from, d.to)) return { no: 'far' }; if (L.clock() - (L.robbed.get(d.to) ?? -1e12) < L.safe) return { no: 'safe' }; L.robbed.set(d.to, L.clock()); this.all({ a, by: from, to: d.to, k: o.k, n: o.n }); return { k: o.k, n: o.n };
+      const o = own.get(d.to), L = co.L; if (d.to === from) return { no: 'bad' }; if (!o) return { no: 'gone' }; if (me || L.in('h' + from) || L.in('p' + from) || G.mopper.held(from)) return { no: 'full' }; if (!co.reach(from, d.to)) return { no: 'far' }; if (L.clock() - (L.robbed.get(d.to) ?? -1e12) < L.safe) return { no: 'safe' }; L.robbed.set(d.to, L.clock()); this.all({ a, by: from, to: d.to, k: o.k, n: o.n }); return { k: o.k, n: o.n };
     }
     if (!me) return { no: 'gone' };
     if (a === 'back' || a === 'bin') { if (co.far(from, a === 'back' ? X.show[k].g.position : co.K.W.trash.pos)) return { no: 'far' }; this.all({ a: 'end', by: from, why: a }); return { ok: 1 }; }

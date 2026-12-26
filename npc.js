@@ -5,6 +5,7 @@ import { models, mat, mesh, rbox, V, rnd, clamp, damp, ease, sfx, FLAVOR, mixCol
 import { TOPS, TOP_KEYS, ICE_KEYS, Heap } from './toppings.js';
 import { charge } from './progress.js';
 import { makeDish } from './dishes.js';
+import { shadowKind } from './batch.js';
 import { BAR, SPOT, TOP, ROOM, ICE, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeBall, makeSwirl, CONE, CUP, BOWL, SHAKE, mute } from './world.js';
 
 /* ---------- 點單機率（容易調整）：奶昔 20%，其他按原比例縮成 80% ---------- */
@@ -84,7 +85,7 @@ export function farSkins(far, B, body) {
   const out = []; if (!far) return out; far.traverse(o => { if (!o.isSkinnedMesh) return; const bones = o.skeleton.bones.map(b => B[b.name.replace(/\./g, '')]); if (bones.some(b => !b)) return; const m = new THREE.SkinnedMesh(o.geometry, o.material); m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), o.bindMatrix); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.visible = false; body.add(m); out.push(m); }); return out;
 }
 /** 同一個人身上各部位骨頭一樣的，共用一份骨架：每格只算一次、上傳一次 */
-export function share(l) { const k = []; for (const s of l) { const a = s.skeleton; if (!a) continue; const b = k.find(b => b.bones.length === a.bones.length && b.bones.every((x, i) => x === a.bones[i]) && b.boneInverses.every((m, i) => m.elements.every((v, j) => Math.abs(v - a.boneInverses[i].elements[j]) < 1e-5))); if (b) { if (b !== a) { a.dispose(); s.skeleton = b; } } else k.push(a); } return k.length; }
+export function share(l) { const k = []; for (const s of l) { shadowKind(s); const a = s.skeleton; if (!a) continue; const b = k.find(b => b.bones.length === a.bones.length && b.bones.every((x, i) => x === a.bones[i]) && b.boneInverses.every((m, i) => m.elements.every((v, j) => Math.abs(v - a.boneInverses[i].elements[j]) < 1e-5))); if (b) { if (b !== a) { a.dispose(); s.skeleton = b; } } else k.push(a); } return k.length; }
 /** 超過幾公尺換遠景版；近回來時多留半公尺，不會在交界一直切換 */
 export const FAR = { at: 4.5, look: { cust_01: 6 }, gap: .5 };
 export function farSwap(o, d) { if (!o.far.length) return; const far = d > o.farAt + (o.isFar ? -FAR.gap : 0); if (far === !!o.isFar) return; o.isFar = far; for (const s of o.skins) s.visible = !far; for (const s of o.far) s.visible = far; }
@@ -113,11 +114,13 @@ export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 /** 客人的狀態名稱；多人連線用順序傳，所以新的加在最後面 */
 export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim', 'toshelf', 'pick', 'browse', 'line', 'slip'];
 let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
+/** 這一款客人的顏色調淡一點。開店預熱前就要換好，第一次出現才不會臨時編譯 */
+export function softTone() { const M = models.cust_05; if (M && !M.muted) { M.muted = true; mute(M.scene, .6); } }
 export class Customer {
   constructor(game, slot, order, shop = 0, o = {}) {
     this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce() : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
     const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; const used = i => game.customers.some(c => c.kind === i); let i = o.kind, n = 0; if (i == null) do i = Math.floor(rnd() * N); while (n++ < 40 && (i === lastKind || used(i))); if (o.kind == null && (used(i) || i === lastKind)) { const free = [...Array(N).keys()].filter(k => !used(k)); if (free.length) i = free[Math.floor(rnd() * free.length)]; } this.kind = lastKind = i; // 長相都在場時就重複，不能一直找
-    const M = o.look ? models[o.look] : models[ks[i]]; if (ks[i] === 'cust_05' && !M.muted) { M.muted = true; mute(M.scene, .6); } this.body = M ? clone(M.scene) : fallback(i, o.cloth);
+    const M = o.look ? models[o.look] : models[ks[i]]; softTone(); this.body = M ? clone(M.scene) : fallback(i, o.cloth);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
     this.skins = []; this.B = {}; this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; });
     this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); share([...this.skins, ...this.far]); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);

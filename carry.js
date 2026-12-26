@@ -16,7 +16,7 @@ export class Movers {
   of(id) { return this.F.with(id); }
   /** 搬著桌椅的人兩手都沒空 */
   bars(t, d, from) { return this.of(from) && (['new', 'cash', 'coin', 'rob', 'steal', 'unshelf'].includes(t) || (t === 'mop' && d.a === 'take') || (t === 'tool' && ['take', 'rob'].includes(d.a))) ? { no: 'full' } : null; }
-  full(id) { const { co } = this; return !!(co.L.in('h' + id) || co.L.in('p' + id) || co.tools.own.has(id) || co.K.game.mopper.by === id || this.of(id)); }
+  full(id) { const { co } = this; return !!(co.L.in('h' + id) || co.L.in('p' + id) || co.tools.own.has(id) || co.K.game.mopper.held(id) || this.of(id)); }
 
   /* ================= 房主：裁定 ================= */
   do(d, from) {

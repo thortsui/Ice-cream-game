@@ -70,7 +70,7 @@ const SHOW = {
 };
 
 /* ================= 視線被擋住：奶油、白煙（自己的畫面） ================= */
-const CSS = `#veil{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none}#veil div{position:absolute;inset:0;display:none}#veil i{position:absolute;border-radius:50%}#veil .pie i{background:radial-gradient(circle at 38% 30%,#fffdf6,#fff1d6 62%,#ead6b0);box-shadow:inset -.4vh -.8vh 1.6vh #c9a96a55,0 .4vh 1vh #0002}#veil .smoke i{background:radial-gradient(circle,#fffffff5 30%,#f6f9fbd8 62%,#eef3f600 100%)}`;
+const CSS = `#veil{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none}#veil div{position:absolute;inset:0;display:none;will-change:transform,opacity}#veil i{position:absolute;border-radius:50%}#veil .pie i{background:radial-gradient(circle at 38% 30%,#fffdf6,#fff1d6 62%,#ead6b0);box-shadow:inset -.4vh -.8vh 1.6vh #c9a96a55,0 .4vh 1vh #0002}#veil .smoke i{background:radial-gradient(circle,#fffffff5 30%,#f6f9fbd8 62%,#eef3f600 100%)}`;
 class Veil {
   constructor(game) { this.game = game; this.end = 0; this.start = 0; this.free = 0; this.k = null; this.v = 0; }
   layer() {
@@ -78,6 +78,8 @@ class Veil {
     const pie = this.pie = document.createElement('div'), smoke = this.smoke = document.createElement('div'); pie.className = 'pie'; smoke.className = 'smoke'; for (const q of [[50, 43, 74], [26, 34, 40], [76, 33, 42], [30, 56, 42], [72, 57, 44], [50, 26, 38], [48, 64, 34], [12, 45, 18], [89, 46, 20], [38, 73, 13], [66, 74, 10], [20, 22, 11], [84, 20, 9], [57, 80, 7], [44, 40, 36], [58, 47, 38], [43, 53, 30], [55, 36, 24], [50, 45, 20]]) blob(pie, ...q); for (const q of [[50, 45, 130], [18, 25, 90], [84, 28, 95], [20, 68, 90], [82, 70, 92], [50, 10, 80], [50, 88, 80]]) blob(smoke, ...q);
     B.append(smoke, pie); document.getElementById('cash').before(B); // 在按鈕和金額底下，不擋操作
   }
+  /** 載入時先畫一次，第一次被派打到才不會停一下 */
+  prime(ms = 500) { this.layer(); const l = [this.el, this.pie, this.smoke], o = l.map(e => [e.style.display, e.style.opacity]); for (const e of l) e.style.display = 'block'; this.el.style.opacity = .004; this.pie.style.opacity = this.smoke.style.opacity = 1; setTimeout(() => { if (this.on) { this.el.style.opacity = o[0][1]; return; } l.forEach((e, i) => { [e.style.display, e.style.opacity] = o[i]; }); this.el.style.display = 'none'; }, ms); }
   /** 擋住 sec 秒；連續被擋最多 PROP.me.veil 秒，之後一定有一段看得清楚 */
   show(k, sec) { const t = this.game.time; if (t < this.free) return false; this.layer(); if (t >= this.end) this.start = t; const max = this.start + P.me.veil; if (this.k !== 'pie' || t >= this.end || k === 'pie') this.k = k; this.end = Math.min(max, Math.max(this.end, t + sec)); this.free = 0; this.on = true; return true; }
   clear() { this.end = this.free = 0; this.on = false; this.v = 0; this.k = null; if (this.el) this.el.style.display = 'none'; }

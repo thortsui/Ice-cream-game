@@ -53,6 +53,8 @@ export class Intro {
   }
   /** 先把這個場景要用的著色器和貼圖準備好，開演時才不會卡 */
   async warm() { try { this.fit(); await this.x.renderer.compileAsync(this.scene, this.cam); } catch { } }
+  /** 把每樣東西（包括還沒出場的飛蛾、灰塵、門裡的光）真的畫一次，貼圖、形狀、影子才會先送進顯示卡。呼叫後要馬上把店裡重畫回來 */
+  prime() { const { renderer: r } = this.x, l = []; this.scene.traverse(o => { l.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); this.fit(); this.cam.position.set(0, 1.65, A.from); this.cam.updateMatrixWorld(true); r.shadowMap.needsUpdate = true; r.render(this.scene, this.cam); for (const [o, v, f] of l) { o.visible = v; o.frustumCulled = f; } }
   fit() { const c = this.cam ||= new THREE.PerspectiveCamera(70, 1, .03, 30), w = innerWidth, h = innerHeight; c.aspect = w / h; c.fov = w < h ? 76 : 62; c.updateProjectionMatrix(); }
 
   /* ================= 播放 ================= */

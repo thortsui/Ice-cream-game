@@ -15,7 +15,7 @@ await g.ev(() => {
     const F = q.lug; ev('#smash', 'pointerdown'); if (k !== 'paint' && k !== 'peel') for (let i = 0; i < Math.round(sec * 60); i++) step(); C.updateMatrixWorld(); const pv = C.projectionMatrix.clone().multiply(C.matrixWorldInverse.copy(C.matrixWorld).invert()), o = C.position.clone(), d = K.look.clone(), t0 = q.time; let P = null, path = []; q.lastHit = null; held = false;
     if (F) F.at = null; ev('#smash', 'pointerup'); const f = q.flying.at(-1), pl = k === 'peel' ? q.props.peels.at(-1) : null; const L = F ? F.line : pl ? pl.line : f && f.line; if (!L) { dispatchEvent(new KeyboardEvent('keyup', { code: walk || 'x' })); return { no: G.hint() || '沒丟出去' }; }
     const off = p => { const v = p.clone().sub(o), z = v.dot(pl ? L.d : d); /* 香蕉皮丟太遠時落在同方向最遠的地上，看它自己那條線直不直 */ return Math.sqrt(Math.max(0, v.lengthSq() - z * z)); }; let n = 0, wob = 0;
-    while (n++ < 200) { step(); const p = F ? F.g.position : pl ? pl.m.position : f.g.position; if (F ? !F.line : pl ? pl.t >= 1 : !q.flying.includes(f)) { P = (F ? F.at : p).clone(); break; } if (L.s - L.s0 > L.m) wob = Math.max(wob, off(p)); path.push(p.toArray()); }
+    while (n++ < 200) { step(); const p = F ? F.g.position : pl ? pl.m.position : f.g.position; if (F ? !F.line : pl ? pl.t >= 1 : !q.flying.includes(f)) { P = F ? (F.at || L.at(L.s, p.clone())).clone() : p.clone(); break; } if (L.s - L.s0 > L.m) wob = Math.max(wob, off(p)); path.push(p.toArray()); }
     if (walk) dispatchEvent(new KeyboardEvent('keyup', { code: walk })); if (!P) return { no: '沒有落點' }; const v = P.clone().applyMatrix4(pv); return { e: Math.hypot(v.x * C.aspect, v.y) / 2, wob, sec: q.time - t0, far: P.distanceTo(o), hit: q.lastHit && q.lastHit.kind, P: P.toArray().map(x => +x.toFixed(2)) };
   };
 });

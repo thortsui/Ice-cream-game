@@ -22,8 +22,12 @@ export function bang(colors, stars = 6) {
   const B = layer(), now = performance.now(); if (now - flashed >= HURT.flash) { flashed = now; B.querySelector('u')?.remove(); const f = el('u', { color: css(colors[0]), animationDuration: '320ms' }, B); setTimeout(() => f.remove(), 320); }
   const n = Math.min(HURT.stars, Math.ceil(stars * .8)); while (B.querySelectorAll('s').length > HURT.stars - n) B.querySelector('s').remove(); const u = Math.min(innerWidth, innerHeight), a0 = Math.random() * 6.283; for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283, d = u * rr(.08, .14), s = el('s', { left: innerWidth * (.5 + Math.cos(a) * .4) - d / 2 + 'px', top: innerHeight * (.5 + Math.sin(a) * .37) - d / 2 + 'px', width: d + 'px', height: d + 'px', color: i % 3 === 2 ? '#fff6d8' : '#ffd02e', animationDuration: 420 + i * 25 + 'ms' }, B); s.style.setProperty('--r', rr(-50, 50) + 'deg'); setTimeout(() => s.remove(), 640); }
 }
+/** 畫面上沾到的全部拿掉 */
+export function unstain() { if (box) box.replaceChildren(); }
 /** 畫面邊緣變黑一下 */
 export function darken(ms = HURT.dark) { const e = document.createElement('b'); e.style.animationDuration = ms + 'ms'; layer().append(e); setTimeout(() => e.remove(), ms); }
+/** 載入畫面還蓋著時，先用幾乎看不見的濃度畫一次：瀏覽器第一次畫這些漸層和陰影要準備 0.1 秒以上，不能等到真的被打才做 */
+export function primeHurt(ms = 500) { const B = layer(), n = flashed; B.style.opacity = .004; stain([0xf6f2e6, 0xf08a9a]); flashed = -1e9; bang([0xfff0c0]); darken(); flashed = n; setTimeout(() => { B.replaceChildren(); B.style.opacity = ''; }, ms); }
 let safe = -1e9;
 /** 自己往 dir（只看水平）退 dist 公尺；走路的碰撞照算，所以不會穿牆或穿櫃檯 */
 export function push(game, dir, dist = HURT.knock) { const k = V(dir.x, 0, dir.z); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); game.kick = k.setLength(dist / HURT.tau); game.shk = Math.min(.05, game.shk + HURT.shake); }

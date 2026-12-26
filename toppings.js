@@ -95,6 +95,8 @@ export class Crumbs {
   /** 離 p 不到 r 的碎粒（黏在客人身上的不算），逐一交給 f(碎粒, 位置)；drop 拿掉一粒 */
   near(p, r, f) { for (const K of Object.values(this.k)) for (const e of K.l) { if (e.npc || e.v) continue; P.copy(e.p); if (e.parent) P.applyMatrix4(e.parent.matrixWorld); if (P.distanceToSquared(p) < r * r) f(Object.assign(e, { K }), P); } }
   drop(e) { const K = e.K; K.l = K.l.filter(o => o !== e); K.m.setMatrixAt(e.id, M.makeScale(0, 0, 0)); K.m.instanceMatrix.needsUpdate = true; }
+  /** 全部拿掉 */
+  wipe() { for (const K of Object.values(this.k)) while (K.l.length) this.drop(Object.assign(K.l[0], { K })); }
   get count() { return Object.values(this.k).reduce((a, K) => a + K.l.length, 0); }
   update(dt) {
     for (const K of Object.values(this.k)) { let ch = false; K.l = K.l.filter(e => { if (e.still) return true; ch = true; if (e.npc && e.npc.gone) { K.m.setMatrixAt(e.id, M.makeScale(0, 0, 0)); return false; } if (e.v) { e.v.y -= 9 * dt; e.p.addScaledVector(e.v, dt); const y = this.surface(e.p); if (e.p.y < y + .003 && e.v.y < 0) { e.p.y = y + .003; e.v = null; e.still = true; } } else if (!e.parent) e.still = true; P.copy(e.p); if (e.parent) P.applyMatrix4(e.parent.matrixWorld); K.m.setMatrixAt(e.id, M.compose(P, e.q, S.setScalar(1))); return true; }); if (ch) K.m.instanceMatrix.needsUpdate = true; }
