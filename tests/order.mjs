@@ -14,7 +14,8 @@ if ((await g.state()).hold) await g.ev(() => { __game.game.hold.dispose(); __gam
 await g.guest({ type: 'cone', items: ['milk', 'choc'], top: 'rainbow' }); await g.use('cones'); await g.use('milk', .3); await g.use('rainbow'); await g.use('choc', .3); const b4 = await order(), sc = await g.ev(() => __game.score(__game.game.customers[0].order, __game.game.hold.made())); await side('order-serve'); await g.give(); await g.fast(.7);
 const c = await g.ev(() => { const c = __game.game.customers[0]; return c && c.carry && { items: c.carry.items.map(i => i.type), pay: __game.game.tray }; }); ok('給客人後順序不變，配料在下層也算有加', !!c && c.items.join() === 'cone,ball,topping,ball' && sc >= 100, [c, sc]);
 await g.ev(() => { const c = __game.game.customers[0]; __game.at(c.pos.x, -.9, c.pos.x, 1, c.pos.z); __game.fast(.05); }); await g.act(); const d = (await g.state()).hold ? await order() : null; ok('搶回來順序不變', !!d && d.map(e => e[0]).join() === b4.map(e => e[0]).join(), d);
-const lay = () => g.ev(() => (__game.game.hold && __game.game.hold.lay ? __game.game.hold : __game.game.mcup).lay.map(l => l.ice ? l.ice[0] : l.heap ? "top" : l.type));
-await g.use('shake'); const s1 = await lay(); ok('整份倒進奶昔杯，由下往上順序不變', s1.join() === 'milk,top,choc,cone' || s1.join() === 'cone,milk,top,choc', s1);
-await g.use('shake'); await g.use('nut'); await g.use('straw', .3); await g.use('sugar'); const s2 = await lay(); ok('奶昔杯裡繼續加也是往上疊', s2.join() === [...s1, 'top', 'straw', 'top'].join(), s2); await g.fast(.5); await side('order-shake');
+const lay = () => g.ev(() => (__game.game.hold && __game.game.hold.lay ? __game.game.hold : { lay: [] }).lay.map(l => l.ice ? l.ice[0] : l.heap ? "top" : l.type));
+if ((await g.state()).hold) await g.ev(() => { __game.game.hold.dispose(); __game.game.hold = null; });
+await g.use('shakes'); await g.use('milk', .3); await g.use('rainbow'); await g.use('choc', .3); await g.use('cones'); const s1 = await lay(); ok('依序放進奶昔杯，由下往上順序不變', s1.join() === 'milk,top,choc,cone', s1);
+await g.use('nut'); await g.use('straw', .3); await g.use('sugar'); const s2 = await lay(); ok('奶昔杯裡繼續加也是往上疊', s2.join() === [...s1, 'top', 'straw', 'top'].join(), s2); await g.fast(.5); await side('order-shake');
 await g.use('shake', 3); ok('打完混在一起', (await g.state()).hold.blended === true); await end(g);

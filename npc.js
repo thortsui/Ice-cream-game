@@ -102,7 +102,7 @@ let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
 export class Customer {
   constructor(game, slot, order, shop = 0) {
     this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce() : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
-    const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; let i; do i = Math.floor(rnd() * N); while (i === lastKind || game.customers.some(c => c.kind === i)); this.kind = lastKind = i;
+    const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; const used = i => game.customers.some(c => c.kind === i); let i, n = 0; do i = Math.floor(rnd() * N); while (n++ < 40 && (i === lastKind || used(i))); if (used(i) || i === lastKind) { const free = [...Array(N).keys()].filter(k => !used(k)); if (free.length) i = free[Math.floor(rnd() * free.length)]; } this.kind = lastKind = i; // 長相都在場時就重複，不能一直找
     const M = models[ks[i]]; if (ks[i] === 'cust_05' && !M.muted) { M.muted = true; mute(M.scene, .6); } this.body = M ? clone(M.scene) : fallback(i);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
     this.skins = []; this.B = {}; this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; });

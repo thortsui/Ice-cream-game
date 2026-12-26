@@ -9,17 +9,18 @@ let cap; function silMat() {
   return new THREE.MeshMatcapMaterial({ matcap: cap });
 }
 const coinArt = (g, x, y, r) => { g.fillStyle = '#8f6a1c'; g.beginPath(); g.arc(x, y + r * .08, r, 0, 7); g.fill(); g.fillStyle = '#f2bf3b'; g.beginPath(); g.arc(x, y - r * .03, r * .97, 0, 7); g.fill(); g.lineWidth = r * .12; g.strokeStyle = '#c8922a'; g.beginPath(); g.arc(x, y - r * .03, r * .72, 0, 7); g.stroke(); g.fillStyle = '#9a6c17'; g.font = `900 ${r * 1.12}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', x, y + r * .02); };
+let signGeo;
 /** 數字牌：左邊錢幣，右邊「目前／需要」，永遠面向玩家 */
 class Sign {
   constructor(scene, pos, size, need) {
-    this.need = need; this.c = document.createElement('canvas'); this.c.width = 384; this.c.height = 128; this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 4; this.m = new THREE.Mesh(new THREE.PlaneGeometry(.33, .11), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, depthWrite: false, toneMapped: false })); this.m.position.copy(pos); this.m.scale.setScalar(size); this.m.renderOrder = 4; this.size = size; this.base = pos.clone(); scene.add(this.m); this.set(0);
+    this.need = need; this.c = document.createElement('canvas'); this.c.width = 384; this.c.height = 128; this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 4; this.m = new THREE.Mesh(signGeo ||= new THREE.PlaneGeometry(.33, .11), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, depthWrite: false, toneMapped: false })); this.m.position.copy(pos); this.m.scale.setScalar(size); this.m.renderOrder = 4; this.size = size; this.base = pos.clone(); scene.add(this.m); this.set(0);
   }
   set(v) {
     v = Math.min(this.need, Math.floor(v)); if (v === this.v) return; this.v = v; const g = this.c.getContext('2d'), s = `${v}/${this.need}`; g.clearRect(0, 0, 384, 128); let f = 78; g.font = `900 ${f}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; while (g.measureText(s).width > 250) g.font = `900 ${--f}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; const tw = g.measureText(s).width, w = tw + 126, x = (384 - w) / 2;
     g.fillStyle = '#fff8e8'; g.strokeStyle = '#5a4636'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(x, 10, w, 104, 46) : g.rect(x, 10, w, 104); g.fill(); g.stroke(); const font = g.font; coinArt(g, x + 56, 62, 36); g.font = font; g.fillStyle = '#3f2c1f'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x + 102, 66); this.t.needsUpdate = true;
   }
   face(cam, t) { const p = this.m.position, d = Math.hypot(cam.x - p.x, cam.z - p.z); this.m.rotation.set(-Math.atan2(cam.y - p.y, d) * .7, Math.atan2(cam.x - p.x, cam.z - p.z), 0, 'YXZ'); p.y = this.base.y + Math.sin(t * 1.6 + this.need) * .008 * this.size; }
-  dispose() { this.m.removeFromParent(); this.t.dispose(); this.m.material.dispose(); this.m.geometry.dispose(); }
+  dispose() { this.m.removeFromParent(); this.t.dispose(); this.m.material.dispose(); }
 }
 /** 所有要解鎖的東西。open 是已經打開的；到門檻後一個接一個播解鎖動畫 */
 export class Locks {

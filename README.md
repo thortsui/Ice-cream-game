@@ -30,7 +30,7 @@
 - **挖冰**：按住會越挖越大。空手是徒手挖（最大半徑 19.5 公分）；右手有東西時，左手會自動拿湯匙挖一球疊上去（最大 13.5 公分）。
 - **霜淇淋**：拿著容器按住「互動」，同一根手指滑動就能移動手；越擠越高，機器會跟著升。
 - **湯匙**：空手拿就是一種容器；手上有冰時再拿，會插到冰上。
-- **奶昔**：手上的東西可以丟進奶昔杯；空手拿起杯子，加料後回到機器前按住「互動」打約 2.5 秒。
+- **奶昔**：從奶昔機右邊拿一個奶昔杯，像紙杯一樣裝冰、灑配料，再到奶昔機前按住「互動」打約 2.5 秒。只有奶昔杯能打；甜筒、湯匙、錢也能放進杯子。
 - **配料**：右手拿著冰時，左手用湯匙挖一點灑上去，連按或按住可以一直加；空手是抓一把。
 - **收錢**：空手拿托盤上的錢，放進收銀機。手上有冰時，錢會變成裝飾加到冰上（之後砸掉或丟掉就沒了）。只拿著錢時可以砸出去，散落的錢不會消失，走近用空手撿回來。
 - **背後**：垃圾桶丟掉手上的東西；洗手台洗掉容器上的東西，錢會洗乾淨留下來。
@@ -79,6 +79,7 @@
 | `npc.js` | 客人動作、點單機率（`ORDER`）、計分（`SCORE`）、入座（`STAY`） |
 | `progress.js` | 解鎖金額（`LOCKS`）、售價比例（`RATE`）、存檔 |
 | `locks.js` | 黑色剪影、數字牌、解鎖動畫、教學箭頭 |
+| `swipe.js` | 轉視角的滑動：照手指的時間重新取樣，鏡頭才不會忽快忽慢 |
 | `toppings.js` | 7 種冰淇淋配料、8 種刨冰配料（`TOPS`）、堆疊外觀、果醬、碎粒 |
 | `rope.js` | 霜淇淋：五角星形條子的鋪疊與外觀（`RIB` 凹溝深度、`TWIST` 稜線扭轉） |
 | `hands.js`、`sdf.js` | 手的造型與手臂動作 |
@@ -90,7 +91,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 **改過任何 `.js` 之後、上版之前，要執行 `node tools/version.mjs`**：替所有程式檔換上新的版本參數，手機才不會新舊檔混用。
 
@@ -150,3 +151,10 @@
   - 修正空手把配料砸出去時程式出錯的可能（這次改版途中發現，沒有上線過）。
   - 新增 `progress.js`、`locks.js`、`tests/unlock.mjs`、`tests/ice.mjs`。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
+- **2026-12-26（轉視角抖動、櫃檯靠牆、奶昔杯）**：
+  - 修正轉視角時整個畫面抖動：鏡頭照手指的時間平順轉動；圖片、材質改成載入時先準備好；牆上不再有跟著視角跑的影子邊緣。
+  - ㄇ字形櫃檯靠到背後的牆，左邊貼牆、右邊留出口；前面的座位區變大。
+  - 奶昔機右邊放一排 4 個奶昔杯，拿走會自動補。改成先拿杯子、裝料、再打。
+  - 新增 `swipe.js`、`tests/look.mjs`；`?debug=1` 加上鏡頭變化與觸控資料。
+  - 修正客人快滿時挑長相可能停不下來、整個遊戲卡死的問題（新增測試 `tests/kinds.mjs`）。
+  - 連結確認：待確認（還沒上版）。
