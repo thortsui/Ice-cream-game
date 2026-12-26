@@ -1,5 +1,5 @@
 // 桌椅：搬起來、放下、丟出去砸人、倒在地上、座位、存檔
-// 多人模式之後的接法：lift／drop／hurl 的結果都是「第幾件＋位置＋方向＋速度」這種純資料，由房主呼叫；其他人只要照資料擺
+// 多人：判斷都在房主。lift／slide／hurl／砸中會用 tell() 告訴大家（carry.js），訪客照資料擺；F.by 是搬著它、或剛把它丟出去的玩家
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -15,6 +15,8 @@ export const FURN = {
   slip: .3, // 落點離可以放的地方不到這麼遠，就自動移過去
 };
 const N = { chair: '椅子', table: '桌子' }, TQ = new THREE.Quaternion(), UP = V(0, 1, 0), RX = V(1, 0, 0), SIT = ['sit', 'eat', 'stand'], WALK = ['enter', 'topay', 'line', 'toshelf', 'toseat', 'leave', 'storm', 'prowl'], CS = .25, NX = Math.round((ROOM.x1 - ROOM.x0) / CS), NZ = Math.round((ROOM.z1 - ROOM.z0) / CS);
+/** 別人搬著時畫多大、離手多遠 */
+const MATE = { chair: { k: .85, at: [0, .02, -.06] }, table: { k: .72, at: [0, -.12, -.12] } }, R4 = v => Math.round(v * 1e4) / 1e4;
 const no = r => ({ no: r }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cx = i => ROOM.x0 + (i + .5) * CS, cz = j => ROOM.z0 + (j + .5) * CS, ci = x => clamp(Math.floor((x - ROOM.x0) / CS), 0, NX - 1), cj = z => clamp(Math.floor((z - ROOM.z0) / CS), 0, NZ - 1);
 
 export class Furniture {
@@ -34,6 +36,21 @@ export class Furniture {
       l.push(new THREE.RingGeometry(F.R + .03, F.R + .075, 40).rotateX(-Math.PI / 2).translate(0, .012, 0).toNonIndexed()); for (const a of ['normal', 'uv']) l.at(-1).deleteAttribute(a); const o = this.ghost[k] = new THREE.Mesh(mergeGeometries(l), this.gm); o.renderOrder = 3; h.matrixAutoUpdate = false; h.visible = o.visible = false; g.add(h, o);
     }
     this.bed(); this.keys = [...SHOPS.flatMap(s => [...s.wait, ...s.pay]), [1.4, -.7], [-1.4, .4], [0, -.7], [3.45, .85], [6.7, -.6], [8.7, -.6], [ROOM.x0 + 1, (W.shelfZ[0] + W.shelfZ[1]) / 2], [ROOM.x0 + 1, -6.5]]; const free = this.flood(null, null, true); this.keys = this.keys.filter(k => this.got(free, k[0], k[1]));
+  }
+  /** 多人時的 carry.js；單人是 null */
+  get co() { const c = this.game.co; return c && c.movers || null; }
+  tell(d) { const c = this.co; if (c) c.say(d); }
+  /** 這位玩家搬著的那一件 */
+  with(id) { return this.L.find(F => F.held && F.by === id) || null; }
+  /** 不在自己手上了 */
+  letgo(F) { if (this.game.lug !== F) return; this.game.lug = null; this.hand[F.kind].visible = this.ghost[F.kind].visible = false; }
+  /** 訪客：房主說砸到人了，直線飛到這裡為止，先往回彈一點，等房主的位置 */
+  cut(F, p) { if (!F.line) return; const L = F.line, q = F.g.quaternion; F.line = null; F.fly = 0; this.set(F, p.x, p.y, p.z, q.x, q.y, q.z, q.w); this.W.phys.addBody(F.b); this.on(F); F.drift = L.d.clone().multiplyScalar(-L.sp * .22).setY(.9); }
+  /** 訪客：房主的位置還沒到之前，自己先往下掉 */
+  fall(F, dt) { const v = F.drift, p = F.b.position, q = F.b.quaternion; if (F.want || (v.t = (v.t || 0) + dt) > 1.2) { F.drift = null; return; } v.y -= 9.8 * dt; let y = p.y + v.y * dt; const g = F.R * .8; if (y < g) { y = g; v.y = 0; v.x *= .9; v.z *= .9; } this.set(F, clamp(p.x + v.x * dt, ROOM.x0 + F.R, ROOM.x1 - F.R), y, clamp(p.z + v.z * dt, ROOM.z0 + F.R, ROOM.z1 - F.R), q.x, q.y, q.z, q.w); }
+  /** 別人搬著的：跟著他的手 */
+  follow(F, dt) {
+    const m = this.game.mates.get(F.by); if (!m || !m.state) return; const T = F.kind === 'table', y = m.yaw, k = MATE[F.kind], p = T ? m.hand('L').add(m.hand('R')).multiplyScalar(.5) : m.hand('R'), q = new THREE.Quaternion().setFromAxisAngle(UP, y); if (!T) q.multiply(TQ.setFromAxisAngle(RX, FURN.tilt)); p.add(V(...k.at).applyAxisAngle(UP, y)); F.k = Math.min(1, F.k + dt * 5); const e = ease(F.k); F.g.position.lerpVectors(F.from[0], p, e); F.g.quaternion.slerpQuaternions(F.from[1], q, e); F.g.updateMatrixWorld(true); this.draw(F, 1 + (k.k - 1) * e);
   }
   pose(F) { const p = F.b.position, q = F.b.quaternion; return [p.x, p.y, p.z, q.x, q.y, q.z, q.w]; }
 
@@ -66,10 +83,10 @@ export class Furniture {
   spot(F, p) { for (let r = 0; r < 14; r += .2) for (let i = 0, n = r ? Math.ceil(r * 14) : 1; i < n; i++) { const q = V(p.x + Math.cos(i / n * 6.283) * r, 0, p.z + Math.sin(i / n * 6.283) * r); if (this.fits(F, q)) return q; } return V(F.home[0], 0, F.home[2]); }
 
   /* ---------- 瞄準：現在能不能搬、能不能放 ---------- */
-  busy(F) { return F.kind === 'chair' ? !!F.used && SIT.includes(F.used.state) : this.game.customers.some(c => c.table === F && c.seat && SIT.includes(c.state)); }
+  busy(F) { if (this.game.guest) return this.game.customers.some(c => SIT.includes(c.state) && dist(c.pos, F.g.position) < (F.kind === 'chair' ? .45 : .85)); /* 訪客只看得到人坐在哪，最後由房主決定 */ return F.kind === 'chair' ? !!F.used && SIT.includes(F.used.state) : this.game.customers.some(c => c.table === F && c.seat && SIT.includes(c.state)); }
   /** 視線對到的桌椅；o 是眼睛、d 是視線 */
   aim(o, d) {
-    const G = this.game, P = G.player; if (G.co || G.guest) return null; /* 多人還沒接同步，先不能搬 */ let best = null, bs = 1;
+    const G = this.game, P = G.player; let best = null, bs = 1;
     for (const F of this.L) { if (F.held || F.to || F.line || Math.abs(F.g.position.x - P.x) > 2.4 || Math.abs(F.g.position.z - P.z) > 2.4) continue; for (const y of [F.hh, 0]) { const v = V(0, F.up > .7 ? y * .8 : 0, 0).add(F.g.position).sub(o), z = v.dot(d); if (z < .05) continue; const s = Math.sqrt(Math.max(0, v.lengthSq() - z * z)) / (F.R * .85 + .05 * z); if (s < bs) { bs = s; best = F; } } }
     if (!best) return null; const F = best, e = Math.max(0, dist(F.g.position, P) - (F.kind === 'table' ? .2 : 0)); return { id: F.kind, furn: F, pos: F.g.position, reach: FURN.reach, d: e, label: '搬' + F.n, run: G.hold || G.purse ? no('先空出手') : this.busy(F) ? no(F.kind === 'chair' ? '有人坐著' : '有人在用') : () => this.lifting(F) };
   }
@@ -83,34 +100,38 @@ export class Furniture {
 
   /* ---------- 改變狀態（單人或房主） ---------- */
   /** 離開地面：不擋路、不被瞄到、不參加物理 */
-  off(F) { F.line = null; F.r = -1; F.proxies = []; F.live = false; F.fly = F.mv = 0; F.big = 1; this.W.phys.removeBody(F.b); this.ver++; }
+  off(F) { F.line = F.drift = F.want = null; F.r = -1; F.proxies = []; F.live = false; F.fly = F.mv = 0; F.big = 1; this.W.phys.removeBody(F.b); this.ver++; }
   /** 站好或倒好，回到店裡 */
   on(F) { F.r = F.R; F.proxies = F.px; this.ver++; }
-  lift(F) {
-    const c = F.used; this.nudge(F); this.off(F); F.held = true; this.game.lug = F; F.k = 0; F.from = [F.g.position.clone(), F.g.quaternion.clone()]; this.at = null; this.draw(F, 0); const h = this.hand[F.kind], col = new THREE.Color(); this.W.furnParts[F.kind].l[0].getColorAt(F.i, col); h.children[0].material.color.copy(col); this.carry(0); h.visible = true;
-    if (c) { c.leaveSeat(); if (!c.findSeat()) c.go(c.exit(), 'leave'); } // 正要來坐的客人改找別張
+  /** by：多人時是誰搬的；from：從誰手上搶來的 */
+  lift(F, by = 0, from = 0) {
+    const G = this.game, c = F.used, me = G.co ? G.co.id : 0; this.letgo(F); if (!G.guest) this.nudge(F); this.off(F); F.to = null; F.held = true; F.by = by; F.k = 0; F.from = [F.g.position.clone(), F.g.quaternion.clone()]; this.tell({ a: 'lift', i: this.L.indexOf(F), by, from }); if (from && from === me && !G.guest) { this.K.abort(); this.co.robbed(by); }
+    if (by === me) this.mine(F); if (c && !G.guest) { c.leaveSeat(); if (!c.findSeat()) c.go(c.exit(), 'leave'); } // 正要來坐的客人改找別張
+  }
+  mine(F) {
+    this.game.lug = F; this.at = null; this.draw(F, 0); const h = this.hand[F.kind], col = new THREE.Color(); this.W.furnParts[F.kind].l[0].getColorAt(F.i, col); h.children[0].material.color.copy(col); this.carry(0); h.visible = true;
   }
   /** 上面或旁邊靠著的東西會跟著掉下來 */
   nudge(F) { for (const b of this.W.phys.bodies) if (b !== F.b && b.mass > 0 && b.position.distanceTo(F.b.position) < 1.1) b.wakeUp(); }
   /** 從手上到 p，扶正。yaw 是轉向 */
-  drop(F, p, yaw) { F.held = false; this.game.lug = null; this.hand[F.kind].visible = this.ghost[F.kind].visible = false; this.slide(F, V(p.x, F.hh + .003, p.z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), FURN.small[F.kind], 5, 0, true); }
+  drop(F, p, yaw) { this.slide(F, V(p.x, F.hh + .003, p.z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), FURN.small[F.kind], 5, 0, true); }
   /** 平順移到一個位置；還沒到之前不擋路 */
-  slide(F, p, q, big, sp, arc, still) { F.to = { a: F.g.position.clone(), b: F.g.quaternion.clone(), p, q, big, sp, arc, still, k: 0 }; }
+  slide(F, p, q, big, sp, arc, still) { this.letgo(F); if (F.r > 0) this.off(F); F.held = false; F.by = 0; F.line = F.drift = F.want = null; this.tell({ a: 'slide', i: this.L.indexOf(F), p: p.toArray().map(R4), q: q.toArray().map(R4), big, sp, arc, still }); F.to = { a: F.g.position.clone(), b: F.g.quaternion.clone(), p, q, big, sp, arc, still, k: 0 }; }
   /** 丟出去：中心照準心的直線飛（飛的時候不算物理、不會被旁邊的東西擦歪），碰到東西才交給物理 */
-  hurl(F, o, d, a, sp, stop, n) {
-    this.off(F); F.held = false; this.game.lug = null; this.hand[F.kind].visible = this.ghost[F.kind].visible = false; F.big = FURN.small[F.kind]; F.fly = 1e-6; F.live = true; F.line = new Line(o, d, a, sp, stop); F.stop = stop; F.wall = n; F.was = F.line.s; F.spin = V(0, 1, 0).cross(d).setY(0).normalize().multiplyScalar(F.kind === 'table' ? 2.2 : 4.5); this.stats.thrown++;
+  hurl(F, o, d, a, sp, stop, n, by = 0) {
+    this.letgo(F); this.off(F); F.to = null; F.held = false; F.by = by; this.tell({ a: 'hurl', i: this.L.indexOf(F), by, power: F.power, o: o.toArray().map(R4), d: d.toArray().map(R4), p: a.toArray().map(R4), v: R4(sp), stop: R4(stop), n: n ? n.toArray().map(R4) : 0 }); F.big = FURN.small[F.kind]; F.fly = 1e-6; F.live = true; F.line = new Line(o, d, a, sp, stop); F.stop = stop; F.wall = n; F.was = F.line.s; F.spin = V(0, 1, 0).cross(d).setY(0).normalize().multiplyScalar(F.kind === 'table' ? 2.2 : 4.5); this.stats.thrown++;
   }
   /** 直線飛的每一格 */
   glide(F, dt) {
-    const L = F.line, b = F.b, a = L.at(F.was, V()), s = Math.min(F.stop, L.s + L.sp * dt), p = L.at(s, V()), w = F.spin, q = new THREE.Quaternion(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize().multiply(F.g.quaternion); F.fly += dt; F.big = Math.min(1, F.big + dt * 5); const hit = this.meets(F, a, p, .34); if (hit) p.copy(a).lerp(p, hit.k);
+    const L = F.line, b = F.b, a = L.at(F.was, V()), s = Math.min(F.stop, L.s + L.sp * dt), p = L.at(s, V()), w = F.spin, q = new THREE.Quaternion(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize().multiply(F.g.quaternion); F.fly += dt; F.big = Math.min(1, F.big + dt * 5); const guest = this.game.guest, hit = !guest && this.meets(F, a, p, .34); if (hit) p.copy(a).lerp(p, hit.k);
     L.s = F.was = s; this.set(F, p.x, p.y, p.z, q.x, q.y, q.z, q.w); F.sync(); if (!hit && s < F.stop - 1e-6) return;
-    F.line = null; F.at = p.clone(); const r = F.R + .04, B = b.position; B.x = clamp(B.x, ROOM.x0 + r, ROOM.x1 - r); B.z = clamp(B.z, ROOM.z0 + r, ROOM.z1 - r); B.y = Math.max(B.y, F.hh * .6); this.set(F, B.x, B.y, B.z, q.x, q.y, q.z, q.w); F.last = p.clone(); F.mv = 1e-6; b.linearDamping = .02; b.angularDamping = .2; this.W.phys.addBody(b); b.wakeUp();
-    const v = L.d.clone().multiplyScalar(L.sp); b.velocity.copy(v); if (hit) { this.strike(F, hit.c, p); return; } F.live = false; const n = F.wall; if (n) { const k = v.dot(n); v.addScaledVector(n, -k).multiplyScalar(.45).addScaledVector(n, Math.max(0, -k) * .22); } b.velocity.copy(v); b.angularVelocity.set(w.x, rr(-1.5, 1.5), w.z); sfx.thud(.4 + F.power * .5);
+    F.line = null; F.at = p.clone(); const r = F.R + .04, B = b.position; B.x = clamp(B.x, ROOM.x0 + r, ROOM.x1 - r); B.z = clamp(B.z, ROOM.z0 + r, ROOM.z1 - r); B.y = Math.max(B.y, F.hh * .6); this.set(F, B.x, B.y, B.z, q.x, q.y, q.z, q.w); F.last = p.clone(); F.mv = 1e-6; b.linearDamping = .02; b.angularDamping = .2; this.W.phys.addBody(b); b.wakeUp(); F.told = false;
+    const v = L.d.clone().multiplyScalar(L.sp); if (guest) { F.mv = 0; this.on(F); } b.velocity.copy(v); if (hit) { this.strike(F, hit.c, p); return; } F.live = false; const n = F.wall; if (n) { const k = v.dot(n); v.addScaledVector(n, -k).multiplyScalar(.45).addScaledVector(n, Math.max(0, -k) * .22); } if (guest) { F.drift = v; F.fly = 0; sfx.thud(.4 + (F.power || 0) * .5); return; } b.velocity.copy(v); b.angularVelocity.set(w.x, rr(-1.5, 1.5), w.z); sfx.thud(.4 + F.power * .5);
   }
   set(F, x, y, z, a, b, c, w) { const B = F.b; B.position.set(x, y, z); B.previousPosition.copy(B.position); B.interpolatedPosition.copy(B.position); B.quaternion.set(a, b, c, w); B.quaternion.normalize(); B.previousQuaternion.copy(B.quaternion); B.interpolatedQuaternion.copy(B.quaternion); B.velocity.setZero(); B.angularVelocity.setZero(); B.aabbNeedsUpdate = true; }
   /** 停下來了：掉到拿不到、擋住通道的地方就跳回最近放得下的位置 */
   settle(F) {
-    const p = F.b.position; F.mv = F.fly = 0; F.live = false; F.big = 1; F.b.linearDamping = .25; F.b.angularDamping = .35; F.sync(); if (this.stray(F, p)) { this.hop(F); return; } F.hops = 0; F.rest = this.pose(F); this.on(F); this.reroute(); this.K.keep();
+    const p = F.b.position; F.mv = F.fly = 0; F.live = false; F.big = 1; F.b.linearDamping = .25; F.b.angularDamping = .35; F.sync(); if (this.stray(F, p)) { this.hop(F); return; } F.hops = 0; F.rest = this.pose(F); F.told = false; this.on(F); this.reroute(); this.K.keep();
   }
   stray(F, p) { const W = this.W, x = p.x, z = p.z, m = .1; return this.lost(p) || [...W.rects, ...W.walls].some(q => x > q[0] - m && x < q[1] + m && z > q[2] - m && z < q[3] + m) || W.obst.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] + .12) || p.y > 1.15 || this.kept(p, F.R * .7) || !this.open(F, p); }
   lost(p) { return !Number.isFinite(p.x + p.y + p.z) || p.y < -.1 || p.y > 6 || p.x < ROOM.x0 || p.x > ROOM.x1 || p.z < ROOM.z0 || p.z > ROOM.z1; }
@@ -125,13 +146,18 @@ export class Furniture {
   /* ---------- 動作：手怎麼動 ---------- */
   *lifting(F) {
     const G = this.game, { rh, lh, wait, ORI, POSE, hint } = this.K, T = F.kind === 'table', side = V(1, 0, 0).applyAxisAngle(UP, G.yaw), p = F.g.position.clone(); yield* wait(.14, () => { const a = s => p.clone().addScaledVector(side, s * F.R * .8).setY(Math.max(.75, p.y)); rh(T ? a(1) : p.clone().setY(Math.max(.75, p.y)), ORI.hold, POSE.open, 20, G.yaw); if (T) lh(a(-1), ORI.hold, POSE.open, 20, G.yaw); });
-    if (F.held || F.to || F.line || this.busy(F) || G.hold || G.purse) return; this.lift(F); sfx.take(); buzz(12); if (!this.told) { this.told = true; hint('按「放下」擺好，按「砸」丟出去', 2.4); } yield* wait(.16);
+    if (F.held || F.to || F.line || this.busy(F) || G.hold || G.purse) return; if (G.co) { if (!(yield* this.K.ask('furn', { a: 'lift', i: this.L.indexOf(F) })) || G.lug !== F) return; } else this.lift(F); sfx.take(); buzz(12); if (!this.told) { this.told = true; hint('按「放下」擺好，按「砸」丟出去', 2.4); } yield* wait(.16);
   }
-  *putting() { const F = this.game.lug, s = this.at; if (!F || !s || !s.ok || !this.fits(F, s.p)) return; this.drop(F, s.p, this.game.yaw); yield* this.K.wait(.12); }
+  *putting() { const F = this.game.lug, s = this.at; if (!F || !s || !s.ok || !this.fits(F, s.p)) return; const yaw = Math.atan2(Math.sin(this.game.yaw), Math.cos(this.game.yaw)); if (this.game.co) { if (!(yield* this.K.ask('furn', { a: 'put', i: this.L.indexOf(F), p: [s.p.x, 0, s.p.z], yaw }))) return; } else this.drop(F, s.p, yaw); yield* this.K.wait(.12); }
   *throwing(power) {
-    const G = this.game, F = G.lug, { wait, ray, targets, cam, look } = this.K; if (!F) return; const o = cam.position.clone(), d = look.clone(); ray.set(o, d); ray.far = 30; const hit = ray.intersectObjects(targets(), false)[0], n = hit ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : null; if (n && n.dot(d) > 0) n.negate(); let s = hit ? hit.distance : 12;
-    /* 中心停在離表面一個身體遠的地方，還是在準心的線上，不會插進牆裡 */ if (hit) s -= hit.object.userData.npc ? .1 : Math.min((n.y > .7 ? F.hh : F.R) / Math.max(-n.dot(d), .12), s * .6); const r = F.R + .04; for (const [k, a, b] of [['x', ROOM.x0 + r, ROOM.x1 - r], ['z', ROOM.z0 + r, ROOM.z1 - r]]) if (Math.abs(d[k]) > 1e-4) { const e = ((d[k] > 0 ? b : a) - o[k]) / d[k]; if (e > 0) s = Math.min(s, e); } s = Math.max(.35, s);
-    const [v0, dv] = FAST[F.kind]; F.power = power; this.hurl(F, o, d, F.g.position, v0 + dv * power, s, n); G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(18); yield* wait(.15);
+    const G = this.game, F = G.lug, { wait, cam, look } = this.K; if (!F) return; const o = cam.position.clone(), d = look.clone(), a = F.g.position.clone(); this.shoot(F, o, d, a, power, G.co ? G.co.id : 0); if (G.guest) this.co.toss(F, o, d, a, power);
+    G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(18); yield* wait(.15);
+  }
+  /** 從眼睛 o 往 d 丟，算出飛到哪裡為止；a 是手上的位置 */
+  shoot(F, o, d, a, power, by) {
+    const { ray, targets } = this.K; ray.set(o, d); ray.far = 30; const hit = ray.intersectObjects(by ? targets(by) : targets(), false)[0], n = hit ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : null; if (n && n.dot(d) > 0) n.negate(); let s = hit ? hit.distance : 12;
+    /* 中心停在離表面一個身體遠的地方，還是在準心的線上，不會插進牆裡 */ if (hit) s -= hit.object.userData.npc || hit.object.userData.mate ? .1 : Math.min((n.y > .7 ? F.hh : F.R) / Math.max(-n.dot(d), .12), s * .6); const r = F.R + .04; for (const [k, a, b] of [['x', ROOM.x0 + r, ROOM.x1 - r], ['z', ROOM.z0 + r, ROOM.z1 - r]]) if (Math.abs(d[k]) > 1e-4) { const e = ((d[k] > 0 ? b : a) - o[k]) / d[k]; if (e > 0) s = Math.min(s, e); } s = Math.max(.35, s);
+    const [v0, dv] = FAST[F.kind]; F.power = power; this.hurl(F, o, d, a, v0 + dv * power, s, n, by);
   }
   /** 手的目標（身體座標）；椅子用右手握住中間的柱子，桌子兩手抬桌邊 */
   hands(s, o) {
@@ -148,22 +174,28 @@ export class Furniture {
   /** 面前是牆或貨架時，把東西收近一點，才不會插進去 */
   close(dt) { const { P } = this.K, G = this.game, d = V(-Math.sin(G.yaw), 0, -Math.cos(G.yaw)); let f = 9; if (Math.abs(d.x) > 1e-3) f = Math.min(f, ((d.x > 0 ? ROOM.x1 : ROOM.x0) - P.x) / d.x); if (Math.abs(d.z) > 1e-3) f = Math.min(f, ((d.z > 0 ? ROOM.z1 : ROOM.z0) - P.z) / d.z); this.pull = damp(this.pull, clamp(1.02 - f, 0, .34), 9, dt); }
   update(dt) {
-    const G = this.game, F0 = G.lug; if (F0) { this.close(dt); this.carry(dt); this.look(dt); const o = this.ghost[F0.kind], s = this.at; o.visible = true; o.position.copy(s.p); o.rotation.y = G.yaw; this.gm.color.set(s.ok ? 0x4fcf80 : 0xe2402f); } if (G.guest) return;
+    const G = this.game, F0 = G.lug; if (F0) { this.close(dt); this.carry(dt); this.look(dt); const o = this.ghost[F0.kind], s = this.at; o.visible = true; o.position.copy(s.p); o.rotation.y = G.yaw; this.gm.color.set(s.ok ? 0x4fcf80 : 0xe2402f); }
     for (const F of this.L) {
-      if (F.to) { const t = F.to; t.k = Math.min(1, t.k + dt * t.sp); const e = ease(t.k); F.g.position.lerpVectors(t.a, t.p, e).y += Math.sin(t.k * Math.PI) * t.arc; F.g.quaternion.slerpQuaternions(t.b, t.q, e); F.g.updateMatrixWorld(true); this.draw(F, t.big + (1 - t.big) * e); if (t.k >= 1) { F.to = null; this.set(F, t.p.x, t.p.y, t.p.z, ...t.q.toArray()); this.W.phys.addBody(F.b); if (t.still) { F.b.sleep(); F.hops = 0; F.rest = this.pose(F); F.sync(); this.on(F); this.reroute(); this.K.keep(); } else { F.b.wakeUp(); F.mv = 1e-6; } sfx.thud(.25); } continue; }
-      if (F.held) continue; if (F.line) { this.glide(F, dt); continue; } if (F.big < 1) F.big = Math.min(1, F.big + dt * 5); if (F.b.sleepState === 2) { if (F.mv) this.settle(F); continue; } F.mv += dt; if (F.fly) this.flight(F, dt); if (this.lost(F.b.position)) this.hop(F); else if (F.mv > 9) { F.b.sleep(); this.settle(F); }
+      if (F.held && F !== F0) { this.follow(F, dt); continue; } if (F.drift) { this.fall(F, dt); F.big = Math.min(1, F.big + dt * 5); F.sync(); continue; } if (G.guest && F.big < 1 && !F.to && !F.line) { F.big = Math.min(1, F.big + dt * 5); F.sync(); }
+      if (F.to) { const t = F.to; t.k = Math.min(1, t.k + dt * t.sp); const e = ease(t.k); F.g.position.lerpVectors(t.a, t.p, e).y += Math.sin(t.k * Math.PI) * t.arc; F.g.quaternion.slerpQuaternions(t.b, t.q, e); F.g.updateMatrixWorld(true); this.draw(F, t.big + (1 - t.big) * e); if (t.k >= 1) { F.to = null; this.set(F, t.p.x, t.p.y, t.p.z, ...t.q.toArray()); this.W.phys.addBody(F.b); F.told = false; if (G.guest) { F.sync(); this.on(F); } else if (t.still) { F.b.sleep(); F.hops = 0; F.rest = this.pose(F); F.sync(); this.on(F); this.reroute(); this.K.keep(); } else { F.b.wakeUp(); F.mv = 1e-6; } sfx.thud(.25); } continue; }
+      if (F.held) continue; if (F.line) { this.glide(F, dt); continue; } if (G.guest) continue; if (F.big < 1) F.big = Math.min(1, F.big + dt * 5); if (F.b.sleepState === 2) { if (F.mv) this.settle(F); continue; } F.mv += dt; if (F.fly) this.flight(F, dt); if (this.lost(F.b.position)) this.hop(F); else if (F.mv > 9) { F.b.sleep(); this.settle(F); }
     }
-    for (const c of G.customers) this.free(c, dt);
+    if (!G.guest) for (const c of G.customers) this.free(c, dt);
   }
   /** 飛行中：第一個碰到的人算砸中，一次丟擲只算一次 */
   flight(F, dt) { F.fly += dt; const a = F.last, b = F.last = V().copy(F.b.position); if (!F.live) return; const h = this.meets(F, a, b, F.R * .8 + .2); if (h) this.strike(F, h.c, a.clone().lerp(b, h.k)); }
   /** 從 a 到 b 碰到的第一個人；r 是離中心多近算碰到 */
   meets(F, a, b, r) {
-    const d = b.clone().sub(a), G = this.game, L = d.x * d.x + d.z * d.z; let who = null, bq = 2; for (const c of G.customers) { if (c.dead || c.state === 'fall' || c.fleeing) continue; const q = L > 1e-9 ? clamp(((c.pos.x - a.x) * d.x + (c.pos.z - a.z) * d.z) / L, 0, 1) : 1, y = a.y + d.y * q, sat = SIT.includes(c.state) ? .3 : 0; if (Math.hypot(a.x + d.x * q - c.pos.x, a.z + d.z * q - c.pos.z) < r && y - F.hh < c.h + .08 - sat && y + F.hh > .1 && q < bq) { bq = q; who = c; } } return who ? { c: who, k: bq } : null;
+    const d = b.clone().sub(a), G = this.game, L = d.x * d.x + d.z * d.z; let who = null, bq = 2; for (const c of G.customers) { if (c.dead || c.state === 'fall' || c.fleeing) continue; const q = L > 1e-9 ? clamp(((c.pos.x - a.x) * d.x + (c.pos.z - a.z) * d.z) / L, 0, 1) : 1, y = a.y + d.y * q, sat = SIT.includes(c.state) ? .3 : 0; if (Math.hypot(a.x + d.x * q - c.pos.x, a.z + d.z * q - c.pos.z) < r && y - F.hh < c.h + .08 - sat && y + F.hh > .1 && q < bq) { bq = q; who = c; } } if (G.co) for (const [id, o] of [[1, G.player], ...[...G.mates].filter(e => e[1].state).map(e => [e[0], e[1].pos])]) { if (id === F.by) continue; const q = L > 1e-9 ? clamp(((o.x - a.x) * d.x + (o.z - a.z) * d.z) / L, 0, 1) : 1, y = a.y + d.y * q; if (Math.hypot(a.x + d.x * q - o.x, a.z + d.z * q - o.z) < r && y - F.hh < 1.66 && y + F.hh > .1 && q < bq) { bq = q; who = { mate: id, pos: o, h: 1.6 }; } } return who ? { c: who, k: bq } : null;
   }
   strike(F, c, p) {
     const G = this.game, { fx } = this.K, b = F.b, v = V().copy(b.velocity), dir = v.clone().setY(0).normalize(), T = F.kind === 'table', str = clamp(.45 + F.power * .4 + (T ? .2 : 0), 0, 1); F.live = false; this.stats.hits++; b.velocity.set(-v.x * .22, Math.max(.9, v.y * .2), -v.z * .22); b.angularVelocity.set(rr(-4, 4), rr(-2, 2), rr(-4, 4)); const at = V(c.pos.x, clamp(p.y, .5, c.h), c.pos.z).addScaledVector(dir, -.24);
-    c.hit(dir, str, T || F.power > .5, c.rough !== 'odd'); /* 亂點餐的客人只怕冰 */ fx.ring(at, dir.clone().negate(), str * 1.9 + .3); sfx.thud(.6 + str * .4); sfx.clack(1); G.shake(.01 + .014 * str); buzz(45); G.stop = .05; G.lastHit = { kind: 'npc', str, has: false, furn: F.kind }; G.bonk.hit({ who: c, src: F.kind, p: at, dir, str }); for (const o of G.customers) if (o !== c) { const q = dist(o.pos, c.pos); if (q < 2.4) o.dodge(1 - q / 2.6); }
+    if (G.co) this.tell({ a: 'hit', i: this.L.indexOf(F), npc: c.mate ? 0 : c.id, p: p.toArray().map(R4), at: at.toArray().map(R4), dir: dir.toArray().map(R4), str: R4(str) }); if (c.mate) { this.co.hit(F, c.mate, at, dir, str); sfx.thud(.6 + str * .4); return; } if (F.by) c.foe = F.by;
+    c.hit(dir, str, T || F.power > .5, c.rough !== 'odd'); /* 亂點餐的客人只怕冰 */ this.smack(F, c, at, dir, str); G.lastHit = { kind: 'npc', str, has: false, furn: F.kind }; for (const o of G.customers) if (o !== c) { const q = dist(o.pos, c.pos); if (q < 2.4) o.dodge(1 - q / 2.6); }
+  }
+  /** 砸到客人的樣子和聲音 */
+  smack(F, c, at, dir, str) {
+    const G = this.game, { fx, cam } = this.K; fx.ring(at, dir.clone().negate(), str * 1.9 + .3); sfx.thud(.6 + str * .4); sfx.clack(1); G.shake((.01 + .014 * str) * (G.co ? clamp(1.4 - at.distanceTo(cam.position) / 4, 0, 1) : 1)); if (!G.co) G.stop = .05; if (!G.co || F.by === G.co.id) buzz(45); G.bonk.hit({ who: c, src: F.kind, p: at, dir, str });
   }
   /** 客人走不動：先重新找路，再不行就讓他擠過去，不會卡死 */
   free(c, dt) { if (!WALK.includes(c.state) || !c.path || !c.path.length) { c.idle = 0; c.ghost = false; c.was0 = null; return; } if (!c.was0 || dist(c.was0, c.pos) > .2) { c.was0 = c.pos.clone(); c.idle = 0; if (c.ghost && (c.ghost -= 1) <= 0) c.ghost = false; return; } const o = c.idle; c.idle += dt; if (o < 2 && c.idle >= 2) this.redo(c); if (c.idle >= 4) { c.idle = 0; c.ghost = 6; if (!c.out && c.state !== 'leave' && c.state !== 'storm') c.path = [c.path.at(-1)]; } }
@@ -183,8 +215,8 @@ export class Furniture {
   save() { const o = []; this.L.forEach((F, i) => { if (F.rest.some((v, k) => Math.abs(v - F.home[k]) > 1e-3)) o.push([i, ...F.rest.map(v => +v.toFixed(3))]); }); return o; }
   /** 沒有存檔、舊存檔、壞掉的資料：放回原位 */
   load(l) {
-    const want = this.L.map(F => F.home); if (Array.isArray(l)) for (const e of l) if (Array.isArray(e) && this.L[e[0]] && e.length === 8 && e.every(Number.isFinite) && Math.hypot(...e.slice(4)) > .5 && !this.lost({ x: e[1], y: e[2], z: e[3] })) want[e[0]] = e.slice(1); const F0 = this.game.lug; if (F0) { this.game.lug = null; this.hand[F0.kind].visible = this.ghost[F0.kind].visible = false; } this.at = null;
-    this.L.forEach((F, i) => { const w = want[i]; if (!F.held && !F.to && !F.mv && !F.line && this.pose(F).every((v, k) => Math.abs(v - w[k]) < 2e-3)) return; const away = F.held || F.to || F.line; /* 直線飛到一半的也不在物理世界裡 */ F.held = false; F.to = F.line = null; F.fly = F.mv = F.hops = 0; F.live = false; F.big = 1; F.b.linearDamping = .25; F.b.angularDamping = .35; if (away) this.W.phys.addBody(F.b); this.set(F, ...w); F.b.sleep(); F.sync(); this.on(F); F.rest = w; });
+    const want = this.L.map(F => F.home); if (Array.isArray(l)) for (const e of l) if (Array.isArray(e) && this.L[e[0]] && e.length === 8 && e.every(Number.isFinite) && Math.hypot(...e.slice(4)) > .5 && !this.lost({ x: e[1], y: e[2], z: e[3] })) want[e[0]] = e.slice(1); const F0 = this.game.lug; if (F0) this.letgo(F0); this.at = null;
+    this.L.forEach((F, i) => { const w = want[i]; if (!F.held && !F.to && !F.mv && !F.line && this.pose(F).every((v, k) => Math.abs(v - w[k]) < 2e-3)) return; const away = F.held || F.to || F.line; /* 直線飛到一半的也不在物理世界裡 */ F.held = false; F.by = 0; F.to = F.line = F.drift = F.want = null; F.fly = F.mv = F.hops = 0; F.live = false; F.big = 1; F.b.linearDamping = .25; F.b.angularDamping = .35; if (away) this.W.phys.addBody(F.b); this.set(F, ...w); F.b.sleep(); F.sync(); this.on(F); F.rest = w; });
     for (const F of this.L) if (F.rest !== F.home && this.stray(F, F.b.position)) { this.set(F, ...F.home); F.b.sleep(); F.sync(); F.rest = F.home; this.ver++; }
   }
 }
