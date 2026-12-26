@@ -248,7 +248,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_01_lod.glb",
-  "lodTris": 1777
+  "lodTris": 1774
  },
  "cust_02": {
   "file": "cust_02.glb",
@@ -260,7 +260,7 @@
    0.414
   ],
   "rotY": 0,
-  "tris": 6900,
+  "tris": 6899,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -296,7 +296,7 @@
    0.416
   ],
   "rotY": 0,
-  "tris": 6891,
+  "tris": 6889,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -329,7 +329,7 @@
   "size": [
    0.616,
    1.488,
-   0.402
+   0.403
   ],
   "rotY": 0,
   "tris": 6900,
@@ -356,7 +356,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_04_lod.glb",
-  "lodTris": 1779
+  "lodTris": 1778
  },
  "cust_05": {
   "file": "cust_05.glb",
@@ -392,7 +392,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。外套是彩色拼布，彩度偏高。",
   "lod": "cust_05_lod.glb",
-  "lodTris": 1777
+  "lodTris": 1779
  },
  "cust_06": {
   "file": "cust_06.glb",
@@ -428,7 +428,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_06_lod.glb",
-  "lodTris": 1779
+  "lodTris": 1777
  },
  "cust_07": {
   "file": "cust_07.glb",
@@ -440,7 +440,7 @@
    0.405
   ],
   "rotY": 0,
-  "tris": 6867,
+  "tris": 6864,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -464,7 +464,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_07_lod.glb",
-  "lodTris": 1777
+  "lodTris": 1775
  },
  "cust_08": {
   "file": "cust_08.glb",
@@ -476,7 +476,7 @@
    0.422
   ],
   "rotY": 0,
-  "tris": 6898,
+  "tris": 6899,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -500,7 +500,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。",
   "lod": "cust_08_lod.glb",
-  "lodTris": 1778
+  "lodTris": 1765
  },
  "shake_machine": {
   "file": "shake_machine.glb",
@@ -1318,7 +1318,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。西裝（外套、褲子）是材質 tint，墨鏡是材質 tint2，複製材質後設 color 就能各自換色，預設深藍西裝、黑墨鏡。預設是不耐煩的臉，faces 有 hurt（被砸到）、angry（暴怒、額頭有生氣記號）。骨架與客人相同。",
   "lod": "suit_lod.glb",
-  "lodTris": 1778
+  "lodTris": 1780
  },
  "suit_f": {
   "file": "suit_f.glb",
@@ -1362,7 +1362,7 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。西裝（外套、褲子）是材質 tint，墨鏡是材質 tint2，複製材質後設 color 就能各自換色，預設深藍西裝、黑墨鏡。預設是不耐煩的臉，faces 有 hurt（被砸到）、angry（暴怒、額頭有生氣記號）。骨架與客人相同。",
   "lod": "suit_f_lod.glb",
-  "lodTris": 1776
+  "lodTris": 1775
  },
  "thug": {
   "file": "thug.glb",
@@ -1374,7 +1374,7 @@
    0.567
   ],
   "rotY": 0,
-  "tris": 6600,
+  "tris": 6599,
   "bones": {
    "hips": "hips",
    "spine": "spine",
@@ -1406,6 +1406,6 @@
   },
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。黑皮衣、金鏈子、手臂原創刺青（龍鱗、波浪、花，畫在材質 skin_tattoo 的貼圖）。預設是兇臉，faces 有 hurt（被打痛）、angry（要動手）。骨架與客人相同。",
   "lod": "thug_lod.glb",
-  "lodTris": 1766
+  "lodTris": 1767
  }
 }

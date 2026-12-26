@@ -9,7 +9,7 @@ export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfff3d6 }, straw: { name: '草莓', color: 0xff5f8d }, soft: { name: '霜淇淋', color: 0xfbf5ea }, ice: { name: '刨冰', color: 0xe9f5fb } };
+export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfffcf5 }, straw: { name: '草莓', color: 0xff8088 }, soft: { name: '霜淇淋', color: 0xfffdf8 }, ice: { name: '刨冰', color: 0xd8e7f0 } };
 
 /* ---------- 程式產生的紋理 ---------- */
 const S = 256;
@@ -43,6 +43,22 @@ export function mat(kind, color, o = {}) {
 export const iceMat = f => f === 'soft' ? mat('clay', FLAVOR.soft.color, { roughness: .4, map: null, normalMap: null }) : mat('ice', FLAVOR[f].color);
 /** 霜淇淋：滑順有光澤，凹處的深淺存在頂點顏色裡 */
 let softM; export const softMat = () => softM ||= new THREE.MeshStandardMaterial({ color: FLAVOR.soft.color, roughness: .4, vertexColors: true, side: THREE.DoubleSide });
+
+/** 字的深色 */
+export const INK = '#22324a';
+const paper = (w, draw, o) => { const c = document.createElement('canvas'); c.width = c.height = w; draw(c.getContext('2d'), w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, normalMap: tex('clay').nm, ...o }); };
+/** 大圓點牆：圓點直徑 20～50 公分，遠看不會閃。牆的貼圖座標是每公尺 .5，圖樣每 1.8 公尺重複 */
+export function dots(bg, a, b) {
+  const m = paper(512, (g, w) => { g.fillStyle = bg; g.fillRect(0, 0, w, w); for (const [x, y, r, c] of [[.25, .25, .125, a], [.75, .75, .125, a], [.75, .25, .062, b], [.25, .75, .062, b]]) { g.fillStyle = c; g.beginPath(); g.arc(x * w, y * w, r * w, 0, 7); g.fill(); } }, { roughness: .7 }); m.map.repeat.setScalar(1 / .9); m.normalScale.setScalar(.4); return m;
+}
+/** 大格亮面磚：80 公分一格，淺米與霧藍，對比放低；每格深淺稍微不同，像手工磚 */
+export function checker() {
+  return paper(1024, (g, w) => { const n = 4, q = w / n; g.fillStyle = '#b9ad95'; g.fillRect(0, 0, w, w); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const k = ((i * 7 + j * 5) % 4) * 1.6, l = (i + j) % 2 ? [205, 21, 63 - k] : [38, 34, 85 - k]; g.fillStyle = `hsl(${l[0]} ${l[1]}% ${l[2]}%)`; g.beginPath(); g.roundRect ? g.roundRect(i * q + 3, j * q + 3, q - 6, q - 6, 12) : g.rect(i * q + 3, j * q + 3, q - 6, q - 6); g.fill(); } }, { roughness: .32, normalScale: new THREE.Vector2(.25, .25) });
+}
+/** 整間店的光：少一點平均的環境光、主光強一點，暗處帶顏色；色調映射用不會把顏色洗淡的 Neutral */
+export function setMood(renderer, scene, sun) {
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.14; scene.background = new THREE.Color(0xb4c9d3); scene.environmentIntensity = .52; scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffffff); o.groundColor.set(0xd9cfc4); o.intensity = 1.1; } }); sun.color.set(0xfff3e4); sun.intensity = 1.75; sun.shadow.intensity = .85;
+}
 
 /** 依比例混合口味顏色，並維持高飽和。list：[[口味, 量], ...] */
 export function mixColor(list) { const c = new THREE.Color(0, 0, 0), t = list.reduce((a, b) => a + b[1], 0) || 1, k = new THREE.Color(), h = {}; for (const [f, w] of list) { k.set(FLAVOR[f].color); c.r += k.r * w / t; c.g += k.g * w / t; c.b += k.b * w / t; } c.getHSL(h); return c.setHSL(h.h, Math.min(1, h.s * 1.2), h.l); }
@@ -93,6 +109,6 @@ export async function loadModels(onProgress) {
   const again = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= 3) throw e; await new Promise(r => setTimeout(r, [400, 1200, 3000][i])); } };
   let man; try { man = await again(async () => { const r = await fetch('assets/models/manifest.json', { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }); } catch { return; }
   const L = new GLTFLoader(); const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); L.setMeshoptDecoder(MeshoptDecoder);
-  const all = Object.entries(man.models || man), list = all.filter(([k]) => !/^(staff|suit|thug|dish_|bill_wad)/.test(k)); let n = 0; /* 店員只有多人模式才用到，特殊客人配料解鎖後才來，都等需要時再下載 */ extra = async k => { const e = all.find(e => e[0] === k); if (!e || models[k]) return models[k]; const [g, l] = await Promise.all([again(() => L.loadAsync('assets/models/' + e[1].file)), e[1].lod ? L.loadAsync('assets/models/' + e[1].lod).catch(() => null) : null]); return models[k] = { ...e[1], scene: g.scene, far: l && l.scene }; };
-  await Promise.all(list.map(async ([k, info]) => { try { const g = await again(() => L.loadAsync('assets/models/' + (info.file || k + '.glb'))); models[k] = { ...info, scene: g.scene }; if (info.lod) { const l = await L.loadAsync('assets/models/' + info.lod).catch(() => null); if (l) models[k].far = l.scene; } } catch (e) { console.warn('模型載入失敗，改用內建造型：' + k); } onProgress && onProgress(++n / list.length); }));
+  const all = Object.entries(man.models || man), list = all.filter(([k]) => !/^(staff|suit|thug|dish_|bill_wad)/.test(k)); let n = 0; /* 店員只有多人模式才用到，特殊客人配料解鎖後才來，都等需要時再下載 */ extra = async k => { const e = all.find(e => e[0] === k); if (!e || models[k]) return models[k]; const [g, l] = await Promise.all([again(() => L.loadAsync('assets/models/' + e[1].file)), e[1].lod ? again(() => L.loadAsync('assets/models/' + e[1].lod)).catch(() => null) : null]); return models[k] = { ...e[1], scene: g.scene, far: l && l.scene }; };
+  await Promise.all(list.map(async ([k, info]) => { try { const g = await again(() => L.loadAsync('assets/models/' + (info.file || k + '.glb'))); models[k] = { ...info, scene: g.scene }; if (info.lod) { const l = await again(() => L.loadAsync('assets/models/' + info.lod)).catch(() => null); if (l) models[k].far = l.scene; } } catch (e) { console.warn('模型載入失敗，改用內建造型：' + k); } onProgress && onProgress(++n / list.length); }));
 }

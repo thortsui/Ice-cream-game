@@ -44,14 +44,14 @@ const LIST={
   deco_pilea:{src:'flower/flower_pot_pilea',label:'笑臉陶盆鏡面草',ratio:.6,note:'放桌上的小盆栽。'},
   deco_shelf:{src:'storage/storage_shelf_wall',label:'牆上層板',ratio:.9,drop:(m,lo,hi)=>hi[2]<-.07||hi[0]-lo[0]>.8,note:'拆掉原本的牆板，直接貼牆；書和小物顏色偏鮮豔。'},
   deco_cone:{src:'food_sweet/fs_gelato_cone',label:'雙球冰淇淋模型',ratio:.7,note:'高彩度，可放大當招牌擺飾；當環境物件會搶過真的冰淇淋，請少量使用。'},
-  cust_01:{...PERSON,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',lodPart:{fur:2.6,skin:1.7},part:{fur:1.5,skin:1},dropBones:/^bag/},
-  cust_02:{...PERSON,src:'people_modern/people_modern_trash_uncle',raw:'people/people_modern_trash_uncle',label:'白汗衫大叔',tuck:[.548,.16],part:{fur:2},dropBones:/^bag/},
-  cust_03:{...PERSON,src:'people_modern/people_modern_grocery_mom',raw:'people/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
-  cust_04:{...PERSON,src:'people_modern/people_modern_sign_language',raw:'people/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
-  cust_05:{...PERSON,src:'people_modern/people_modern_chic_grandma',raw:'people/people_modern_chic_grandma',label:'銀髮奶奶',part:{gloss:2.2},dropBones:/^bag/,note:'外套是彩色拼布，彩度偏高。'},
-  cust_06:{...PERSON,src:'people_elder/people_elder_netbag',raw:'people/people_elder_netbag',label:'吊帶褲爺爺',tuck:[.655,.14],part:{fur:1.5},dropBones:/^(leek|prop|net)/},
-  cust_07:{...PERSON,src:'people_kid/people_kid_exam38',raw:'people/people_kid_exam38',label:'白上衣國中男生',tuck:[.65,.12],hem:.65,dropBones:/^prop/},
-  cust_08:{...PERSON,src:'people_kid/people_kid_newglasses',raw:'people/people_kid_newglasses',label:'紅眼鏡女孩',tuck:[.448,.12],hem:.448,dropBones:/^(prop|stage)/},
+  cust_01:{...PERSON,vivid:1.3,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',lodPart:{fur:2.6,skin:1.7},part:{fur:1.5,skin:1},dropBones:/^bag/},
+  cust_02:{...PERSON,vivid:1.3,src:'people_modern/people_modern_trash_uncle',raw:'people/people_modern_trash_uncle',label:'白汗衫大叔',tuck:[.548,.16],part:{fur:2},dropBones:/^bag/},
+  cust_03:{...PERSON,vivid:1.3,warm:[1.03,.99,.92],src:'people_modern/people_modern_grocery_mom',raw:'people/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
+  cust_04:{...PERSON,vivid:1.3,src:'people_modern/people_modern_sign_language',raw:'people/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
+  cust_05:{...PERSON,vivid:1.3,warm:[1.05,.98,.9],src:'people_modern/people_modern_chic_grandma',raw:'people/people_modern_chic_grandma',label:'銀髮奶奶',part:{gloss:2.2},dropBones:/^bag/,note:'外套是彩色拼布，彩度偏高。'},
+  cust_06:{...PERSON,vivid:1.3,src:'people_elder/people_elder_netbag',raw:'people/people_elder_netbag',label:'吊帶褲爺爺',tuck:[.655,.14],part:{fur:1.5},dropBones:/^(leek|prop|net)/},
+  cust_07:{...PERSON,vivid:1.3,src:'people_kid/people_kid_exam38',raw:'people/people_kid_exam38',label:'白上衣國中男生',tuck:[.65,.12],hem:.65,dropBones:/^prop/},
+  cust_08:{...PERSON,vivid:1.3,warm:[1.05,.98,.9],src:'people_kid/people_kid_newglasses',raw:'people/people_kid_newglasses',label:'紅眼鏡女孩',tuck:[.448,.12],hem:.448,dropBones:/^(prop|stage)/},
   staff:{...PERSON,target:4480,src:'people_modern/people_modern_staff',raw:'people/people_modern_staff',label:'冰淇淋店店員',lod:1480,part:{skin:1.3,clay:.95,tint:.8},err:1,clean:1,dropBones:/^$/,rename2:{paper:'tint'},hands:1,faces:['hurt','happy'],
     note:'多人模式的別人。圍裙與船形帽是材質 tint（白底），把複製出來的 tint.color 設成玩家顏色即可，其他材質不受影響。骨架與客人相同，直接套 npc.js 的 pose／ik。hand_R、hand_L 是手掌中心的空節點，靜止時 Y 朝上、+Z 朝前。換表情：把 skin 材質的 map 換成 faces 裡的圖（flipY=false、SRGBColorSpace）。'},
   // 特別客人：key 不用 cust_ 開頭，免得被當成一般客人抽到
@@ -204,6 +204,10 @@ function boxUV(d,tile=.65){const B0=d.getRoot().listBuffers()[0];for(const p of 
   for(let i=0;i<I.length;i+=3){a.fromArray(P.getElement(I[i],[]));b.fromArray(P.getElement(I[i+1],[]));c.fromArray(P.getElement(I[i+2],[]));const n=b.clone().sub(a).cross(c.clone().sub(a)),x=Math.abs(n.x),y=Math.abs(n.y),z=Math.abs(n.z),k=x>y&&x>z?0:y>z?1:2;[a,b,c].forEach((v,j)=>{const key=I[i+j]*3+k;let q=M.get(key);if(q===undefined){M.set(key,q=src.length);src.push(I[i+j]);uv.push(...(k===0?[v.z,v.y]:k===1?[v.x,v.z]:[v.x,v.y]).map(x=>x/tile))}o.push(q)})}
   for(const s of p.listSemantics()){if(s==='TEXCOORD_0')continue;const A=p.getAttribute(s),w=A.getElementSize(),r=new Float32Array(src.length*w);src.forEach((i,j)=>r.set(A.getElement(i,[]),j*w));const arr=s==='JOINTS_0'?new Uint8Array(r):r;p.setAttribute(s,d.createAccessor().setType(A.getType()).setArray(arr).setBuffer(B0))}
   p.setAttribute('TEXCOORD_0',d.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(B0));p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(B0))}}
+// 人物調色：衣服彩度乘 vivid；皮膚被烘得太暗的地方提亮（保留色相），再乘 warm 修掉偏灰。近景、遠景都從這裡出來，顏色才一致
+function tone(d,o){for(const p of d.getRoot().listMeshes().flatMap(m=>m.listPrimitives())){const n=p.getMaterial().getName(),C=p.getAttribute('COLOR_0');if(!C||/^(fur|metal|gold|glass|leather)/.test(n))continue;const sk=/^(skin|wax)/.test(n),w=o.warm||[1,1,1],s=o.vivid||1;if(!sk&&s===1)continue;
+  const out=new Float32Array(C.getCount()*3);for(let i=0;i<C.getCount();i++){const v=C.getElement(i,[]).slice(0,3);let q;if(sk){const k=Math.max(.05,...v)**-.38;q=v.map((x,j)=>Math.min(1,x*k*w[j]))}else{const L=v[0]*.2126+v[1]*.7152+v[2]*.0722;q=v.map(x=>Math.min(1,Math.max(0,L+(x-L)*s)))}out.set(q,i*3)}
+  p.setAttribute('COLOR_0',d.createAccessor().setType('VEC3').setArray(out).setBuffer(d.getRoot().listBuffers()[0]))}}
 // 刺青：把手臂（材質 skin_tattoo）沿骨頭攤開成 [繞一圈, 肩到手腕]，換上自己畫的圖。底色取手掌皮膚的實際顏色，手腕才接得起來
 async function tattoo(d,B,skin){const {tattooSVG}=await import(pathToFileURL(ROOT+'/tools/models/tattoo.mjs')),r=d.getRoot(),B0=r.listBuffers()[0],ib=skin.getInverseBindMatrices(),J=skin.listJoints(),bind=J.map((j,i)=>new T.Matrix4().fromArray(ib.getElement(i,[])).invert()),at=n=>new T.Vector3().setFromMatrixPosition(bind[J.findIndex(j=>j.getName()===n)]);
   const m=r.listMaterials().find(m=>m.getName()==='skin_tattoo'),sk=r.listMaterials().find(m=>m.getName()==='skin'),L=r.listMeshes().flatMap(m=>m.listPrimitives());
@@ -238,6 +242,7 @@ for(const [key,o] of Object.entries(LIST).flatMap(([k,o])=>o.lod?[[k,o],[k+'_lod
   await d.transform(F.prune({keepLeaves:true}),F.weld());
   const count=()=>r.listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+p.getIndices().getCount()/3,0);
   for(const m of r.listMaterials())if(o.rename2?.[m.getName()])m.setName(o.rename2[m.getName()]);
+  if(o.person)tone(d,o);
   if(o.tattoo)await tattoo(d,B,skin);
   if(o.of||o.clean)seen(d,B,skin);
   if(o.clean&&!o.of){for(const p of r.listMeshes().flatMap(m=>m.listPrimitives()))if(!/^face/.test(p.getMaterial().getBaseColorTexture()?.getName()))p.setAttribute('TEXCOORD_0',null);weldPos(d)}
