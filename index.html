@@ -51,7 +51,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
 @media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./coop.js":"./coop.js?v=27f1a4dd","./debug.js":"./debug.js?v=27f1a4dd","./dishes.js":"./dishes.js?v=27f1a4dd","./dress.js":"./dress.js?v=27f1a4dd","./game.js":"./game.js?v=27f1a4dd","./hands.js":"./hands.js?v=27f1a4dd","./hurt.js":"./hurt.js?v=27f1a4dd","./kit.js":"./kit.js?v=27f1a4dd","./lobby.js":"./lobby.js?v=27f1a4dd","./locks.js":"./locks.js?v=27f1a4dd","./mates.js":"./mates.js?v=27f1a4dd","./music.js":"./music.js?v=27f1a4dd","./net.js":"./net.js?v=27f1a4dd","./npc.js":"./npc.js?v=27f1a4dd","./progress.js":"./progress.js?v=27f1a4dd","./qr.js":"./qr.js?v=27f1a4dd","./rope.js":"./rope.js?v=27f1a4dd","./rough.js":"./rough.js?v=27f1a4dd","./sdf.js":"./sdf.js?v=27f1a4dd","./swipe.js":"./swipe.js?v=27f1a4dd","./toppings.js":"./toppings.js?v=27f1a4dd","./world.js":"./world.js?v=27f1a4dd"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./coop.js":"./coop.js?v=5007cf7d","./debug.js":"./debug.js?v=5007cf7d","./dishes.js":"./dishes.js?v=5007cf7d","./dress.js":"./dress.js?v=5007cf7d","./game.js":"./game.js?v=5007cf7d","./hands.js":"./hands.js?v=5007cf7d","./hurt.js":"./hurt.js?v=5007cf7d","./kit.js":"./kit.js?v=5007cf7d","./lobby.js":"./lobby.js?v=5007cf7d","./locks.js":"./locks.js?v=5007cf7d","./mates.js":"./mates.js?v=5007cf7d","./music.js":"./music.js?v=5007cf7d","./net.js":"./net.js?v=5007cf7d","./npc.js":"./npc.js?v=5007cf7d","./progress.js":"./progress.js?v=5007cf7d","./qr.js":"./qr.js?v=5007cf7d","./rope.js":"./rope.js?v=5007cf7d","./rough.js":"./rough.js?v=5007cf7d","./sdf.js":"./sdf.js?v=5007cf7d","./swipe.js":"./swipe.js?v=5007cf7d","./toppings.js":"./toppings.js?v=5007cf7d","./world.js":"./world.js?v=5007cf7d"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
@@ -67,12 +67,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='27f1a4dd';
+window.VER='5007cf7d';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=27f1a4dd" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=5007cf7d" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>
