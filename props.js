@@ -11,6 +11,7 @@ import { DONE } from './guide.js';
 import { Locks } from './locks.js';
 import { stain } from './hurt.js';
 import { scare } from './rough.js';
+import { Line, FAST, paceOf } from './throw.js';
 import { buildLounge, hold, inside, RACK, LOUNGE, DOOR } from './lounge.js';
 
 /* ---------- 可調整的數值 ---------- */
@@ -90,9 +91,9 @@ class Veil {
 class Spray {
   constructor(scene) { const mk = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = o.receiveShadow = false; scene.add(o); return o; }; this.water = mk(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ color: 0x86cdf2, roughness: .12, emissive: 0x1d4c66 }), 90); this.smoke = mk(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x9aa4aa, emissiveIntensity: .5 }), 80); this.l = []; this.M = new THREE.Matrix4(); this.S = V(); this.Q = new THREE.Quaternion(); }
   /** 從 a 噴向 b */
-  emit(k, a, b) { const smoke = k === 'ext', L = a.distanceTo(b), sp = smoke ? 5.2 : 11, max = smoke ? 76 : 86; if (this.l.filter(d => d.smoke === smoke).length >= max) return; const j = smoke ? .16 : .035, v = b.clone().sub(a).divideScalar(L || 1).add(V(rr(-j, j), rr(-j, j) * .8, rr(-j, j))).normalize().multiplyScalar(sp * rr(.85, 1.1)); if (!smoke) v.y += 4.9 * L / sp * .55; this.l.push({ smoke, p: a.clone(), v, t: 0, end: Math.max(.08, L / sp) * (smoke ? 1.5 : 1.05), r: smoke ? rr(.1, .2) : rr(.012, .026) }); }
+  emit(k, a, b) { const smoke = k === 'ext', L = a.distanceTo(b), sp = smoke ? 5.2 : 11, max = smoke ? 76 : 86; if (this.l.filter(d => d.smoke === smoke).length >= max) return; const j = smoke ? .16 : .035, v = b.clone().sub(a).divideScalar(L || 1).add(V(rr(-j, j), rr(-j, j) * .8, rr(-j, j))).normalize().multiplyScalar(sp * rr(.85, 1.1)); this.l.push({ smoke, p: a.clone(), v, t: 0, end: Math.max(.08, L / sp) * (smoke ? 1.5 : 1.05), r: smoke ? rr(.1, .2) : rr(.012, .026) }); }
   update(dt, warm) {
-    let w = 0, s = 0; this.l = this.l.filter(d => { d.t += dt; if (d.t > d.end) return false; if (d.smoke) { d.v.multiplyScalar(Math.exp(-1.6 * dt)); d.v.y += .5 * dt; } else d.v.y -= 5.4 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y < .01) return false; const k = d.t / d.end, r = d.smoke ? d.r * (.18 + 1.15 * ease(k * 1.5)) * (k > .7 ? ease((1 - k) / .3) : 1) : d.r * (k > .85 ? (1 - k) / .15 : 1); this.M.compose(d.p, this.Q, this.S.setScalar(Math.max(.001, r))); d.smoke ? this.smoke.setMatrixAt(s++, this.M) : this.water.setMatrixAt(w++, this.M); return true; });
+    let w = 0, s = 0; this.l = this.l.filter(d => { d.t += dt; if (d.t > d.end) return false; if (d.smoke) { d.v.multiplyScalar(Math.exp(-1.6 * dt)); } d.p.addScaledVector(d.v, dt); if (d.p.y < .01) return false; const k = d.t / d.end, r = d.smoke ? d.r * (.18 + 1.15 * ease(k * 1.5)) * (k > .7 ? ease((1 - k) / .3) : 1) : d.r * (k > .85 ? (1 - k) / .15 : 1); this.M.compose(d.p, this.Q, this.S.setScalar(Math.max(.001, r))); d.smoke ? this.smoke.setMatrixAt(s++, this.M) : this.water.setMatrixAt(w++, this.M); return true; });
     for (const [o, n] of [[this.water, w], [this.smoke, s]]) { if (!n && !o.count && !warm) { o.visible = false; continue; } if (!n && warm) { this.M.makeTranslation(0, -60, 0); o.setMatrixAt(0, this.M); } o.count = n || (warm ? 1 : 0); o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; }
   }
 }
@@ -113,7 +114,7 @@ export class Props {
   load() { return this.loading ||= (async () => { for (const k of ['prop_gun', 'prop_ext']) try { await loadExtra(k); } catch { console.warn('模型載入失敗，改用內建造型：' + k); } for (const k of ['gun', 'paint', 'ext']) { if (!models[k === 'ext' ? 'prop_ext' : 'prop_gun']) continue; geos[k] = null; await new Promise(r => setTimeout(r, 40)); this.fill(k); if (this.game.prop && this.game.prop.k === k) this.mount(k); } this.ready = true; })(); }
   /** 開店、重新開始：手上、地上、牆上的都清乾淨，依總額決定解鎖了哪些 */
   reset() {
-    this.warm = false; this.drop(); this.spray.l = []; this.veil.clear(); this.flung = []; this.pushes = []; this.pv = null; this.dip = 0; this.downAt = this.safeAt = -99; for (const o of this.peels) o.m.removeFromParent(); this.peels = []; this.paints = []; this.X.fx.sp.length = 0; const G = this.game; G.flying = G.flying.filter(f => { if (!f.h.prop) return true; f.h.dispose(); f.g.removeFromParent(); G.world.phys.removeBody(f.b); return false; });
+    this.warm = false; this.drop(); this.spray.l = []; this.veil.clear(); this.flung = []; this.pushes = []; this.pv = null; this.dip = 0; this.downAt = this.safeAt = -99; for (const o of this.peels) o.m.removeFromParent(); this.peels = []; this.paints = []; this.X.fx.sp.length = 0; const G = this.game; G.flying = G.flying.filter(f => { if (!f.h.prop) return true; f.h.dispose(); f.g.removeFromParent(); return false; });
     for (const k of KEYS) this.show[k].k = 1; this.locks.reset(G.cash, G.all); this.room.open = 0; this.room.update(0, [], false);
   }
   /** 目前的狀態（純資料）；多人同步用 */
@@ -127,7 +128,7 @@ export class Props {
   }
   /** 拿著道具時只能放回架子或丟掉，不能做冰、收錢 */
   busy(add, need) { this.options(add, need); add('trash', this.game.world.trash.pos, .26, .06, '丟掉', () => this.bin()); }
-  *take(k) { const { X } = this, g = this.show[k].g.position; yield* X.wait(.24, () => X.rh(V(g.x + .02, g.y + .1, g.z - .1), X.ORI.hold, X.POSE.open, 20)); if (this.game.prop || this.game.hold || this.game.purse) return; this.hold(k); this.show[k].k = 0; sfx.take(); yield* X.wait(.12); }
+  *take(k) { const { X } = this, g = this.show[k].g.position; yield* X.wait(.24, () => X.rh(V(g.x + .02, g.y + .1, g.z - .1), X.ORI.hold, X.POSE.open, 20)); if (this.game.prop || this.game.hold || this.game.purse) return; this.hold(k); this.show[k].k = PROPS[k].once ? .3 : 0; /* 用完就沒的，架上馬上補一個 */ sfx.take(); yield* X.wait(.12); }
   hold(k) { this.game.prop = { k }; this.mount(k); }
   /** 掛在右手上，跟手一起動 */
   mount(k) {
@@ -142,7 +143,7 @@ export class Props {
 
   /* ---------- 「砸」鍵：按下、放開 ---------- */
   down() { const G = this.game, k = G.prop.k; if (G.act && !G.act.soft) return; if (this.still) return; if (k === 'gun' || k === 'ext') { this.spraying = true; this.beat = 0; this.note(k); } else if (k === 'tomato' || k === 'pie') G.charge = 0; else if (this.cool <= 0) this.X.press(() => k === 'bat' ? this.swing() : k === 'peel' ? this.place() : this.shoot()); }
-  up() { const G = this.game, k = G.prop.k, c = G.charge; this.stop(); if (c >= 0) { G.charge = -1; if (!G.act && (k === 'tomato' || k === 'pie')) this.X.press(() => this.lob(Math.min(1, c))); } }
+  up() { const G = this.game, k = G.prop.k, c = G.charge; this.stop(); if (c >= 0) { G.charge = -1; if ((!G.act || G.act.soft) && (k === 'tomato' || k === 'pie')) this.X.press(() => this.lob(Math.min(1, c))); } }
   stop() { this.spraying = false; }
   /** 視線打到哪裡 */
   aim(far = 30) { const { X } = this; X.ray.set(X.cam.position, X.look); X.ray.far = far; const h = X.ray.intersectObjects(X.targets(this.me), false)[0]; return h ? h.point : X.cam.position.clone().addScaledVector(X.look, Math.min(far, 12)); }
@@ -150,27 +151,26 @@ export class Props {
   /** 丟番茄、丟派 */
   note(k) { this.used[k] = (this.used[k] || 0) + 1; }
   *lob(power) {
-    const { X, game: G } = this, h = G.prop, k = h.k, H = HOLD[k]; yield* X.wait(.1, e => X.rh(X.cam.position.clone().add(V(.2, -.18 + e * .26, .05 - e * .1).applyAxisAngle(UP, G.yaw)).addScaledVector(X.look, .22), X.ORI[H.ori], X.POSE[H.pose], 30, G.yaw)); if (G.prop !== h) return;
-    h.m.updateWorldMatrix(true, false); const a = h.m.getWorldPosition(V()); this.drop(); this.note(k); this.launch(k, a, this.aim(), 9 + 8 * power, power); sfx.whoosh(power); buzz(15); yield* X.wait(.17, e => X.rh(X.cam.position.clone().addScaledVector(X.look, .62).add(V(.08, -.12 - e * .06, 0).applyAxisAngle(UP, G.yaw)), X.ORI.reach, X.POSE.open, 26, G.yaw));
+    const { X, game: G } = this, h = G.prop; if (!h) return; const k = h.k; h.m.updateWorldMatrix(true, false); const a = h.m.getWorldPosition(V()); this.drop(); this.note(k); this.launch(k, a, paceOf('prop', power), power); G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(15); yield* X.follows('R', .08);
   }
   /** 飛出去的東西；c 是油漆的顏色 */
-  launch(k, a, b, sp, power, c, by = this.me) { let root; if (k === 'paint') { root = mesh(this.ballG ||= new THREE.SphereGeometry(.035, 12, 8), mat('clay', c, { map: null, normalMap: null, roughness: .3 })); } else { root = new THREE.Group(); const m = make(k); m.scale.setScalar(HOLD[k].s); root.add(m); } this.game.scene.add(root); const T = Math.max(.05, a.distanceTo(b) / sp), v = b.clone().sub(a).divideScalar(T); v.y += 4.9 * T; this.X.launch({ root, prop: k, c, items: [], edible: true, dispose() { root.removeFromParent(); } }, a, v, power, V(), 0, by); }
-  *shoot() { this.note('paint'); const { X } = this, c = P.paint.colors[Math.floor(rnd() * P.paint.colors.length)]; this.cool = P.paint.wait; this.launch('paint', this.tip(), this.aim(), 13, .4, c); this.kick = .05; sfx.plop(); sfx.whoosh(.2); buzz(12); yield* X.wait(.05); }
+  launch(k, a, sp, power, c, by = this.me) { let root; if (k === 'paint') { root = mesh(this.ballG ||= new THREE.SphereGeometry(.035, 12, 8), mat('clay', c, { map: null, normalMap: null, roughness: .3 })); } else { root = new THREE.Group(); const m = make(k); m.scale.setScalar(HOLD[k].s); root.add(m); } this.game.scene.add(root); this.X.launch({ root, prop: k, c, items: [], edible: true, dispose() { root.removeFromParent(); } }, a, this.X.look.clone().multiplyScalar(sp), power, V(), 0, by, this.game.yaw, this.X.cam.position); }
+  *shoot() { this.note('paint'); const { X } = this, c = P.paint.colors[Math.floor(rnd() * P.paint.colors.length)]; this.cool = P.paint.wait; this.launch('paint', this.tip(), FAST.paint, .4, c); this.kick = .05; sfx.plop(); sfx.whoosh(.2); buzz(12); yield* X.wait(.05); }
   /** 揮：先往右後拉，再橫掃過去 */
   *swing() {
     const { X, game: G } = this, y = () => G.yaw, pose = (a, r, h, lift) => { const d = V(Math.sin(a), lift, -Math.cos(a)).applyAxisAngle(UP, y()), p = X.cam.position.clone().add(V(Math.sin(a * .7) * r + .04, h, -Math.cos(a * .7) * r).applyAxisAngle(UP, y())); X.rh(p, X.ORI.hold, X.POSE.grip, 34, y()); X.O.R.q.premultiply(TQ.setFromUnitVectors(UP, d.normalize())); }; this.cool = P.bat.wait; let hit = false;
     yield* X.wait(.13, e => pose(.5 + e * .75, .44, -.16, .9 - e * .3)); sfx.whoosh(.8); yield* X.wait(.15, e => { pose(1.25 - 2.3 * e, .5, -.17, .22); if (!hit && e > .45) { hit = true; this.note('bat'); const c = X.cam.position; this.judge({ k: 'bat', by: this.me, p: [c.x, 1.25, c.z], d: X.look.toArray() }); } }); yield* X.wait(.14, e => pose(-1.05 - .1 * e, .46, -.2, .3 + e * .3));
   }
-  /** 香蕉皮：丟到看著的地板上，可以越過櫃檯；看高的地方就放在前面兩公尺 */
+  /** 香蕉皮：丟到看著的地板上，可以越過櫃檯；看高的地方、太遠的地方就放在同方向最遠處 */
   *place() {
-    const { X, game: G } = this, c = X.cam.position, l = X.look, f = V(l.x, 0, l.z).normalize(), D = clamp(l.y < -.12 ? c.y / -l.y * Math.hypot(l.x, l.z) : 2.3, .7, 4.2), ok = d => { const q = V(c.x + f.x * d, 0, c.z + f.z * d); return (inside(q) ? this.floor(q) : X.canReach(q) && !G.world.onBar(q.x, q.z, .12) && !G.world.furniture.some(o => Math.hypot(o.g.position.x - q.x, o.g.position.z - q.z) < o.r + .08)) && this.clear(c, q) ? q : null; }; let to = null; for (let e = 0; e < 4 && !to; e += .1) to = (D + e < 4.6 && ok(D + e)) || (D - e > .45 && ok(D - e)) || null; if (!to) { X.hint('這裡放不下香蕉皮'); return; }
-    const h = G.prop; yield* X.wait(.14, () => X.rh(c.clone().addScaledVector(f, .5).add(V(0, -.2, 0)), X.ORI.palmUp, X.POSE.open, 24, G.yaw)); if (G.prop !== h) return; const a = h.m.getWorldPosition(V()); this.drop(); this.note('peel'); this.lay(to, this.me, a); sfx.whoosh(.2); yield* X.wait(.1);
+    const { X, game: G } = this, c = X.cam.position, l = X.look, f = V(l.x, 0, l.z).normalize(), D = clamp(l.y < -.12 ? c.y / -l.y * Math.hypot(l.x, l.z) : 4.2, .7, 4.2), ok = d => { const q = V(c.x + f.x * d, 0, c.z + f.z * d); return (inside(q) ? this.floor(q) : X.canReach(q) && !G.world.onBar(q.x, q.z, .12) && !G.world.furniture.some(o => Math.hypot(o.g.position.x - q.x, o.g.position.z - q.z) < o.r + .08)) && this.clear(c, q) ? q : null; }; let to = null; for (let e = 0; e < 4 && !to; e += .1) to = (D + e < 4.6 && ok(D + e)) || (D - e > .45 && ok(D - e)) || null; if (!to) { X.hint('這裡放不下香蕉皮'); return; }
+    const h = G.prop, a = h.m.getWorldPosition(V()); this.drop(); this.note('peel'); this.lay(to, this.me, a, c); G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(.2); yield* X.follows('R', .08);
   }
   floor(q) { const w = LOUNGE.walk; return q.x > w[0] - .15 && q.x < w[1] + .15 && q.z > w[2] - .2 && q.z < w[3] + .1; }
   /** 兩點之間沒有牆 */
   clear(a, b) { const r = this.X.ray, d = V(b.x - a.x, 0, b.z - a.z), L = d.length(); r.set(V(a.x, 2.1, a.z), d.divideScalar(L || 1)); r.far = L; return (inside(a) === inside(b) || Math.abs(a.x + (b.x - a.x) * (ROOM.z1 + .1 - a.z) / (b.z - a.z) - DOOR.x) < DOOR.w) && !r.intersectObjects(this.game.world.solids.filter(o => o.userData.tag === 'wall' && !(inside(a) !== inside(b))), false).length; }
   /** 地上多一片；from 有給就從那裡飛過去 */
-  lay(p, by, from) { const m = make('peel'); m.rotation.y = rnd() * 6; m.scale.setScalar(1.15); this.game.scene.add(m); const o = { m, p: V(p.x, 0, p.z), by, t: from ? 0 : 1, from: from && from.clone() }; m.position.copy(from || o.p); this.peels.push(o); const L = this.peels.filter(q => !q.end); if (L.length > P.peels) L[0].end = .4; return o; }
+  lay(p, by, from, eye = from) { const m = make('peel'); m.rotation.y = rnd() * 6; m.scale.setScalar(1.15); this.game.scene.add(m); const o = { m, p: V(p.x, 0, p.z), by, t: from ? 0 : 1 }; if (from) { const d = o.p.clone().sub(eye), L = o.far = d.length(); o.line = new Line(eye, d.divideScalar(L), from, 12, L); } m.position.copy(from || o.p); this.peels.push(o); const L = this.peels.filter(q => !q.end); if (L.length > P.peels) L[0].end = .4; return o; }
 
   /* ---------- 判定（單人或房主） ---------- */
   folk(by) { const l = [{ id: this.me, pos: this.game.player }]; for (const m of this.game.mates.values()) if (m.state) l.push({ id: m.id, pos: m.pos }); return l.filter(o => o.id !== by); }
@@ -253,9 +253,9 @@ export class Props {
     if (!G.co && !this.warm && !G.locks.now && !G.locks.wait.length) { if (!G.all) this.locks.total(G.cash); this.locks.update(dt, X.cam.position, t, (k, p) => { X.hint('休息室多了' + PROPS[k].name + '！', 2.2); sfx.unlock(); buzz(40); if (this.room.g.visible) for (const c of [0xffd23e, 0x7cc4ee]) X.fx.burst(p.clone(), UP, c, .5, 10); }); }
     for (const k of KEYS) { const s = this.show[k], held = G.prop && G.prop.k === k && !PROPS[k].once; if (held) s.k = 0; else if (s.k < 1) s.k = Math.min(1, s.k + dt * (s.k < .3 ? .8 : 3)); s.g.scale.setScalar(Math.max(.001, s.k < .3 ? .001 : ease(s.k))); }
     const lb = G.prop ? PROPS[G.prop.k].verb : '砸', n = this.key ||= document.getElementById('smash').lastChild; if (n.textContent !== lb) n.textContent = lb;
-    if (this.spraying) { if (!G.prop || this.still || G.act && !G.act.soft) this.stop(); else { const k = G.prop.k, a = this.tip(), S = P[k], o = X.cam.position, L = this.reach(o, X.look, S.far), b = o.clone().addScaledVector(X.look, Math.max(.6, L)); for (let i = 0; i < 2; i++) if (k === 'gun' || rnd() < .55) this.spray.emit(k, a, b); if ((this.beat -= dt) <= 0) { this.beat = P.tick; sfx[k === 'gun' ? 'glug' : 'shave'](); this.judge({ k, by: this.me, p: o.toArray(), d: X.look.toArray() }); } } }
+    if (this.spraying) { if (!G.prop || this.still || G.act && !G.act.soft) this.stop(); else { const k = G.prop.k, a = this.tip(), S = P[k], o = X.cam.position, b = this.aim(S.far); /* 噴到準心指的地方 */ if (b.distanceTo(o) < .6) b.copy(o).addScaledVector(X.look, .6); for (let i = 0; i < 2; i++) if (k === 'gun' || rnd() < .55) this.spray.emit(k, a, b); if ((this.beat -= dt) <= 0) { this.beat = P.tick; sfx[k === 'gun' ? 'glug' : 'shave'](); this.judge({ k, by: this.me, p: o.toArray(), d: X.look.toArray() }); } } }
     this.spray.update(dt, this.warm); for (const s of this.paints) if (s.fu) s.r = s.fu.held || s.fu.big < 1 ? 1e-4 : s.r0; /* 搬在手上的桌椅會畫小一點，油漆先收起來 */ if (this.paints.length && (this.look = (this.look || 0) - dt) <= 0) { this.look = .25; const live = new Set(X.fx.sp); this.paints = this.paints.filter(s => { if (!live.has(s)) return false; if (s.parent && !s.fade) { let q = s.parent; while (q.parent) q = q.parent; if (q !== G.scene) { X.fx.sp.splice(X.fx.sp.indexOf(s), 1); return false; } } return true; }); } // 東西被移除，上面的油漆一起移除
-    if (!G.guest) this.crowd(dt, t); this.peels = this.peels.filter(o => { if (o.t < 1) { o.t = Math.min(1, o.t + dt / .42); o.m.position.lerpVectors(o.from, o.p, o.t); o.m.position.y += Math.sin(o.t * Math.PI) * .45; o.m.rotation.x = (1 - o.t) * 5; if (o.t >= 1) sfx.plop(); } if (!o.end) return true; o.end -= dt; if (o.kick) { o.m.position.addScaledVector(o.kick, dt * 2.4); o.m.position.y += dt * 1.1; o.m.rotation.y += dt * 14; } o.m.scale.setScalar(Math.max(.001, Math.min(1, o.end / .3) * 1.15)); if (o.end > 0) return true; o.m.removeFromParent(); return false; });
+    if (!G.guest) this.crowd(dt, t); this.peels = this.peels.filter(o => { if (o.t < 1) { const L = o.line; L.s = Math.min(o.far, L.s + L.sp * dt); o.t = L.s >= o.far - 1e-6 ? 1 : (L.s - L.s0) / (o.far - L.s0) * .99; L.at(L.s, o.m.position); o.m.rotation.x = (1 - o.t) * 5; if (o.t >= 1) sfx.plop(); } if (!o.end) return true; o.end -= dt; if (o.kick) { o.m.position.addScaledVector(o.kick, dt * 2.4); o.m.position.y += dt * 1.1; o.m.rotation.y += dt * 14; } o.m.scale.setScalar(Math.max(.001, Math.min(1, o.end / .3) * 1.15)); if (o.end > 0) return true; o.m.removeFromParent(); return false; });
   }
   crowd(dt, t) {
     const G = this.game, W = G.world; this.flung = this.flung.filter(f => { const c = f.c; if (c.dead || c.gone) return false; const a = Math.min(1, f.t / P.bat.time), b = Math.min(1, (f.t += dt) / P.bat.time), L = P.bat.fly * f.k * ((1 - (1 - b) ** 2) - (1 - (1 - a) ** 2)); this.shift(c.pos, f.d, L, .34); c.pos.y = P.bat.high * f.k * Math.sin(b * Math.PI); for (const F of W.furniture) if (!f.seen.has(F) && !F.held && Math.hypot(F.g.position.x - c.pos.x, F.g.position.z - c.pos.z) < F.r + .28) { f.seen.add(F); const m = F.kind === 'table' ? 26 : 15; F.b.wakeUp(); F.b.applyImpulse(new Vec3(f.d.x * m, m * .3, f.d.z * m), new Vec3(0, .12, 0)); sfx.thud(.7); } if (b < 1) return true; c.pos.y = 0; return false; }); // 飛一小段，撞倒路上的桌椅，再落地

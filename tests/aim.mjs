@@ -1,0 +1,31 @@
+// 丟東西：走直線，落點就是放手那一刻畫面正中央。用法：node tests/aim.mjs [a|b]　a＝每種東西 × 力道 × 方向　b＝邊轉邊丟、邊走邊丟、被擋住、錢不變
+import { start, ok, end } from './play.mjs';
+const part = process.argv[2] || 'a', g = await start({ seed: 4 });
+await g.ev(() => {
+  const G = __game, q = G.game, W = G.W(), K = { ...G.kit(), ...q.props.X }, ev = (s, t, id = 5) => (t === 'pointerup' ? window : document.querySelector(s)).dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id }));
+  window.clear = () => { K.abort(); if (q.hold) { q.hold.dispose(); q.hold = null; } K.clearPurse(); q.props.drop(); q.flying.forEach(f => { f.h.dispose(); f.g.removeFromParent(); }); q.flying = []; };
+  /** 手上直接放一件 */
+  window.give = k => {
+    if (k === 'money') { K.setPurse(185); return; } if (q.world.furniture[0] && (k === 'chair' || k === 'table')) { const F = W.furniture.find(f => f.kind === k && !f.held && !f.to && !f.line && !q.furn.busy(f)); q.furn.lift(F); G.fast(.3); return; }
+    if (['tomato', 'pie', 'paint', 'peel'].includes(k)) { q.props.hold(k); return; } const h = new K.Stack(); h.push({ type: k === 'ice' ? 'cone' : k }); if (k === 'ice') { h.push({ type: 'ball', f: 'milk', r: .065 }); h.push({ type: 'ball', f: 'choc', r: .06 }); } q.hold = h;
+  };
+  /** 丟一次：回傳落點離放手當下畫面中央多遠（占畫面高度幾分之幾）、路線偏離直線多少公尺。turn 每秒轉多少、walk 按住前進 */
+  window.toss = (k, sec, { turn = 0, walk = null, aim = null } = {}) => {
+    clear(); give(k); G.fast(.25); if (walk) dispatchEvent(new KeyboardEvent('keydown', { code: walk })); const C = K.cam; let held = true; const step = () => { q.yaw += turn / 60; if (aim && held) { const p = q.player; G.at(p.x, p.z, aim.pos.x, aim.h * .7, aim.pos.z); } G.fast(1 / 60, 1 / 60); }; for (let i = 0; i < 6; i++) step();
+    const F = q.lug; ev('#smash', 'pointerdown'); if (k !== 'paint' && k !== 'peel') for (let i = 0; i < Math.round(sec * 60); i++) step(); C.updateMatrixWorld(); const pv = C.projectionMatrix.clone().multiply(C.matrixWorldInverse.copy(C.matrixWorld).invert()), o = C.position.clone(), d = K.look.clone(), t0 = q.time; let P = null, path = []; q.lastHit = null; held = false;
+    if (F) F.at = null; ev('#smash', 'pointerup'); const f = q.flying.at(-1), pl = k === 'peel' ? q.props.peels.at(-1) : null; const L = F ? F.line : pl ? pl.line : f && f.line; if (!L) { dispatchEvent(new KeyboardEvent('keyup', { code: walk || 'x' })); return { no: G.hint() || '沒丟出去' }; }
+    const off = p => { const v = p.clone().sub(o), z = v.dot(pl ? L.d : d); /* 香蕉皮丟太遠時落在同方向最遠的地上，看它自己那條線直不直 */ return Math.sqrt(Math.max(0, v.lengthSq() - z * z)); }; let n = 0, wob = 0;
+    while (n++ < 200) { step(); const p = F ? F.g.position : pl ? pl.m.position : f.g.position; if (F ? !F.line : pl ? pl.t >= 1 : !q.flying.includes(f)) { P = (F ? F.at : p).clone(); break; } if (L.s - L.s0 > L.m) wob = Math.max(wob, off(p)); path.push(p.toArray()); }
+    if (walk) dispatchEvent(new KeyboardEvent('keyup', { code: walk })); if (!P) return { no: '沒有落點' }; const v = P.clone().applyMatrix4(pv); return { e: Math.hypot(v.x * C.aspect, v.y) / 2, wob, sec: q.time - t0, far: P.distanceTo(o), hit: q.lastHit && q.lastHit.kind, P: P.toArray().map(x => +x.toFixed(2)) };
+  };
+});
+if (part === 'a') {
+  const at = [['櫃檯裡看對面牆', 0, 0, 0, 1.8, -12.4], ['櫃檯裡往下看店裡地板', 0, -.9, .3, 0, -4.5], ['櫃檯裡低頭看櫃檯', 0, 0, .5, 1, -1.35], ['看天花板', .5, -.5, 1, 3.4, -5], ['近的後牆', 0, 0, .9, 1.7, 1.5], ['右下近地板', -4, -5, -3, 0, -6], ['遠的角落', -8, -11, 9, .6, -3], ['刨冰店客人頭的高度', 7.6, -.6, 7.4, 1.05, -2.6], ['左邊牆', 0, -5, -9.9, 2.2, -4]];
+  for (const k of ['ice', 'cone', 'cup', 'bowl', 'spoon', 'money', 'tomato', 'pie', 'paint', 'chair', 'table', 'peel']) { const r = await g.ev(([k, at]) => { const o = { n: 0, e: 0, wob: 0, sec: 0, bad: [] }; for (const [name, x, z, a, b, c] of at) for (const s of k === 'paint' || k === 'peel' ? [0] : [0, .45, 1.1]) { __game.at(x, z, a, b, c); const r = toss(k, s); o.n++; const floor = b === 0; if (r.no || (k !== 'peel' || floor) && !(r.e < .02) || !(r.wob < .03)) { if (k === 'peel' && r.no) continue; o.bad.push([name, s, r]); } else { o.e = Math.max(o.e, k === 'peel' && !floor ? 0 : r.e); o.wob = Math.max(o.wob, r.wob); o.sec = Math.max(o.sec, r.sec); } } o.bad = o.bad.slice(0, 5); return o; }, [k, at]); ok(`${k}：落點在畫面正中央、走直線`, !r.bad.length && r.n >= 9, r); }
+} else {
+  const r = await g.ev(() => { const o = []; for (const k of ['ice', 'money', 'tomato', 'chair', 'table']) for (const [n, c] of [['轉視角', { turn: 2.2 }], ['往前走', { walk: 'KeyW' }], ['橫著走', { walk: 'KeyD' }], ['邊走邊轉', { walk: 'KeyA', turn: -1.8 }]]) { __game.at(-1, -5, -2, 1, -11); o.push([k, n, toss(k, .3, c)]); } return o; }); ok('邊轉視角、邊走路丟，還是打在放手那一刻的正中央', r.every(q => q[2].e < .02 && q[2].wob < .03), { 最大: Math.max(...r.map(q => q[2].e || 0)), bad: r.filter(q => !(q[2].e < .02 && q[2].wob < .03)).slice(0, 4) });
+  const m = await g.ev(() => { const G = __game, q = G.game, sum = () => G.coins.reduce((a, c) => a + c.v, 0), o = []; for (const [x, z, a, b, c] of [[0, 0, 0, 1.8, -12.4], [0, 0, .5, 1, -1.35], [0, -.9, 0, 0, -5], [0, 0, 1, 3.4, -5], [-8, -11, 9, .6, -3], [0, -6, 0, 1.2, -13]]) for (const s of [0, 1]) { const n = sum(); G.at(x, z, a, b, c); toss('money', s); G.fast(3); o.push(sum() - n); } return o; }); ok('丟錢：每次都一毛不少地散在地上', m.every(v => v === 185), m);
+  await g.guest({ type: 'cone', items: ['milk'] }); const c = await g.ev(() => { const G = __game, q = G.game, c = q.customers.find(c => c.state === 'wait'), o = []; G.at(c.pos.x * .4, -.2, c.pos.x, c.h * .8, c.pos.z); o.push(toss('cup', 0)); G.at(.9, -.9, c.pos.x, c.h * .85, c.pos.z); o.push(toss('cup', 1)); return o; }); ok('對準客人就打中客人，不會先撞到櫃檯或冰桶', c.every(q => q.hit === 'npc' && q.e < .02), c);
+  const w = await g.ev(() => { const G = __game, o = []; for (let i = 0; i < 40; i++) { const G0 = G.game, c = G0.customers.find(c => c.state === 'wait'); if (c) c.dead = true; const n = G.spawn(); let k = 0; while (n && n.pos.z < -6 && k++ < 200) G.fast(.05); if (!n || n.state !== 'enter') continue; G.at(n.pos.x + 3.5, Math.min(-3, n.pos.z + 1), n.pos.x, n.h * .7, n.pos.z); o.push(toss('cone', .3, { aim: n }).hit); if (o.length >= 8) break; } return o; }); ok('對準走路中的客人直接丟，不用抓提前量', w.filter(k => k === 'npc').length >= w.length * .75 && w.length >= 5, w);
+}
+await end(g);
