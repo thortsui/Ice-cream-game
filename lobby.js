@@ -17,7 +17,7 @@ const CSS = `
 #room ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:7px;width:236px}#room ul.two{grid-template-columns:1fr 1fr}#room li{display:flex;align-items:center;gap:8px;background:#f3eadb;border-radius:13px;padding:7px 11px;font-size:15px;font-weight:700;min-height:38px}#room li i{width:17px;height:17px;border-radius:50%;flex:none;box-shadow:inset 0 -2px 0 #0002}#room li.off{opacity:.5}#room li button{margin-left:auto;font-size:13px;padding:5px 9px;border-radius:10px;background:#e7a08f}
 #mates{right:calc(14px + var(--r));top:calc(62px + var(--t));padding:8px 13px 10px;border-radius:16px;font-size:14px;cursor:pointer}#mates[hidden]{display:none}
 @media (max-height:520px) and (orientation:landscape){#room .row{flex-direction:row}#room h2{font-size:21px}#room .in{gap:8px}#room canvas{width:min(168px,46vh)}#room .num{font-size:34px}#room p{font-size:15px}}`;
-const el = (t, o = {}, ...c) => { const e = document.createElement(t); for (const k in o) k === 'class' ? e.className = o[k] : k === 'on' ? e.addEventListener('click', o[k]) : e[k] = o[k]; e.append(...c.filter(x => x != null)); return e; };
+const el = (t, o = {}, ...c) => { const e = document.createElement(t); for (const k in o) k === 'class' ? e.className = o[k] : k === 'on' ? e.addEventListener('click', o[k]) : e[k] = o[k]; e.append(...c.filter(x => x != null && x !== false && x !== '')); return e; };
 const session = k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } };
 
 export function lobby(K) {
