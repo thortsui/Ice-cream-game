@@ -51,7 +51,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
 @media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./coop.js":"./coop.js?v=d3ac56e5","./debug.js":"./debug.js?v=d3ac56e5","./dishes.js":"./dishes.js?v=d3ac56e5","./dress.js":"./dress.js?v=d3ac56e5","./game.js":"./game.js?v=d3ac56e5","./hands.js":"./hands.js?v=d3ac56e5","./hurt.js":"./hurt.js?v=d3ac56e5","./kit.js":"./kit.js?v=d3ac56e5","./lobby.js":"./lobby.js?v=d3ac56e5","./locks.js":"./locks.js?v=d3ac56e5","./mates.js":"./mates.js?v=d3ac56e5","./music.js":"./music.js?v=d3ac56e5","./net.js":"./net.js?v=d3ac56e5","./npc.js":"./npc.js?v=d3ac56e5","./progress.js":"./progress.js?v=d3ac56e5","./qr.js":"./qr.js?v=d3ac56e5","./rope.js":"./rope.js?v=d3ac56e5","./rough.js":"./rough.js?v=d3ac56e5","./sdf.js":"./sdf.js?v=d3ac56e5","./shelf.js":"./shelf.js?v=d3ac56e5","./slip.js":"./slip.js?v=d3ac56e5","./swipe.js":"./swipe.js?v=d3ac56e5","./toppings.js":"./toppings.js?v=d3ac56e5","./world.js":"./world.js?v=d3ac56e5"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./coop.js":"./coop.js?v=90dcc725","./debug.js":"./debug.js?v=90dcc725","./dishes.js":"./dishes.js?v=90dcc725","./dress.js":"./dress.js?v=90dcc725","./furniture.js":"./furniture.js?v=90dcc725","./game.js":"./game.js?v=90dcc725","./guide.js":"./guide.js?v=90dcc725","./hands.js":"./hands.js?v=90dcc725","./hurt.js":"./hurt.js?v=90dcc725","./kit.js":"./kit.js?v=90dcc725","./lobby.js":"./lobby.js?v=90dcc725","./locks.js":"./locks.js?v=90dcc725","./mates.js":"./mates.js?v=90dcc725","./music.js":"./music.js?v=90dcc725","./net.js":"./net.js?v=90dcc725","./npc.js":"./npc.js?v=90dcc725","./progress.js":"./progress.js?v=90dcc725","./qr.js":"./qr.js?v=90dcc725","./rope.js":"./rope.js?v=90dcc725","./rough.js":"./rough.js?v=90dcc725","./sdf.js":"./sdf.js?v=90dcc725","./shelf.js":"./shelf.js?v=90dcc725","./slip.js":"./slip.js?v=90dcc725","./swipe.js":"./swipe.js?v=90dcc725","./toppings.js":"./toppings.js?v=90dcc725","./world.js":"./world.js?v=90dcc725"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
@@ -67,12 +67,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='d3ac56e5';
+window.VER='90dcc725';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=d3ac56e5" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=90dcc725" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>
