@@ -143,16 +143,16 @@ export class Coop {
   on_throw({ id, by, p, v, power, yaw, o }) { let h = this.view.get(id); this.drop(id); this.view.delete(id); if (!h) return; if (h.cash) { const root = this.K.moneyPile(h.cash), sc = this.K.scene; h = { root, cash: h.cash, dispose() { sc.remove(root); } }; } else if (h.soft) h.soft.soft.freeze(); this.K.launch(h, V(...p), V(...v), power, h.cash ? V() : V(0, h.top * .5, 0), id, by, yaw, V(...(o || p))); sfx.whoosh(power * .5); }
   unfly(id) { const { game, scene } = this.K, f = game.flying.find(f => f.id === id && !f.gone); if (!f) return null; f.gone = true; scene.remove(f.g); return f; }
   on_hit(d) {
-    const f = this.unfly(d.id), g = this.K.game, npc = d.npc ? this.npc(d.npc) : null, fu = d.fu >= 0 ? this.K.W.furniture[d.fu] : null, dir = V(...d.dir), cols = f ? this.K.parts(f.h).ice.map(q => q.c) : []; if (d.mate) this.struck(d, dir, cols); if (!f) return; f.h.root.removeFromParent();
+    const f = this.unfly(d.id), g = this.K.game, npc = d.npc ? this.npc(d.npc) : null, fu = d.fu >= 0 ? this.K.W.furniture[d.fu] : null, dir = V(...d.dir), cols = f ? this.K.parts(f.h).ice.map(q => q.c) : []; if (d.mate) this.struck(d, dir, cols); if (!f) { if (npc || d.mate) this.K.game.bonk.hit({ who: npc || (d.mate !== this.id && this.K.game.mates.get(d.mate)) || null, dir, str: d.power }); return; } /* 沒看到飛行也要有聲音 */ f.h.root.removeFromParent();
     const { has } = this.K.splash(f.h, { p: V(...d.p), n: V(...d.n), dir, power: d.power, npc, fu, mate: d.mate, tag: d.tag }); if (npc && has) npc.flinch();
   }
   /** 有玩家被砸到：自己就後退一小步、畫面角落沾到顏色 */
   struck(d, dir, cols) {
     if (d.mate !== this.id) { const m = this.K.game.mates.get(d.mate); if (m) m.hurt(); return; } hurt(this.K.game, { dir, dist: d.kb, colors: cols, dark: d.dark, force: true });
   }
-  on_knock(d) { this.struck(d, V(...d.dir), d.colors || []); }
+  on_knock(d) { const dir = V(...d.dir), who = d.mate === this.id ? null : this.K.game.mates.get(d.mate); this.struck(d, dir, d.colors || []); if (d.src && who !== undefined) this.K.game.bonk.hit({ who, src: d.src, dir, str: .7, colors: d.colors || [] }); }
   /** 房主：客人之類的東西打到某位玩家（單人模式直接呼叫 game.knock，會走到這裡） */
-  knock(id, dir, o) { const t = performance.now(), ok = t - (this.knocked.get(id) || -1e9) > HURT.safe, d = { mate: id, dir: arr(dir), kb: ok ? o.dist ?? HURT.knock : 0, colors: [].concat(o.colors ?? []), dark: o.dark || 0 }; if (ok) this.knocked.set(id, t); this.tell('knock', d); this.on_knock(d); }
+  knock(id, dir, o) { const t = performance.now(), ok = t - (this.knocked.get(id) || -1e9) > HURT.safe, d = { mate: id, dir: arr(dir), kb: ok ? o.dist ?? HURT.knock : 0, colors: [].concat(o.colors ?? []), dark: o.dark || 0, src: o.src }; if (ok) this.knocked.set(id, t); this.tell('knock', d); this.on_knock(d); }
   /** 客人額外的狀態（血量、出手…）：房主 c.say(資料) → 每個人的 c.heard(資料) */
   say(c, d) { if (this.boss && this.live) this.tell('say', { id: c.id, d }); }
   on_say({ id, d }) { const c = this.npc(id); if (c) c.heard(d); }

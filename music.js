@@ -77,6 +77,8 @@ export class Music {
     const ac = this.ctx(); if (!ac || !this.pcm.tense) return; if (!this.bus) this.build(ac); const t = ac.currentTime, want = this.on ? BGM.vol : 0, set = (g, v, s) => { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + s); };
     if (want !== this.want) { this.want = want; set(this.bus.gain, want, .25); } if (this.mood !== this.now) { this.now = this.mood; for (const k in this.g) set(this.g[k].gain, k === this.mood ? 1 : 0, BGM.fade); }
   }
+  /** 有人被打中的瞬間小聲一下，讓「咚」更清楚 */
+  duck() { const ac = this.ctx(); if (!ac || !this.bus || !this.on) return; const g = this.bus.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(BGM.vol * .35, t + .025); g.setValueAtTime(BGM.vol * .35, t + .12); g.linearRampToValueAtTime(BGM.vol, t + .5); }
   build(ac) { this.bus = ac.createGain(); this.bus.gain.value = 0; this.bus.connect(ac.destination); this.g = {}; this.src = {}; const at = ac.currentTime + .06; for (const k of ['calm', 'tense']) { const [L, R] = this.pcm[k], b = ac.createBuffer(2, L.length, BGM.sr), s = ac.createBufferSource(), g = ac.createGain(); b.getChannelData(0).set(L); b.getChannelData(1).set(R); g.gain.value = k === this.mood ? 1 : 0; s.buffer = b; s.loop = true; s.connect(g).connect(this.bus); s.start(at); this.g[k] = g; this.src[k] = s; } this.now = this.mood; this.pcm = { calm: true, tense: true }; } // 兩段同時開始，隨時都對得上拍子
   /** 黑道在場時換成緊張版 */
   tense(v) { const m = v ? 'tense' : 'calm'; if (m === this.mood) return; this.mood = m; this.sync(); }
