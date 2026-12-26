@@ -167,4 +167,4 @@
   - 修正：太快放開霜淇淋按鈕會留下看不見的一層；遠景模型下載失敗不會重試；垃圾桶和洗手台中間會卡住人。
   - 多人模式還在製作，這版先不開放。
   - 新增 `rough.js`、`dishes.js`、`music.js`、`dress.js`、`hurt.js`，測試 `rough`、`music`、`solo` 等。
-  - 連結確認：上線後補。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
