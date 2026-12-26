@@ -80,16 +80,20 @@ export function lumpy(g, amp, f = 9, sd = 1) { // 手捏的不規則感
 
 /* ---------- 音效（全部即時合成） ---------- */
 let ac, out, nb;
-export function audioOn() { if (ac) { if (ac.state !== 'running') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+export function audioOn() { if (ac) { if (ac.state !== 'running') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; wire(new C()); }
+/** 音效的總出口：平常原音，太多聲音疊在一起時柔柔壓住，最大到 .92，不會爆音 */
+function wire(c) { ac = c; out = ac.createGain(); out.gain.value = .25; const w = ac.createWaveShaper(), k = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < .6 ? a : .6 + .32 * Math.tanh((a - .6) / .32)); } w.curve = k; out.connect(w).connect(ac.destination); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+/** 把 f 排出來的音效算成一段聲音（試聽檔和測試用） */
+export function renderSound(sec, f, sr = 44100) { const old = [ac, out, nb], c = new OfflineAudioContext(1, Math.ceil(sec * sr), sr); wire(c); try { f(); } finally { [ac, out, nb] = old; } return c.startRendering(); }
 /** 音樂和音效共用同一個聲音裝置；第一次觸控之前是 undefined */
 export const audio = () => ac;
-function hiss(type, f0, f1, dur, vol, q = 1, when = 0) { if (!ac) return; const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur); }
-function tone(type, f0, f1, dur, vol, when = 0) { if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur); }
+export function hiss(type, f0, f1, dur, vol, q = 1, when = 0) { if (!ac) return; const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur); s.onended = () => g.disconnect(); }
+export function tone(type, f0, f1, dur, vol, when = 0) { if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur); o.onended = () => g.disconnect(); }
 export const sfx = {
   scoop() { hiss('bandpass', 900, 350, .28, .5, 1.5); }, put() { tone('sine', 190, 110, .12, .35); hiss('lowpass', 700, 200, .1, .3); },
   take() { tone('triangle', 420, 560, .07, .18); }, soft() { hiss('bandpass', 380, 300, .16, .12, 3); },
   whoosh(p) { hiss('bandpass', 500, 1600 + p * 1200, .22, .3 + p * .4, 1.2); },
-  splat(p) { hiss('lowpass', 1800 + p * 1500, 140, .28 + p * .2, .7 + p * .6); tone('sine', 130, 42, .2 + p * .15, .6 + p * .5); hiss('bandpass', 700, 250, .3, .4, 4, .05); },
+  splat(p, g = 1) { hiss('lowpass', 1800 + p * 1500, 140, .28 + p * .2, (.7 + p * .6) * g); tone('sine', 130, 42, .2 + p * .15, (.6 + p * .5) * g); hiss('bandpass', 700, 250, .3, .4 * g, 4, .05); },
   clack(p = .5) { tone('triangle', 520, 240, .06, .3 * p); hiss('highpass', 2000, 900, .04, .2 * p); }, thud(p) { tone('sine', 110, 45, .22, .5 * p + .2); hiss('lowpass', 500, 100, .15, .4 * p); },
   coin() { [0, .06, .13].forEach((w, i) => tone('sine', 2100 + i * 380, 2000 + i * 380, .16, .14, w)); },
   register() { hiss('bandpass', 700, 300, .12, .4); tone('sine', 1568, 1568, .5, .22, .1); tone('sine', 2093, 2093, .6, .16, .18); sfx.coin(); },
@@ -97,6 +101,7 @@ export const sfx = {
   blend() { hiss('bandpass', 420, 520, .13, .3, 5); tone('sawtooth', 150, 156, .12, .06); }, glug() { hiss('lowpass', 500, 260, .12, .25, 4); }, plop() { tone('sine', 260, 90, .13, .35); hiss('lowpass', 900, 200, .12, .3); },
   unlock() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .24, .2, i * .09)); tone('sine', 2093, 2100, .5, .1, .36); hiss('highpass', 3000, 6000, .5, .1, 1, .3); }, shave() { hiss('highpass', 2600, 1700, .12, .2, 1.5); hiss('bandpass', 700, 520, .12, .16, 5); }, step() { tone('sine', 880, 990, .12, .12); },
   angry() { tone('sawtooth', 190, 120, .22, .1); tone('sawtooth', 170, 90, .28, .1, .18); }, oof() { tone('triangle', 420, 170, .24, .22); },
+  /** 自己被打到的「喔」：短、低、近 */ ow() { tone('triangle', 330, 185, .15, .26, .06); tone('sine', 660, 380, .1, .07, .06); },
 };
 export const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
 

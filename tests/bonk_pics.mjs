@@ -1,0 +1,7 @@
+// 打擊特效的截圖：node tests/bonk_pics.mjs 輸出資料夾　（ROOT 指到舊版就能拍對照）
+import { start } from './play.mjs';
+const D = process.argv[2] || '.', g = await start({ seed: 7, ctx: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 } }), log = [];
+const shot = n => g.shot(`${D}/${n}.png`), aim = (y = .75) => g.ev(y => { const c = __game.game.customers[0]; __game.at(c.pos.x, -.75, c.pos.x, c.h * y, c.pos.z); __game.fast(.05); }, y);
+await g.guest({ type: 'cone', items: ['milk'] }); for (const [n, f, t] of [['straw', 'straw', .12], ['straw2', 'straw', .3], ['choc', 'choc', .18]]) { await g.ev(() => { for (const c of __game.game.customers) c.dead = true; __game.fast(.1); }); await g.guest({ type: 'cone', items: ['milk'] }); await g.use('cups'); await g.use(f, 2.5); await aim(); const n0 = await g.ev(() => __game.game.stats.splats); await g.press('#smash', .8); for (let i = 0; i < 90; i++) { if (await g.ev(() => __game.game.stats.splats) > n0) break; await g.fast(1 / 60); } await g.fast(t); await shot('hit_' + n); }
+await g.fast(4); for (const [n, o] of [['ice', { colors: ['#ff8fb0', '#fff4e0'], src: 'ice' }], ['fist', { src: 'fist', dist: 1 }]]) { await g.at(0, -.2, 0, 1.4, -5); await g.p.waitForTimeout(2300); await g.ev(o => { __game.game.knock(1, { x: 0, y: 0, z: 1 }, o); }, o); for (const [i, ms] of [[1, 110], [2, 420], [3, 650]]) { await g.p.waitForTimeout(ms); await g.fast(.05); await shot(`me_${n}${i}`); } }
+console.log(g.errors); await g.close();
