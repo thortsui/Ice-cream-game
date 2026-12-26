@@ -1,12 +1,12 @@
-// 模型換色：素材的灰綠、米白、木色換成店裡的粉紅、天藍、白。改的是頂點色，不增加材質也不增加下載
+// 模型換色：素材的灰綠、米白、木色換成店裡的藍、米白、木色。改的是頂點色，不增加材質也不增加下載
 import * as THREE from 'three';
-const P = 0xff3d8f, B = 0x18a2e8, W = 0xfff4ec, N = 0x1467b8, K = 0x5a2c22;
+const P = 0x3d74a5, N = 0x23446a, W = 0xf1e6d0, T = 0x9c6a3d, I = 0x94b4c8;
 /** 每個模型：g＝灰綠換成、c＝米白換成、w＝木色換成、a＝其他有顏色的部分換成（沒寫就保留原色） */
 const MAP = {
-  register: { w: P, c: W }, register_b: { g: B, c: W, w: W }, tray: { w: P, c: W }, cup: { a: P, c: W }, shake_cup: { g: P, c: W }, bowl: { g: B, c: W },
-  shake_machine: { g: B, c: W }, softserve_machine: { g: P, c: W, w: P }, rack_cone: { w: B, c: W }, rack_cup: { w: P, c: W }, rack_spoon: { g: P, c: W, w: P }, rack_bowl: { w: B, c: W, g: B },
-  sink: { g: P, c: W, w: B }, trash_bin: { g: P, c: W, w: B }, shelf_empty: { w: W, g: P, c: P }, topping_box: { w: P, g: P, c: W }, topping_jam: { w: P, g: P, c: W }, topping_tin: { w: B, c: W },
-  ice_shaver: { g: B, c: W, w: W }, ladle_small: { g: B }, spoon: { w: P }, cone: { w: 0xe08a2e, a: 0xe08a2e }, sign_ice: { g: B, c: W, w: B }, deco_menu: { w: P, g: N, c: W }, deco_plant: { c: P, w: W }, deco_pilea: { a: B },
+  register: { w: T, c: W }, register_b: { g: N, c: W, w: W }, tray: { w: T, c: W }, cup: { a: P, c: W }, shake_cup: { g: P, c: W }, bowl: { g: N, c: W },
+  shake_machine: { g: N, c: W }, softserve_machine: { g: P, c: W, w: P }, rack_cone: { w: T, c: W }, rack_cup: { w: T, c: W }, rack_spoon: { g: P, c: W, w: P }, rack_bowl: { w: T, c: W, g: N },
+  sink: { g: P, c: W, w: T }, trash_bin: { g: P, c: W, w: T }, shelf_empty: { w: T, g: N, c: N }, topping_box: { w: T, g: P, c: W }, topping_jam: { w: T, g: P, c: W }, topping_tin: { w: N, c: W },
+  ice_shaver: { g: N, c: W, w: W }, ladle_small: { g: N }, spoon: { w: T }, cone: { w: 0xd99343, a: 0xd99343 }, sign_ice: { g: N, c: W, w: T }, deco_menu: { w: T, g: N, c: W }, deco_plant: { c: P, w: T }, deco_pilea: { a: P },
 };
 const lum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b, hsl = {}, c = new THREE.Color(), t = new THREE.Color();
 /** 顏色屬於哪一類 */

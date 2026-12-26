@@ -17,7 +17,7 @@ class Sign {
   }
   set(v) {
     v = Math.min(this.need, Math.floor(v)); if (v === this.v) return; this.v = v; const g = this.c.getContext('2d'), s = `${v}/${this.need}`; g.clearRect(0, 0, 384, 128); let f = 78; g.font = `900 ${f}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; while (g.measureText(s).width > 250) g.font = `900 ${--f}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; const tw = g.measureText(s).width, w = tw + 126, x = (384 - w) / 2;
-    g.fillStyle = '#ffffff'; g.strokeStyle = '#e3206f'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(x, 10, w, 104, 46) : g.rect(x, 10, w, 104); g.fill(); g.stroke(); const font = g.font; coinArt(g, x + 56, 62, 36); g.font = font; g.fillStyle = '#43213a'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x + 102, 66); this.t.needsUpdate = true;
+    g.fillStyle = '#fff9ec'; g.strokeStyle = '#23446a'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(x, 10, w, 104, 46) : g.rect(x, 10, w, 104); g.fill(); g.stroke(); const font = g.font; coinArt(g, x + 56, 62, 36); g.font = font; g.fillStyle = '#22324a'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x + 102, 66); this.t.needsUpdate = true;
   }
   face(cam, t) { const p = this.m.position, d = Math.hypot(cam.x - p.x, cam.z - p.z); this.m.rotation.set(-Math.atan2(cam.y - p.y, d) * .7, Math.atan2(cam.x - p.x, cam.z - p.z), 0, 'YXZ'); p.y = this.base.y + Math.sin(t * 1.6 + this.need) * .008 * this.size; }
   dispose() { this.m.removeFromParent(); this.t.dispose(); this.m.material.dispose(); }

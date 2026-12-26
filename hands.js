@@ -66,7 +66,7 @@ const L1 = .3, L2 = .27, X = V(1, 0, 0), TQ = new THREE.Quaternion(), IQ = new T
 export class Arm {
   constructor(side, scene) {
     this.side = side; this.hand = buildHand(side); this.root = new THREE.Group(); scene.add(this.root); this.grip = new THREE.Group(); this.grip.add(this.hand.mesh); this.root.add(this.grip);
-    const cloth = mat('clay', 0x2fb0f0), up = meshSDF((x, y, z) => capsule(x, y, z, [0, 0, 0], [0, 0, -L1], .062, .052), [-.075, -.075, -L1 - .07], [.075, .075, .075], .013);
+    const cloth = mat('clay', 0xe2cda4), up = meshSDF((x, y, z) => capsule(x, y, z, [0, 0, 0], [0, 0, -L1], .062, .052), [-.075, -.075, -L1 - .07], [.075, .075, .075], .013);
     const fo = meshSDF((x, y, z) => { const w = Math.sin(z * 90) * .0016 + Math.sin(z * 47 + x * 30) * .0016; return smin(capsule(x, y, z, [0, 0, 0], [0, 0, -L2 + .035], .053, .036) + w, capsule(x, y, z, [0, 0, -L2 + .045], [0, 0, -L2 + .025], .041, .041), .008); }, [-.066, -.066, -L2 - .03], [.066, .066, .066], .009);
     this.up = new THREE.Mesh(up, cloth); this.fo = new THREE.Mesh(fo, cloth); this.root.add(this.up, this.fo);
     for (const o of [this.up, this.fo]) o.frustumCulled = false;
