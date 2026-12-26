@@ -18,7 +18,7 @@ export const ROUGH = {
 };
 const R = ROUGH, yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), turned = (a, b) => ((a - b) % 6.28319 + 9.42478) % 6.28319 - Math.PI;
 /** 這些狀態的客人才嚇得跑 */
-const CALM = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand'];
+const CALM = ['enter', 'toshelf', 'pick', 'browse', 'line', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand'];
 
 /** 專用模型沒下載到時，替簡單的黏土人加上配件，仍然認得出來 */
 function dress(c, k) {
