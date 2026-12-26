@@ -27,7 +27,7 @@ const geo = {}; const plain = k => { const q = MONEY[k]; if (!geo[k]) { geo[k] =
 /** 一枚（一張、一疊）的模型；原點在底面中央 */
 function one(k) {
   const q = MONEY[k], M = models[k === 'wad' ? 'bill_wad' : k === 100 ? 'bill_100' : 'coin_' + k]; if (!M) { const a = own[k] ||= plain(k); return a.clone(); }
-  const b = M.box ||= new THREE.Box3().setFromObject(M.scene), s = b.getSize(V()), g = M.scene.clone(true), w = q.r ? q.r * 2 : q.l, S = V(w / s.x, q.h / s.y, (q.r ? w : q.d) / s.z); g.traverse(o => { if (o.isMesh) { shiny(o.material, !!q.r); if (k === 'wad') o.material.color.setRGB(.93, .84, .9); o.castShadow = o.receiveShadow = true; } }); g.position.y = -b.min.y * S.y; g.scale.copy(S); return g;
+  const b = M.box ||= new THREE.Box3().setFromObject(M.scene.clone(true)), s = b.getSize(V()), g = M.scene.clone(true), w = q.r ? q.r * 2 : q.l, S = V(w / s.x, q.h / s.y, (q.r ? w : q.d) / s.z); g.traverse(o => { if (o.isMesh) { shiny(o.material, !!q.r); if (k === 'wad') o.material.color.setRGB(.93, .84, .9); o.castShadow = o.receiveShadow = true; } }); g.position.y = -b.min.y * S.y; g.scale.copy(S); return g;
 }
 /** 一件錢。10 元有兩枚以上時畫兩枚疊著 */
 export function makePiece({ k, v }) { const g = new THREE.Group(), q = MONEY[k], n = k === 10 && v > 10 ? 2 : 1; for (let i = 0; i < n; i++) { const m = one(k); m.position.y += i * q.h; m.position.x += i * .008; m.rotation.y = i * .9; g.add(m); } g.userData.coin = { k, h: q.h * n, r: q.r || q.l / 2, ph: Math.abs(Math.sin(++ids * 78.233)) }; return g; }
