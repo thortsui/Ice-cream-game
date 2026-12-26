@@ -51,7 +51,6 @@ export const pay = (n, a, top = 0) => Math.max(5, Math.round((45 + 40 * n) * Mat
 /** 目前的售價：原價乘上解鎖階段的倍率；配料加價和扣分同比例 */
 export const price = (order, made, a, total) => charge(pay(order.items.length, a, 0), total) + charge(SCORE.topPay * topHits(order, made), total);
 export const verdict = a => a >= 95 ? '完美！' : a >= 70 ? '好吃！' : a >= 45 ? '還行吧…' : '這不是我要的…';
-export function cash(v) { const o = []; for (const c of [100, 50, 10, 5]) while (v >= c) { o.push(c); v -= c; } return o; }
 
 /* ---------- 頭上的 3D 對話框 ---------- */
 let bubG, tailG, cupG; const strawG = new THREE.CylinderGeometry(.007, .007, .17, 10), wordG = new THREE.PlaneGeometry(.6, .225), nameG = new THREE.PlaneGeometry(.36, .09);

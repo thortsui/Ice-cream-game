@@ -33,6 +33,7 @@
 - **湯匙**：空手拿就是一種容器；手上有冰時再拿，會插到冰上。
 - **奶昔**：從奶昔機右邊拿一個奶昔杯，像紙杯一樣裝冰、灑配料，再到奶昔機前按住「互動」打約 2.5 秒。只有奶昔杯能打；甜筒、湯匙、錢也能放進杯子。
 - **配料**：右手拿著冰時，左手用湯匙挖一點灑上去，連按或按住可以一直加；空手是抓一把。
+- **錢的樣子**：每一枚、每一張都至少有一顆冰球那麼大，會反光、閃星光；三張以上的鈔票綁成一疊，10 元疊在一起，最多 5 件。
 - **收錢**：空手拿托盤上的錢，放進收銀機。手上有冰時，錢會變成裝飾加到冰上（之後砸掉或丟掉就沒了）。只拿著錢時可以砸出去，散落的錢不會消失，走近用空手撿回來。
 - **背後**：垃圾桶丟掉手上的東西；洗手台洗掉容器上的東西，錢會洗乾淨留下來。
 - **自助貨架**：拿著做好的東西對準左邊的貨架按「放置」；空手對準可以拿回來。
@@ -100,6 +101,7 @@
 | `world.js` | 店面、ㄇ字形櫃檯（`BAR`、`SPOT`、`TOPSPOT`）、機器、桌椅、找路 |
 | `npc.js` | 客人動作、點單機率（`ORDER`）、計分（`SCORE`）、入座（`STAY`） |
 | `furniture.js` | 搬桌椅、丟桌椅、座位、放置規則（數值在 `FURN`） |
+| `coins.js` | 錢的大小、分成幾件、反光與星光（數值在 `MONEY`） |
 | `lounge.js`、`props.js` | 員工休息室、搞怪道具（數值在 `PROPS`、`PROP`） |
 | `progress.js` | 解鎖金額（`LOCKS`）、售價比例（`RATE`）、存檔 |
 | `locks.js` | 黑色剪影、數字牌、解鎖動畫、教學箭頭 |
@@ -115,7 +117,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/furniture.mjs a`（a～d，搬桌椅、丟桌椅）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/coins.mjs`（錢的大小與星光）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/furniture.mjs a`（a～d，搬桌椅、丟桌椅）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 **改過任何 `.js` 之後、上版之前，要執行 `node tools/version.mjs`**：替所有程式檔換上新的版本參數，手機才不會新舊檔混用。
 
@@ -230,3 +232,8 @@
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版；用兩個瀏覽器在正式網址開房、加入、開始營業都正常。
 - **2026-12-27（手不再卡一下）**：
   - 砸東西打中的瞬間，手不會再停住又彈走；頓格只停店裡的東西，自己的手、腳步、鏡頭照常動。
+- **2026-12-27（錢變大變亮）**：
+  - 托盤、手上、地上、冰上、丟出去的錢，還有西裝客砸人的那疊，全部放大到至少一顆冰球那麼大，會反光、閃星光。
+  - 金額多時改成一疊，最多 5 件；金額的算法沒有改。掉在地上的會自己散開、躺平，比較好撿。
+  - 新增 `coins.js`、`tests/coins.mjs`。
+  - 還沒上線。

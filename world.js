@@ -89,15 +89,6 @@ export function makeBall(f) {
 }
 let sw; /** 小份霜淇淋（點單圖、奶昔杯裡）：原點在底部；userData.h 是高度 */
 export function makeSwirl() { sw ||= swirl(); const m = mesh(sw.g, softMat()); m.userData.h = sw.h; return m; }
-const COIN = { 50: [.0165, 0xc9a94f], 10: [.0148, 0xb9bcbd], 5: [.0125, 0xa9adb0] }; let billMat;
-export function makeMoney(v) {
-  const m = v === 100 ? model('bill_100', .75) : model('coin_' + v, .56); if (m) return G(m);
-  if (v === 100) {
-    if (!billMat) { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#c9837e'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#f1d6cc'; g.lineWidth = 6; g.strokeRect(10, 10, 236, 108); g.fillStyle = '#f1d6cc'; g.beginPath(); g.arc(84, 64, 32, 0, 7); g.fill(); g.font = 'bold 52px sans-serif'; g.fillText('100', 134, 82); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; billMat = new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide }); }
-    const g = new THREE.PlaneGeometry(.15, .072, 12, 4); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, .004 + Math.sin(p.getX(i) * 40) * .0025); g.computeVertexNormals(); return mesh(g, billMat);
-  }
-  const [r, c] = COIN[v]; return mesh(lathe([[.001, 0], [r, 0], [r + .0012, .001], [r + .0012, .0038], [r - .002, .0045], [r - .003, .0036], [.001, .0036]], 20), mat('metal', c));
-}
 
 /* ---------- 合併同材質的靜態物件，減少繪製次數 ---------- */
 export function bake(group) {
