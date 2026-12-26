@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { V, rnd, rr, clamp, damp, ease, mat, mesh, rbox, models, loadExtra, sfx } from './kit.js';
 import { Customer, price, ik, wp } from './npc.js';
 import { BAR, ROOM, makeMoney } from './world.js';
+import { DOOR } from './lounge.js';
 import { DISHES } from './dishes.js';
 
 /* ---------- 可調整的數值 ---------- */
@@ -55,7 +56,7 @@ export class Suit extends Customer {
     if (this.state === 'aim') { const p = this.game.who(this.foe, this.pos).pos; if (!this.threw) this.hitYaw = yawTo(this.pos, p); if (!this.threw && this.t > R.aim) { this.threw = true; this.game.rough.toss(this, p); } if (this.t > R.aim + .45) this.go(this.exit(), 'storm', 2.3); } super.think(dt, cam);
   }
   show(dt, eye) { // 手上那疊錢只在瞄準時看得到
-    feel(this, this.w.hit > .3 || this.state === 'fall' ? 'hurt' : this.mad || this.state === 'aim' || this.state === 'angry' ? 'angry' : null); super.show(dt, eye); const on = this.state === 'aim' && this.t < R.aim; if (on && !this.wad) this.game.scene.add(this.wad = wadMesh()); else if (!on && this.wad) this.dropWad(); if (this.wad) { this.wad.position.copy(wp(this.B['hand' + this.free])).y += .04; this.wad.rotation.y = this.yaw; }
+    feel(this, this.w.hit > .3 || this.state === 'fall' || this.state === 'slip' ? 'hurt' : this.mad || this.state === 'aim' || this.state === 'angry' ? 'angry' : null); super.show(dt, eye); const on = this.state === 'aim' && this.t < R.aim; if (on && !this.wad) this.game.scene.add(this.wad = wadMesh()); else if (!on && this.wad) this.dropWad(); if (this.wad) { this.wad.position.copy(wp(this.B['hand' + this.free])).y += .04; this.wad.rotation.y = this.yaw; }
   }
   dropWad() { if (this.wad) this.game.scene.remove(this.wad); this.wad = null; }
   pose(cam) { // 舉到頭後面瞄準，再往前甩
@@ -92,7 +93,7 @@ export class Thug extends Customer {
   more() { return { r: 'thug', hp: this.hp }; }
   heard(d) { if (d.hp != null) { this.hp = d.hp; if (this.hp <= 0) this.wasHit = true; } if (d.yell) { this.yell = 1; sfx.angry(); } }
   get queued() { return false; }
-  get fleeing() { return this.hp <= 0 || this.state === 'storm' || this.state === 'leave'; }
+  get fleeing() { return this.hp <= 0 || this.doing === 'storm' || this.doing === 'leave'; }
   /** 走到店中間站著 */
   roam() { const t = V(R.spot[0], 0, R.spot[1]), w = this.game.world, d = V(0, 0, ROOM.z0 + .5); this.go(this.out ? [d, ...w.path(d, t)] : w.path(this.pos, t), 'prowl', 1.35); }
   arrive() { if (this.state === 'prowl') { this.state = 'menace'; this.t = 0; sfx.angry(); } else if (this.state !== 'hunt') super.arrive(); }
@@ -107,7 +108,7 @@ export class Thug extends Customer {
   /** 出拳距離：中間隔著櫃檯時手伸得比較遠 */
   range(p) { const q = this.pos; for (let i = 1; i < 10; i++) if (this.game.world.onDesk(q.x + (p.x - q.x) * i / 10, q.z + (p.z - q.z) * i / 10)) return R.over; return R.reach; }
   /** 追到哪裡：玩家靠在正面櫃檯後時，站在排隊的空隙隔著櫃檯打；其他情況從出口繞進來 */
-  goal(p) { if (Math.abs(p.x) < BAR.ix && p.z < BAR.iz + .55 && p.z > BAR.oz && this.pos.z < BAR.oz) { const x = [p.x, -1.72, -.58, .58, 1.72].sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x)).find((x, i) => i === 4 || !this.game.customers.some(c => c !== this && Math.hypot(c.pos.x - x, c.pos.z - BAR.oz + .42) < .5)); return V(x, 0, BAR.oz - .38); } return V(p.x, 0, p.z); }
+  goal(p) { if (p.z > ROOM.z1 - .3) p = { x: DOOR.x, z: ROOM.z1 - .75 }; /* 玩家躲在員工休息室：在門口等 */ if (Math.abs(p.x) < BAR.ix && p.z < BAR.iz + .55 && p.z > BAR.oz && this.pos.z < BAR.oz) { const x = [p.x, -1.72, -.58, .58, 1.72].sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x)).find((x, i) => i === 4 || !this.game.customers.some(c => c !== this && Math.hypot(c.pos.x - x, c.pos.z - BAR.oz + .42) < .5)); return V(x, 0, BAR.oz - .38); } return V(p.x, 0, p.z); }
   hunt() { this.go([], 'hunt', R.speed); this.look = this.still = this.lost = 0; this.to = null; this.was.copy(this.pos); }
   think(dt, cam) {
     const foe = this.game.nearest(this.pos), p = foe.pos, S = this.state, near = flat(p, this.pos); this.cd = Math.max(0, this.cd - dt); if (['menace', 'hunt', 'glare', 'punch', 'reel'].includes(S) || this.fright > 0 && S === 'prowl') { const o = this.fright, n = c => c < R.scare ? -1 : Math.floor((c - R.scare) / R.each); this.fright += dt; if (n(this.fright) > n(o)) this.spook(); } // 站著、追人時都會繼續嚇跑客人
@@ -128,7 +129,7 @@ export class Thug extends Customer {
   spook() { const c = this.game.customers.filter(c => !c.fear && c.rough !== 'odd' && c.rough !== 'thug' && !c.wasHit && CALM.includes(c.state) && !c.out && flat(c.pos, this.pos) < R.near).sort((a, b) => flat(a.pos, this.pos) - flat(b.pos, this.pos))[0]; if (!c) return; this.prey = c.pos; this.say({ yell: 1 }); scare(c); this.game.rough.stats.scared++; }
   show(dt, eye) {
     this.yell = Math.max(0, (this.yell || 0) - dt * .75); this.pm = damp(this.pm || 0, ['menace', 'glare', 'reel'].includes(this.state) ? 1 : 0, 8, dt); if (this.state !== this.shown) { if (this.shown === 'punch') this.sw = 0; this.shown = this.state; } if (this.state === 'punch' && this.t < .1) this.long = this.range(this.game.nearest(this.pos).pos) > R.reach; if (this.state === 'punch' && this.t >= R.wind - .05 && !this.sw) { this.sw = 1; sfx.whoosh(.5); }
-    feel(this, this.w.hit > .2 || this.fleeing ? 'hurt' : this.yell > 0 || ['hunt', 'glare', 'punch'].includes(this.state) ? 'angry' : null); super.show(dt, eye); const h = wp(this.B.head); this.bar.update(dt, this.hp, h.x, h.y + this.crown, h.z, eye, !this.out && !(this.fleeing && this.t > 1)); if (this.fleeing) this.anger.visible = false;
+    feel(this, this.w.hit > .2 || this.fleeing || this.state === 'slip' ? 'hurt' : this.yell > 0 || ['hunt', 'glare', 'punch'].includes(this.state) ? 'angry' : null); super.show(dt, eye); const h = wp(this.B.head); this.bar.update(dt, this.hp, h.x, h.y + this.crown, h.z, eye, !this.out && !(this.fleeing && this.t > 1)); if (this.fleeing) this.anger.visible = false;
   }
   pose(cam) {
     super.pose(cam); const B = this.B, S = this.state, len = this.dim.arm, sh = s => this.tilt.worldToLocal(wp(B['upperArm' + s])), arm = (s, tg, k) => { const x = s === 'L' ? 1 : -1, h = this.tilt.worldToLocal(wp(B['hand' + s])); ik(B['upperArm' + s], B['lowerArm' + s], B['hand' + s], this.tilt.localToWorld(h.lerp(tg, clamp(k, 0, 1))), V(x, -.5, -.4).applyQuaternion(this.g.quaternion)); };

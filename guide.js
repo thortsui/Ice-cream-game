@@ -86,7 +86,7 @@ export class Teach {
   /** 錢放進收銀機了 */
   banked() { if (this.m.got) this.m.banked = true; }
   /** 黑道先等一下：正在學的時候晚點來，每一項最多 90 秒，不會永遠不來 */
-  get quiet() { return !!this.cur && this.calm < CALM; }
+  get quiet() { return !!this.cur && !this.cur.loud && this.calm < CALM; }
   /** 每一格算一次；this.now 是現在要指的地方 */
   update(dt) {
     const g = this.game, L = g.locks; this.dt = dt; this.now = null; if (g.all || g.menu || !g.tut || g.halt) return; if (L.now || L.wait.length) { this.rest = Math.max(this.rest, .8); return; } if ((this.rest -= dt) > 0) return;
