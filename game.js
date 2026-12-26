@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, buzz, loadModels, models } from './kit.js';
+import { V, rnd, rr, setSeed, clamp, damp, ease, mat, iceMat, mesh, mixColor, FLAVOR, sfx, audioOn, audio, buzz, loadModels, models } from './kit.js';
 import { buildWorld, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeSpoon, layingSpoon, standSpoon, makeBall, makeSwirl, makeMoney, CONE, CUP, BOWL, SPOON, SHAKE, TOP, ROOM } from './world.js';
 import { TOPS, Heap, Crumbs, MISS } from './toppings.js';
 import { Soft, starR, chunk } from './rope.js';
@@ -12,6 +12,8 @@ import { LOCKS, RATE, rate, charge, load, save, wipe } from './progress.js';
 import { Locks, Guide } from './locks.js';
 import { hurt, stain, darken } from './hurt.js';
 import { Swipe } from './swipe.js';
+import { RoughSquad, ROUGH, summon } from './rough.js';
+import { Music } from './music.js';
 const swipe = new Swipe();
 
 /* ---------- 可調整的數值 ---------- */
@@ -373,7 +375,7 @@ function* shaveIt() {
   S.on = false; if (game.co) game.co.release(); yield* wait(.12);
 }
 /* 給客人、搶回來 */
-function* give(c) { const h = game.hold; yield* wait(.36, () => { const d = V(c.pos.x - P.x, 0, c.pos.z - P.z).normalize(); moveHold(V(c.pos.x, Math.min(1.12, ROOM.h - .3 - h.top + h.grip), c.pos.z).addScaledVector(d, -.42), faceTo(c.pos), 15); }); if (c.state !== 'wait') return; if (h.soft) h.soft.soft.freeze(); if (game.co) { yield* ask('give', { npc: c.id, id: h.id }); yield* wait(.16); return; } game.hold = null; const a = score(c.order, h.made()), v = price(c.order, h.made(), a, game.all ? 1e9 : game.cash); c.receive(h, a, v); game.lastSale = { acc: a, pay: v, order: c.order, made: h.made(), verdict: verdict(a) }; yield* wait(.16); }
+function* give(c) { const h = game.hold; yield* wait(.36, () => { const d = V(c.pos.x - P.x, 0, c.pos.z - P.z).normalize(); moveHold(V(c.pos.x, Math.min(1.12, ROOM.h - .3 - h.top + h.grip), c.pos.z).addScaledVector(d, -.42), faceTo(c.pos), 15); }); if (c.state !== 'wait') return; if (h.soft) h.soft.soft.freeze(); if (game.co) { yield* ask('give', { npc: c.id, id: h.id }); yield* wait(.16); return; } if (c.refuse) { c.refuse(); return; } game.hold = null; const a = score(c.order, h.made()), v = price(c.order, h.made(), a, game.all ? 1e9 : game.cash); c.receive(h, a, v); game.lastSale = { acc: a, pay: v, order: c.order, made: h.made(), verdict: verdict(a) }; yield* wait(.16); }
 function* rob(c) { const y = faceTo(c.pos); yield* wait(.28, () => { if (c.carry && !c.gone) rh(c.carry.root.position.clone().add(V(0, c.carry.grip, 0)).add(V(.04, 0, .06).applyAxisAngle(UP, y)), ORI.hold, POSE.open, 20); }); if (!c.carry || c.gone || c.dead) return; if (game.co) { if (!(yield* ask('rob', { npc: c.id, id: c.carry.id }))) return; } else { const s = c.robbed(); game.robFrom = s.root.position.clone(); game.hold = s; s.rob = 1; } yield* wait(.25, k => { game.robK = k; }); game.robK = null; }
 /** 其他玩家：我空手就搶，對方空手就遞過去。帶的編號是按下去那一刻看到的那一件 */
 function* steal(m) { const y = faceTo(m.pos), it = m.item || m.purse; yield* wait(.28, () => { const v = m.item; rh(v ? v.root.position.clone().add(V(0, v.grip, 0)).add(V(.04, 0, .06).applyAxisAngle(UP, y)) : m.hand('L'), ORI.hold, POSE.open, 20); }); if (!(yield* ask('steal', { to: m.id, id: it.id }))) return; sfx.take(); yield* wait(.25, k => { game.robK = k; }); game.robK = null; }
@@ -448,7 +450,7 @@ game.shatter = (h, p, n, v, k, d) => { shatter(h, p, n, v, k, d); sfx.splat(.3);
 function impact(f, hit, dir) {
   const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(dir) > 0) n.negate(); const o = hit.object.userData, I = { p: hit.point.clone(), n, dir: dir.clone(), power: f.power, npc: o.npc || null, fu: o.furn || null, mate: o.mate || 0, tag: o.tag }, co = game.co; if (co) co.landed(f, I); const h = f.h, cash = h.cash, { p, has, str, back } = splash(h, I); if (cash) spill(cash, p.clone().addScaledVector(n, .08), back.multiplyScalar(.7));
   const { npc, fu } = I; if (fu) { const k = (fu.kind === 'table' ? 26 : 13) * (.3 + str) * (has ? 1 : .5); fu.b.wakeUp(); fu.b.applyImpulse(new CANNON.Vec3(dir.x * k, Math.max(0, dir.y * k) + k * .14, dir.z * k), new CANNON.Vec3(p.x - fu.b.position.x, p.y - fu.b.position.y, p.z - fu.b.position.z)); if (fu.used && ['eat', 'sit', 'stand'].includes(fu.used.state)) fu.used.hit(dir, .4, true); }
-  if (npc && has) npc.hit(dir, str, str > .72);
+  if (npc && has) npc.hit(dir, str, str > .72, !!f.h.edible);
 }
 /** 砸中的外觀：噴濺、碎粒、彈開的容器、聲音。每個人自己播，不必一樣 */
 function splash(h, { p: at, n, dir, power, npc, fu, mate, tag }) {
@@ -464,7 +466,7 @@ const ptr = {}, keys = {}; let sens = '中'; try { const s = localStorage.getIte
 const move = { x: 0, y: 0 }, stick = $('stick'), nub = $('nub'), setSens = () => { $('sens').textContent = '靈敏度 ' + sens; };
 function press(run) { if (!run) return; if (run.no) { hint(run.no); return; } if (game.halt) return; const tidy = game.lspoon && game.target && !/^(tub|top)_/.test(game.target.id); game.act = { g: tidy ? (function* () { yield* returnSpoon(); yield* run(); })() : run(), held: true }; game.act.g.next(); }
 function bind() {
-  bindMenu(); setSens(); $('sens').addEventListener('click', () => { const k = Object.keys(CFG.sens); sens = k[(k.indexOf(sens) + 1) % 3]; try { localStorage.setItem('iceSens', sens); } catch { } setSens(); });
+  bindMenu(); setSens(); bindMusic(); $('sens').addEventListener('click', () => { const k = Object.keys(CFG.sens); sens = k[(k.indexOf(sens) + 1) % 3]; try { localStorage.setItem('iceSens', sens); } catch { } setSens(); });
   const down = (el, f) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioOn(); try { el.setPointerCapture(e.pointerId); } catch { } f(e); });
   const setNub = e => { const b = stick.getBoundingClientRect(), r = b.width / 2, x = (e.clientX - b.left - r) / r, y = (e.clientY - b.top - r) / r, l = Math.max(1, Math.hypot(x, y)); move.x = x / l; move.y = y / l; nub.style.transform = `translate(${move.x * r * .6}px,${move.y * r * .6}px)`; };
   down(stick, e => { if (ptr.stick != null) return; ptr.stick = e.pointerId; setNub(e); }); down(renderer.domElement, e => { if (ptr.look == null) { ptr.look = e.pointerId; swipe.down(e.timeStamp, e.clientX, e.clientY); } });
@@ -481,7 +483,7 @@ let ratio = 1, redraw = true; function size() { redraw = true; const w = innerWi
 /** 存檔；測試用的全解鎖模式不存 */
 function keep() { if (!game.guest && !game.all && !game.menu) save(game.cash, game.tut); }
 /** 用存檔（或空的）開始：設定總額、解鎖和教學 */
-function start(s) { game.cash = game.shown = s ? s.cash : 0; game.tut = s ? s.tut : false; $('cash').textContent = '$' + game.cash; game.locks.reset(game.cash, game.all); for (const l of Object.values(game.locks.L)) if (l.sign) renderer.initTexture(l.sign.t); }
+function start(s) { game.rough.reset(); game.cash = game.shown = s ? s.cash : 0; game.tut = s ? s.tut : false; $('cash').textContent = '$' + game.cash; game.locks.reset(game.cash, game.all); for (const l of Object.values(game.locks.L)) if (l.sign) renderer.initTexture(l.sign.t); }
 /** 某樣東西剛解鎖 */
 function opened(id, pos, size) { hint(LOCKS[id].name + ' 解鎖了！', 2); sfx.unlock(); buzz(40); for (const c of [0xffd23e, 0xff8fb0, 0x9fe0c8]) fx.burst(pos.clone(), UP, c, .5 * Math.min(2, size), 12); if (id === 'ice') game.spawnI = 2; }
 /** 教學：每一格都從目前的狀態決定下一步，做錯或丟掉都會回到正確的步驟 */
@@ -494,9 +496,11 @@ function lesson() {
   if (game.purse) return at('register', W.register.pos, .55, '把錢放進收銀機'); if (game.tray) return at('tray', W.tray.pos, .08, '拿托盤上的錢'); const c = coins.find(c => !c.pick && !c.to); if (c) return at('coin', c.g.position, .05, '把錢撿起來');
   return game.customers.some(c => ['taste', 'topay', 'pay'].includes(c.state)) ? null : at('cones', W.cones.pos, .12, '拿一支甜筒');
 }
+/** 音樂：觸控之後才開始，切到背景會暫停；開關存在這台裝置，和遊戲進度分開 */
+function bindMusic() { const b = $('bgm'), M = game.music, show = () => { b.classList.toggle('off', !M.on); b.setAttribute('aria-label', M.on ? '關掉音樂' : '打開音樂'); }; show(); b.tabIndex = -1; b.addEventListener('click', () => { audioOn(); M.toggle(); show(); }); for (const n of ['pointerup', 'click']) addEventListener(n, () => M.sync()); document.addEventListener('visibilitychange', () => M.hush(document.hidden)); }
 /** 開始畫面：背後是店裡的樣子；「重新開始」要按第二次確認 */
 function menu() { game.menu = true; const s = load(); $('saved').textContent = s && s.cash ? `已存 $${s.cash}` : ''; $('menu').classList.remove('off', 'ask'); }
-function play() { game.menu = false; $('menu').classList.add('off'); }
+function play() { game.rough.on = true; game.menu = false; $('menu').classList.add('off'); }
 function bindMenu() {
   const on = (id, f) => $(id).addEventListener('click', () => { audioOn(); f(); }); const team = async auto => { $('team').disabled = true; $('saved').textContent = '正在準備多人模式…'; try { (await multi()).open(auto === true); $('saved').textContent = ''; } catch (e) { console.warn(e); $('saved').textContent = '多人模式下載失敗，請確認網路後再按一次'; } $('team').disabled = false; }; on('team', () => team()); game.team = team; on('go', () => { play(); keep(); }); let asked = 0; on('again', () => { asked = performance.now(); $('menu').classList.add('ask'); }); on('no', () => $('menu').classList.remove('ask'));
   on('yes', () => { if (!$('menu').classList.contains('ask') || performance.now() - asked < 600) return; /* 連點兩下不算確認 */ wipe(); start(null); play(); keep(); }); addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
@@ -544,7 +548,7 @@ function step(real) {
   if (game.co) game.co.tick(dt);
   W.door.want = game.folks().some(q => q.z < ROOM.z0 + 1.1 && Math.abs(q.x) < 1) || game.customers.some(c => Math.hypot(c.pos.x, c.pos.z - ROOM.z0) < 1.6) ? 1 : 0; W.update(dt);
   W.phys.step(1 / 90, dt, 10); if (!game.guest) for (const f of W.furniture) if (f.b.sleepState !== 2) f.sync(true); game.flying = game.flying.filter(f => fly(f, dt)); game.loose = game.loose.filter(o => { if (o.b.sleepState !== 2) between(o.b, o.g); if (o.fade) { o.fade -= dt * .8; o.g.scale.setScalar(Math.max(.001, o.fade)); if (o.fade <= 0) { scene.remove(o.g); W.phys.removeBody(o.b); return false; } } return true; });
-  const boss = !game.guest; if (boss && game.spawning && (game.spawnT -= dt) <= 0) { game.spawnT = rr(...CFG.spawn); spawn(); } if (boss && game.spawning && game.open('ice') && (game.spawnI -= dt) <= 0) { game.spawnI = rr(...CFG.spawn); spawn(null, 1); } for (const c of game.customers) boss ? c.update(dt, eye) : c.show(dt, eye); game.customers = game.customers.filter(c => { if (!c.dead) return true; c.gone = true; if (game.co) game.co.gone(c); fx.sp = fx.sp.filter(s => s.npc !== c); c.dispose(); return false; });
+  const boss = !game.guest; game.rough.update(dt); if (boss && game.spawning && (game.spawnT -= dt) <= 0) { game.spawnT = rr(...CFG.spawn); spawn(); } if (boss && game.spawning && game.open('ice') && (game.spawnI -= dt) <= 0) { game.spawnI = rr(...CFG.spawn); spawn(null, 1); } for (const c of game.customers) boss ? c.update(dt, eye) : c.show(dt, eye); game.customers = game.customers.filter(c => { if (!c.dead) return true; c.gone = true; if (game.co) game.co.gone(c); fx.sp = fx.sp.filter(s => s.npc !== c); c.dispose(); return false; });
   game.locks.update(dt, cam.position, game.time, opened); game.guide.update(dt, lesson(), cam, game.time); flakes(dt);
   for (const m of game.till.flatMap(t => t.g.children)) if (m.userData.to) { const u = m.userData; u.t += dt * 3.2; m.position.lerpVectors(u.fr, u.to, ease(u.t)); m.position.y += Math.sin(clamp(u.t, 0, 1) * Math.PI) * .06; m.visible = u.t > 0; } game.tweens = game.tweens.filter(w => { w.t += dt * 3; w.m.position.lerpVectors(w.a, w.b, ease(w.t)); w.m.position.y += Math.sin(clamp(w.t, 0, 1) * 3.14) * .05; if (w.t < 1) return true; scene.remove(w.m); return false; });
   crumbs.update(dt); updateCoins(dt); fx.update(dt); game.shown = Math.abs(game.cash - game.shown) < 1 ? game.cash : damp(game.shown, game.cash, 7, dt); const c$ = '$' + Math.round(game.shown); if ($('cash').textContent !== c$) $('cash').textContent = c$;
@@ -553,7 +557,7 @@ function step(real) {
 /** 叫一位客人來。shop：0 冰淇淋、1 刨冰；兩隊各最多 3 位、全店最多 8 位。快客滿時，讓排隊比較少的那一店先進客人 */
 function spawn(order, shop = order && order.type === 'bowl' ? 1 : 0) {
   const A = game.customers.filter(c => c.shop === shop), q = A.filter(c => c.queued), sl = [0, 1, 2].filter(s => !A.some(c => c.slot === s && (c.queued || c.state === 'taste'))); if (q.length >= CFG.queue || !sl.length || game.customers.length >= game.crowd()) return null;
-  if (!order && game.open('ice') && game.customers.length >= game.crowd() - 2 && q.length > game.customers.filter(c => c.shop !== shop && c.queued).length) return null; const c = new Customer(game, sl[Math.floor(rnd() * sl.length)], order, shop, { id: npcId() }); game.customers.push(c); if (game.co) game.co.came(c); return c; }
+  if (!order && game.open('ice') && game.customers.length >= game.crowd() - 2 && q.length > game.customers.filter(c => c.shop !== shop && c.queued).length) return null; const sn = sl[Math.floor(rnd() * sl.length)], no = { id: npcId() }, c = (!order && game.rough.make(sn, shop, no)) || new Customer(game, sn, order, shop, no); game.customers.push(c); if (game.co) game.co.came(c); return c; }
 let npcN = 0; function npcId() { do npcN = npcN % 255 + 1; while (game.customers.some(c => c.id === npcN)); return npcN; }
 function render() { // 看不到的客人不畫；遠的不投影
   fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const c of game.customers) { bs.center.copy(c.pos).y = .9; c.g.visible = fr.intersectsSphere(bs); farSwap(c, c.pos.distanceTo(cam.position)); const near = c.pos.distanceTo(P) < (c.near ? 6.6 : 6); if (near !== c.near) { c.near = near; c.skins.forEach(s => { s.castShadow = near; }); } }
@@ -586,7 +590,7 @@ async function warmUp(extra) {
 }
 
 /** 多人模式（coop.js）要用的東西 */
-const kit = () => ({ THREE, PALM, parts, game, W, scene, cam, P, eye, arm, O, CFG, POSE, fx, coins, Stack, Shake, Customer, TYPES, LOCKS, abort, setPurse, clearPurse, moneyPile, hint, start, keep, play, launch, splash, shatter, spill, score, price, verdict, topPoint, move, renderer });
+const kit = () => ({ THREE, PALM, parts, game, W, scene, cam, P, eye, arm, O, CFG, POSE, fx, coins, Stack, Shake, Customer: summon, TYPES, LOCKS, abort, setPurse, clearPurse, moneyPile, hint, start, keep, play, launch, splash, shatter, spill, score, price, verdict, topPoint, move, renderer });
 /** 按下「多人模式」才下載連線、店員和大廳 */
 let party = null; const multi = () => party ||= import('./lobby.js').then(m => m.lobby(kit())).catch(e => { party = null; throw e; });
 
@@ -594,14 +598,14 @@ async function main() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.prepend(renderer.domElement); ratio = Math.min(2, devicePixelRatio || 1); size();
   scene.background = new THREE.Color(0xd9e4e4); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb79c80, 1.15)); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 18 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.intensity = .75; scene.add(sun, sun.target);
   const bar = $('bar').firstElementChild; await loadModels(k => { bar.style.width = 5 + k * 80 + '%'; }); $('msg').textContent = '正在開店…'; await new Promise(r => setTimeout(r, 30));
-  W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); game.guide = new Guide(scene); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
-   clearTimeout(window.loadTimer); menu(); let back = false; try { back = /[?&]room=/.test(location.search) || !!sessionStorage.getItem('iceRoom'); } catch { } if (back) await game.team(true); /* 掃 QR Code 進來，或房主重新整理：直接接回去 */ $('load').classList.add('off'); requestAnimationFrame(loop); if (/[?&]debug=1/.test(location.search)) import('./debug.js');
+  W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); game.guide = new Guide(scene); game.rough = new RoughSquad(game, { spill, targets, id: npcId }); game.music = new Music(audio); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
+   clearTimeout(window.loadTimer); menu(); let back = false; try { back = /[?&]room=/.test(location.search) || !!sessionStorage.getItem('iceRoom'); } catch { } if (back) await game.team(true); /* 掃 QR Code 進來，或房主重新整理：直接接回去 */ $('load').classList.add('off'); game.music.prepare(() => !game.menu); requestAnimationFrame(loop); if (/[?&]debug=1/.test(location.search)) import('./debug.js');
 }
 // 只供測試：讀狀態、固定亂數、快轉時間
 window.__game = { swipe, multi, abort, get co() { return game.co; },
-  game, CFG, arms: arm, W: () => W, fx, coins, canReach, price: (o, m, a, t) => price(o, m, a, t), rate, charge, LOCKS, RATE, makeIce, cam,
+  game, CFG, arms: arm, W: () => W, fx, coins, canReach, price: (o, m, a, t) => price(o, m, a, t), rate, charge, LOCKS, RATE, ROUGH, makeIce, cam,
   /** 略過開始畫面。all：全部解鎖、原價、不存檔（測玩法用）；或指定 cash、tut */
-  begin(o = {}) { game.all = !!o.all; start(o.all ? { cash: 0, tut: true } : { cash: o.cash || 0, tut: o.tut ?? true }); if (o.all) { game.locks.reset(0, true); } play(); },
+  begin(o = {}) { game.all = !!o.all; start(o.all ? { cash: 0, tut: true } : { cash: o.cash || 0, tut: o.tut ?? true }); if (o.all) { game.locks.reset(0, true); } play(); game.rough.on = o.rough ?? !o.all; },
   start, menu, renderer: () => renderer, setSeed, spawn, makeOrder, score, pay, ORDER, STAY, hint: () => game.lastHint, sens: () => sens, frames: () => ft.slice(), tick, ratio: () => ratio,
   fast(s, dt = 1 / 60) { const w = swipe.flush(); if (w.x || w.y) turn(w.x, w.y); for (let i = 0; i < s / dt; i++) step(dt); }, pause(v) { ps = v; }, render() { render(); render(); }, at(x, z, tx, ty, tz) { P.set(x, 0, z); CP.copy(P); game.vx = game.vz = game.pace = 0; if (tx != null) { const d = V(tx - x, ty - CFG.eye, tz - z); game.yaw = Math.atan2(-d.x, -d.z); game.pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), CFG.down * D2R, CFG.up * D2R); } game.sp = game.pitch; game.spv = 0; game.sy = game.yaw; game.syv = 0; rigP.set(x, CFG.eye, z); for (const a of [arm.R, arm.L]) a.aimW = null; if (isStack()) game.hold.last = null; },
   state: () => ({ hold: game.hold ? game.hold instanceof Shake ? { type: 'shake', units: game.hold.units, blended: game.hold.blended, prog: game.hold.prog, junk: game.hold.junk.map(j => j.type) } : { items: game.hold.items.map(i => i.type === 'ball' ? `${i.f}:${i.r.toFixed(3)}` : i.type === 'soft' ? 'soft:' + (i.count ?? i.soft.count) : i.type === 'ice' ? 'ice:' + i.u.toFixed(3) : i.type), top: game.hold.top, bend: Math.hypot(game.hold.bend.value.x, game.hold.bend.value.y) } : null, purse: game.purse && { v: game.purse.value, side: game.purse.side }, holdId: game.hold && game.hold.id || 0, purseId: game.purse && game.purse.id || 0, tray: game.tray, tray2: game.till[1].v, cash: game.cash, open: Object.keys(LOCKS).filter(k => game.open(k)), tut: game.tut, step: game.tut ? null : (lesson() || {}).id || null, ice: { left: W.shaver.left, on: W.shaver.on }, menu: !!game.menu, sink: W.sink.money, tops: game.hold && game.hold.tops, crumbs: crumbs.count, target: game.target && { id: game.target.id, label: game.target.label, d: game.target.d }, act: !!game.act, busy: !!(game.act && !game.act.soft), lspoon: !!game.lspoon, customers: game.customers.map(c => ({ state: c.state, order: c.order, x: c.pos.x, z: c.pos.z, slot: c.slot, shop: c.shop, carry: !!c.carry })), yaw: game.yaw, pitch: game.pitch, x: P.x, z: P.z, lift: W.machine.lift, splats: fx.sp.length, loose: game.loose.length, wrist: [arm.R.wristBend, arm.L.wristBend] }),

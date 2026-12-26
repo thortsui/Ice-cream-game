@@ -23,6 +23,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #cash{left:calc(14px + var(--l));top:calc(12px + var(--t));padding:7px 16px 9px;border-radius:18px;font-size:23px;font-variant-numeric:tabular-nums}
 #cash.up{animation:pop .45s}@keyframes pop{40%{transform:scale(1.18)}}
 #sens{right:calc(14px + var(--r));top:calc(12px + var(--t));padding:8px 13px 10px;border-radius:16px;font-size:14px;cursor:pointer}
+#bgm{right:calc(116px + var(--r));top:calc(12px + var(--t));width:40px;height:37px;padding:0 0 3px;border-radius:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}#bgm svg{width:23px;height:23px;display:block}#bgm line{display:none}#bgm.off path{opacity:.4}#bgm.off line{display:block}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;pointer-events:none;--c:#fff}
 #cross:before,#cross:after{content:"";position:absolute;background:var(--c);border-radius:2px;box-shadow:0 0 3px #0008;transition:background .12s}
 #cross:before{left:10px;top:0;width:2.5px;height:22px}#cross:after{top:10px;left:0;height:2.5px;width:22px}
@@ -50,11 +51,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
 @media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./coop.js":"./coop.js?v=6c0ec896","./debug.js":"./debug.js?v=6c0ec896","./game.js":"./game.js?v=6c0ec896","./hands.js":"./hands.js?v=6c0ec896","./hurt.js":"./hurt.js?v=6c0ec896","./kit.js":"./kit.js?v=6c0ec896","./lobby.js":"./lobby.js?v=6c0ec896","./locks.js":"./locks.js?v=6c0ec896","./mates.js":"./mates.js?v=6c0ec896","./net.js":"./net.js?v=6c0ec896","./npc.js":"./npc.js?v=6c0ec896","./progress.js":"./progress.js?v=6c0ec896","./qr.js":"./qr.js?v=6c0ec896","./rope.js":"./rope.js?v=6c0ec896","./sdf.js":"./sdf.js?v=6c0ec896","./swipe.js":"./swipe.js?v=6c0ec896","./toppings.js":"./toppings.js?v=6c0ec896","./world.js":"./world.js?v=6c0ec896"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./coop.js":"./coop.js?v=6685b333","./debug.js":"./debug.js?v=6685b333","./dishes.js":"./dishes.js?v=6685b333","./game.js":"./game.js?v=6685b333","./hands.js":"./hands.js?v=6685b333","./hurt.js":"./hurt.js?v=6685b333","./kit.js":"./kit.js?v=6685b333","./lobby.js":"./lobby.js?v=6685b333","./locks.js":"./locks.js?v=6685b333","./mates.js":"./mates.js?v=6685b333","./music.js":"./music.js?v=6685b333","./net.js":"./net.js?v=6685b333","./npc.js":"./npc.js?v=6685b333","./progress.js":"./progress.js?v=6685b333","./qr.js":"./qr.js?v=6685b333","./rope.js":"./rope.js?v=6685b333","./rough.js":"./rough.js?v=6685b333","./sdf.js":"./sdf.js?v=6685b333","./swipe.js":"./swipe.js?v=6685b333","./toppings.js":"./toppings.js?v=6685b333","./world.js":"./world.js?v=6685b333"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
 <button id="sens" class="clay">靈敏度 中</button>
+<button id="bgm" class="clay" aria-label="音樂"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 4.2 20 2v13.2a3.4 2.8 0 1 1-2.4-2.7V7.1l-6.2 1.3v9.3A3.4 2.8 0 1 1 9 15z"/><line x1="3" y1="3" x2="21" y2="21" stroke="#c9553f" stroke-width="3" stroke-linecap="round"/></svg></button>
 <div id="cross"></div><div id="tip"></div>
 <div id="stick"><div id="nub"></div></div>
 <button id="act" class="clay btn">互動</button>
@@ -65,12 +67,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='6c0ec896';
+window.VER='6685b333';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=6c0ec896" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=6685b333" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>
