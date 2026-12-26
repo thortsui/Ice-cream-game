@@ -28,7 +28,7 @@ export class Movers {
     if (!d.p || !d.o || !d.d || Math.abs(Math.hypot(...d.d) - 1) > .02 || co.far(from, { x: d.o[0], z: d.o[2] }, .3) || d.o[1] < .3 || d.o[1] > ROOM.h || Math.hypot(d.o[0] - d.p[0], d.o[1] - d.p[1], d.o[2] - d.p[2]) > 1.9) return { no: 'bad' }; F.shoot(f, V(...d.o), V(...d.d), V(...d.p), d.power || 0, from); return { ok: 1 };
   }
   /** 房主：桌椅的變化告訴大家 */
-  say(d) { if (this.co.boss && this.co.live) this.co.tell('furn', d); }
+  say(d) { if (this.co.boss && this.co.live) this.co.tell('furn', { ...d, t: this.co.clock }); }
   i(f) { return this.L.indexOf(f); }
   /** 離開、斷線：手上的放到旁邊的地上 */
   left(id) { const f = this.of(id); if (!f) return; const p = this.F.spot(f, V(clamp(f.g.position.x, ROOM.x0 + .5, ROOM.x1 - .5), 0, clamp(f.g.position.z, ROOM.z0 + .5, ROOM.z1 - .5))); this.F.drop(f, p, 0); }
@@ -41,7 +41,7 @@ export class Movers {
 
   /* ================= 訪客：照做 ================= */
   on(d) {
-    const { co, F } = this, f = this.L[d.i], me = co.id; if (!f) return;
+    const { co, F } = this, f = this.L[d.i], me = co.id; if (!f) return; f.since = d.t;
     if (d.a === 'lift') { if (d.from === me) { co.K.abort(); this.robbed(d.by); } F.lift(f, d.by); }
     else if (d.a === 'slide') F.slide(f, V(...d.p), new co.K.THREE.Quaternion(...d.q), d.big, d.sp, d.arc, d.still);
     else if (d.a === 'hurl') { if (d.by === me) return; f.power = d.power; F.hurl(f, V(...d.o), V(...d.d), V(...d.p), d.v, d.stop, d.n && V(...d.n), d.by); sfx.whoosh(d.power * .6); }
