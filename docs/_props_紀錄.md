@@ -27,4 +27,4 @@
 
 ## 接其他分支時
 - 有 `game.slip.fall(客人, {p, r, c, sp})` 就用它滑倒，沒有就用 `props.js` 自己的版本。有 `game.slip.add` 時，地上的番茄和奶油也會滑。
-- `PROPS` 沒有放進 `LOCKS`：解鎖教學如果依 `LOCKS` 產生，道具要另外讀 `game.props.locks`。
+- `PROPS` 沒有放進 `LOCKS`，解鎖看 `game.props.open(道具)`；教學用 `teach.add()` 加入（`Props.lesson()`）。

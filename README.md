@@ -35,6 +35,8 @@
 - **配料**：右手拿著冰時，左手用湯匙挖一點灑上去，連按或按住可以一直加；空手是抓一把。
 - **收錢**：空手拿托盤上的錢，放進收銀機。手上有冰時，錢會變成裝飾加到冰上（之後砸掉或丟掉就沒了）。只拿著錢時可以砸出去，散落的錢不會消失，走近用空手撿回來。
 - **背後**：垃圾桶丟掉手上的東西；洗手台洗掉容器上的東西，錢會洗乾淨留下來。
+- **自助貨架**：拿著做好的東西對準左邊的貨架按「放置」；空手對準可以拿回來。
+- **搬桌椅**：手上空著、對準桌子或椅子按「搬椅子／搬桌子」，再按「放下」。綠色預覽可以放，紅色不行。搬著時按「砸」可以丟出去，倒了再搬起來就會扶正。
 - **座位區**：從收銀機右邊的出口走出去，可以靠近客人把東西搶回來。
 
 ## 解鎖與存檔
@@ -46,8 +48,9 @@
 | $10 | 霜淇淋機、巧克力、草莓 |
 | $50 | 配料 |
 | $100 | 奶昔機 |
-| $1000 | 最左邊的櫃檯（目前是空的） |
+| $1000 | 左邊的自助貨架：把做好的東西放上去，客人自己拿、自己付錢 |
 | $2000 | 刨冰店 |
+| $1000～$10,000 | 員工休息室的道具：番茄 $1000、香蕉皮 $2000、奶油派 $3000、球棒 $4500、水槍 $6000、滅火器 $8000、油漆槍 $10,000 |
 
 - 客人只會點已經解鎖的東西。售價會隨總額慢慢變貴：一支完美的單球從 $5 開始，到 $2000 時是 $85。大約 40～52 位客人可以全部解鎖。
 - 進度會自動存在這台裝置的瀏覽器裡。開啟遊戲後按「開始遊戲」繼續；按「重新開始」並再確認一次，才會清掉錢、解鎖和教學（靈敏度保留）。無痕模式可以玩，但不會存。
@@ -78,6 +81,8 @@
 | `game.js` | 主程式：操作、手部動作、疊放、奶昔、砸、收錢（數值在最上面的 `CFG`） |
 | `world.js` | 店面、ㄇ字形櫃檯（`BAR`、`SPOT`、`TOPSPOT`）、機器、桌椅、找路 |
 | `npc.js` | 客人動作、點單機率（`ORDER`）、計分（`SCORE`）、入座（`STAY`） |
+| `furniture.js` | 搬桌椅、丟桌椅、座位、放置規則（數值在 `FURN`） |
+| `lounge.js`、`props.js` | 員工休息室、搞怪道具（數值在 `PROPS`、`PROP`） |
 | `progress.js` | 解鎖金額（`LOCKS`）、售價比例（`RATE`）、存檔 |
 | `locks.js` | 黑色剪影、數字牌、解鎖動畫、教學箭頭 |
 | `swipe.js` | 轉視角的滑動：照手指的時間重新取樣，鏡頭才不會忽快忽慢 |
@@ -92,7 +97,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/furniture.mjs a`（a～d，搬桌椅、丟桌椅）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 **改過任何 `.js` 之後、上版之前，要執行 `node tools/version.mjs`**：替所有程式檔換上新的版本參數，手機才不會新舊檔混用。
 
@@ -168,3 +173,21 @@
   - 多人模式還在製作，這版先不開放。
   - 新增 `rough.js`、`dishes.js`、`music.js`、`dress.js`、`hurt.js`，測試 `rough`、`music`、`solo` 等。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
+- **2026-12-26（自助貨架）**：
+  - 總額 $1000 解鎖左邊的貨架：拿著做好的東西對準按「放置」，空手可以拿回來，最多 24 件，關掉遊戲也還在。
+  - 客人想要的和貨架上的容器、口味一樣，就自己去拿，再到對應的收銀台把錢放托盤；配料、大小不像的部分少付一點。
+  - 付錢的人多時會排隊，不再擠在一起。
+  - 新增 `shelf.js`、`tests/shelf.mjs`。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
+- **2026-12-26（解鎖新指引、搬桌椅）**：
+  - 每樣東西解鎖後都有自己的箭頭指引：巧克力、草莓、霜淇淋機、配料、奶昔機、貨架、刨冰店。學會後不再出現，「重新開始」會重教。
+  - 桌子、椅子可以搬起來再放下；綠色預覽可以放，紅色不行。客人會跟著新位置坐，位置會存檔。
+  - 搬著時按「砸」可以丟出去把客人嚇跑；砸黑道也算一次，和冰合計三次他就逃走。
+  - 新增 `guide.js`、`furniture.js`、`tests/guide.mjs`、`tests/furniture.mjs`。
+  - 連結確認：上線後補。
+- **2026-12-27（員工休息室與搞怪道具）**：
+  - 櫃檯後面多了員工休息室，一開始就能進去。
+  - 七樣道具依總額一個一個解鎖：番茄、香蕉皮、奶油派、球棒、水槍、滅火器、油漆槍（$1000 到 $10,000），各有自己的指引。
+  - 道具可以用在客人和黑道身上：客人會嚇跑，黑道每打中一次扣一格。油漆槍每發塗上隨機一種顏色。
+  - 新增 `lounge.js`、`props.js`、`tests/props.mjs`、`tests/props_quick.mjs`。
+  - 只做了快速檢查，完整測試還沒重跑。連結確認：上線後補。

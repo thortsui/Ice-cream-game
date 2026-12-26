@@ -14,8 +14,8 @@ export const RACK = { z: 4.28, row: { low: .8, high: 1.32 } };
 export const cut = (a, b) => [[a, DOOR.x - DOOR.w], [DOOR.x + DOOR.w, b]];
 
 /** 人（半徑 .25）只能站在店裡、門口、休息室三塊相連的地方。從 (ox, oz) 走到 p，分成小步夾在範圍內，速度再快也不會穿牆 */
-export function hold(p, ox = p.x, oz = p.z) {
-  const Z = ROOM.z1 - .3, x0 = ROOM.x0 + .3, x1 = ROOM.x1 - .3; if (p.z <= Z && oz <= Z) { p.x = clamp(p.x, x0, x1); p.z = clamp(p.z, ROOM.z0 + .3, Z); return; }
+export function hold(p, ox = p.x, oz = p.z, lug = false) { // lug：搬著桌椅，進不了休息室
+  const Z = ROOM.z1 - .3, x0 = ROOM.x0 + .3, x1 = ROOM.x1 - .3; if ((p.z <= Z || lug) && oz <= Z) { p.x = clamp(p.x, x0, x1); p.z = clamp(p.z, ROOM.z0 + .3, Z); return; }
   const w = LOUNGE.walk, L = [[x0, x1, ROOM.z0 + .3, Z], [DOOR.x - DOOR.w + .25, DOOR.x + DOOR.w - .25, Z, w[2]], w], dx = p.x - ox, dz = p.z - oz, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .12)); let x = ox, z = oz;
   for (let i = 0; i < n; i++) { x += dx / n; z += dz / n; let b = null, bd = 1e9; for (const r of L) { const a = clamp(x, r[0], r[1]), c = clamp(z, r[2], r[3]), d = Math.hypot(a - x, c - z); if (d < bd) { bd = d; b = [a, c]; } } [x, z] = b; } p.x = x; p.z = z;
 }
