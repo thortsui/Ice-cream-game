@@ -22,7 +22,7 @@ const el = (t, o = {}, ...c) => { const e = document.createElement(t); for (cons
 const session = k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } };
 
 export function lobby(K) {
-  const { game } = K, $ = id => document.getElementById(id); document.head.append(el('style', { textContent: CSS })); const box = el('div', { id: 'room', hidden: true }), chip = el('button', { id: 'mates', className: 'clay', hidden: true }); document.body.append(box, chip); for (const n of ['pointerdown', 'pointerup']) box.addEventListener(n, e => e.stopPropagation());
+  const { game } = K, $ = id => document.getElementById(id), nap = ms => new Promise(r => setTimeout(r, ms)); document.head.append(el('style', { textContent: CSS })); const box = el('div', { id: 'room', hidden: true }), chip = el('button', { id: 'mates', className: 'clay', hidden: true }); document.body.append(box, chip); for (const n of ['pointerdown', 'pointerup']) box.addEventListener(n, e => e.stopPropagation()); game.shade = () => !box.hidden; /* 面板開著時鍵盤不會動到遊戲 */
   if (window.NETCFG) lobby.cfg = window.NETCFG; let room = null, co = null, started = false, clock = 0, busy = 0, transport = window.NETTEST ? N.localTransport(window.NETTEST) : null; /* 測試用的假網路 */ const opt = () => ({ version: window.VER, transport: transport || undefined, ...(lobby.cfg ? { cfg: lobby.cfg } : {}) });
   const show = (over, ...c) => { clearInterval(clock); box.className = over ? 'over' : ''; box.replaceChildren(el('div', { class: 'in' }, ...c)); box.hidden = false; }, hide = () => { clearInterval(clock); box.hidden = true; box.replaceChildren(); };
   const main = (s, f) => el('button', { class: 'clay main', textContent: s, on: f }), soft = (s, f) => el('button', { class: 'clay soft', textContent: s, on: f }), plain = (s, f) => el('button', { class: 'plain', textContent: s, on: f }), p = (s, dim) => el('p', { textContent: s, class: dim ? 'dim' : '' }), h = s => el('h2', { textContent: s });
@@ -33,7 +33,7 @@ export function lobby(K) {
     const u = el('ul'); if (room.players.size > 3) u.className = 'two'; for (const q of [...room.players.values()].sort((a, b) => a.id - b.id)) { const dot = el('i'); dot.style.background = COLORS[q.id]; const l = el('li', { class: q.on ? '' : 'off' }, dot, el('div', {}, `玩家 ${q.id}` + (q.id === room.id ? '（你）' : q.id === 1 ? '（房主）' : '') + (q.on ? '' : '　斷線中'), co && co.rich.has(q.id) && el('small', { textContent: '$' + co.rich.get(q.id) }))); if (kick && q.id !== 1) { let sure = 0; const b = el('button', { textContent: '請離開', on: () => { if (!sure) { sure = 1; b.textContent = '確定？'; setTimeout(() => { sure = 0; b.textContent = '請離開'; }, 3000); return; } room.kick(q.id); redraw(); } }); l.append(b); } u.append(l); } return u;
   }
   let redraw = () => { };
-  const code = big => { const c = el('canvas'); drawQR(c, N.linkFor(room.code), { size: 480 }); return el('div', { class: 'col' }, c, el('div', { class: 'num', textContent: room.code }), big && p('用相機掃 QR Code，或輸入房號加入', 1)); };
+  let qr = null; /* 同一間房只畫一次，之後重複用 */ const code = big => { if (!qr || qr.code !== room.code) { qr = { code: room.code, c: el('canvas') }; drawQR(qr.c, N.linkFor(room.code), { size: 480 }); } const { c } = qr; return el('div', { class: 'col' }, c, el('div', { class: 'num', textContent: room.code }), big && p('用相機掃 QR Code，或輸入房號加入', 1)); };
   /* ---------- 開始前 ---------- */
   function first(note) { redraw = () => { }; const i = el('input', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: '房號', autocomplete: 'off' }); i.setAttribute('aria-label', '6 位數房號'); const go = soft('加入', () => enter(i.value.trim())); i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); go.disabled = i.value.length < 6; }); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && i.value.length === 6) enter(i.value); }); go.disabled = true; show(0, h('多人模式'), note && p(note), el('div', { class: 'row' }, el('div', { class: 'col' }, main('開房間', () => make(false)), p('誰把錢放進收銀機，錢就是誰的', 1)), el('div', { class: 'col' }, i, go)), plain('返回', () => { hide(); url(''); })); }
   const wait = s => { redraw = () => { }; show(0, h('多人模式'), p(s)); };
@@ -56,12 +56,31 @@ export function lobby(K) {
     if (room.state === 'paused') paused(Math.max(0, (room.until || 0) - Date.now()));
   }
   function begin() { started = true; try { sessionStorage.setItem('iceOn', '1'); } catch { } enterShop(); K.keep(); co.open(); }
-  function enterShop() { redraw = () => { }; hide(); K.play(); game.halt = false; label(); chip.hidden = false; }
+  function enterShop() { redraw = () => { }; hide(); K.play(); game.halt = false; label(); chip.hidden = false; $('invite').hidden = true; }
+  /* ---------- 遊戲中按 Esc（手機按「邀請」）---------- */
+  const shut = () => { redraw = () => { }; hide(); };
+  /** 打開或關掉房號面板；單人就直接開房，自己當房主，店裡接著營業 */
+  function esc() {
+    if (room) { if (started && room.state === 'open') { if (box.hidden) { game.letgo(); panel(); } else if (redraw === panel) shut(); } return; }
+    if (busy === 2) return box.hidden ? turning() : shut(); if (busy) return; if (!box.hidden) return shut(); convert();
+  }
+  function turning() { game.letgo(); redraw = turning; show(1, h('多人模式'), p('正在開房間…'), plain('先繼續玩', shut)); }
+  async function convert() {
+    busy = 2; turning(); let r = null; const seen = () => !box.hidden;
+    try {
+      [r] = await Promise.all([N.host({ ...opt(), rules: RULES, input: N.unpackInput }), staff()]);
+      for (let t = 0; r.state !== 'closed' && (document.hidden || r.state !== 'open' || (game.act && t < 100)); t++) await nap(50); if (r.state === 'closed') throw new Error('closed'); // 手上的動作做完再換，才不會做到一半消失
+    } catch (e) {
+      busy = 0; const s = N.WHY[e && e.code] || '開房沒有成功，請再試一次'; if (!N.WHY[e && e.code]) console.warn(e); if (!seen()) { K.hint('房間沒有開成，可以再試一次', 2.4); return; }
+      game.letgo(); redraw = () => { }; show(1, h('開不了房間'), p(s), p('店照常營業，進度都還在', 1), main('再試一次', convert), plain('繼續玩', shut)); return;
+    }
+    const open = seen(); room = r; busy = 0; link(); begin(); if (open) { game.letgo(); panel(); } else K.hint('房間開好了，按右上角看房號', 2.4);
+  }
   function label() { if (room) chip.textContent = '玩家 ' + room.players.size; }
-  chip.addEventListener('click', panel);
+  chip.addEventListener('click', esc);
   /** 在場的人加起來多少 */
   function total() { let v = 0; for (const q of room.players.values()) if (q.on) v += co.rich.get(q.id) || 0; return el('p', { class: 'sum', textContent: `合計 $${v}，看總和開放新東西` }); }
-  function panel() { redraw = panel; show(1, el('div', { class: 'row' }, code(false), el('div', { class: 'col' }, h('一起玩的人'), list(room.isHost), total(), main('繼續玩', () => { redraw = () => { }; hide(); }), leaveBtn()))); }
+  function panel() { redraw = panel; show(1, el('div', { class: 'row' }, code(room.players.size < 2), el('div', { class: 'col' }, h('一起玩的人'), list(room.isHost), total(), main('繼續玩', shut), leaveBtn()))); }
   function leaveBtn() { let sure = 0; const s = room.isHost ? '關店，結束多人' : '離開這間店', b = plain(s, () => { if (!sure) { sure = 1; b.textContent = room.isHost ? '大家都會離開，確定？' : '確定離開？'; setTimeout(() => { sure = 0; b.textContent = s; }, 3500); return; } b.disabled = true; bye(); }); return b; }
   /** 剛放進收銀機的錢可能還在路上：訪客最多等 1.5 秒，收到再離開 */
   async function bye() { if (!room.isHost) for (let i = 0; i < 15 && room.want.size && room.state === 'open'; i++) await new Promise(r => setTimeout(r, 100)); room.leave(); }
@@ -71,6 +90,6 @@ export function lobby(K) {
   return {
     /** auto：從 QR Code 的網址或重新整理進來；沒有要接的就不打擾 */
     open(auto) { const c = N.codeFrom(); if (auto) { if (c) return void enter(c); const o = session('iceRoom'); if (o && Date.now() - o.at < N.NET.grace) return void make(true); try { sessionStorage.removeItem('iceRoom'); sessionStorage.removeItem('iceOn'); } catch { } return; } first(); },
-    make, enter, begin, N, get room() { return room; }, get co() { return co; }, set transport(t) { transport = t; }, set cfg(c) { lobby.cfg = c; },
+    make, enter, begin, esc, N, get room() { return room; }, get co() { return co; }, set transport(t) { transport = t; }, set cfg(c) { lobby.cfg = c; },
   };
 }

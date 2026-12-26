@@ -8,6 +8,7 @@ import { Bank } from './wallet.js';
 import { MAX, credit, got, load, phone } from './progress.js';
 import { TOPS } from './toppings.js';
 import { ROOM, TOP } from './world.js';
+import { DOOR } from './lounge.js';
 
 const CARRY = ['taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave'];
 const FLAG = { act: 1, spoon: 2, on: 4, blend: 8, wash: 16 }, BOX = ['cone', 'cup', 'bowl', 'spoon', 'shake'], FL = ['choc', 'milk', 'straw'], ALL = Object.keys(TOPS), LIMIT = { items: 200, grains: 20000, soft: 6000 };
@@ -310,9 +311,24 @@ export class Coop {
     const g = this.K.game; let h = 0, p = 0; for (const [id, at] of this.at) if (at === 'h' + this.id) h = id; else if (at === 'p' + this.id) p = id; if (g.act || g.charge >= 0 || (!this.recheck && h === (g.hold ? g.hold.id || -1 : 0) && p === (g.purse ? g.purse.id || -1 : 0))) { this.wrong = 0; return; } if ((this.wrong += dt) < (this.recheck ? .05 : .7) || this.asking) return;
     this.asking = true; this.healed = (this.healed || 0) + 1; const n = this.ops; const set = r => { this.asking = false; this.wrong = 0; if (r.no || g.act || n !== this.ops) return; this.recheck = false; this.K.abort(); for (const [id, at] of [...this.at]) if (this.mine(at)) this.kill(id); if (g.hold) { g.hold.dispose(); g.hold = null; } this.K.clearPurse(); if (r.h) { this.view.set(r.h[0], this.unpack(r.h[1], r.h[0])); this.put(r.h[0], 'h' + this.id, true); } if (r.p) { this.view.set(r.p[0], { id: r.p[0], cash: r.p[1] }); this.put(r.p[0], 'p' + this.id); } if (this.boss) this.uncoin(this.K.coins.filter(c => c.got === 1).map(c => c.u)); }; const r = this.boss ? this.do_hands({}, 1) : this.room.ask('hands', {}); r.then ? r.then(set) : set(r);
   }
+  /** 變成多人之前收拾店裡：多人用預設的擺設，單人才有的東西（搬過的桌椅、貨架、道具、地上會害人滑倒的）先收起來。
+   *  自己的擺設留在 game.stash，存檔照樣寫它，回到單人時還在 */
+  tidy() {
+    const { K } = this, g = K.game, F = g.furn, S = g.slip, P = K.P; if (g.act) K.abort(); g.charge = -1; if (!g.stash) g.stash = { shelf: g.shelf.data(), furn: F.save() };
+    for (const c of g.customers) if (c.state === 'slip' && c.after) S.up(c); S.pools = [];
+    const off = f => f.held || f.to || f.fly || F.pose(f).some((v, i) => Math.abs(v - f.home[i]) > .02), up = g.customers.filter(c => c.seat && ['sit', 'eat', 'stand'].includes(c.state) && off(c.seat)); for (const c of up) { c.pos.set(c.front.x, 0, c.front.z); c.leaveSeat(); } F.load(null); for (const c of up) if (c.state === 'stand' || !c.findSeat()) c.go(c.exit(), 'leave'); F.reroute();
+    g.shelf.clear(); for (const c of g.customers) if (['toshelf', 'pick', 'browse'].includes(c.state)) g.shelf.redo(c);
+    g.props.reset(); if (P.z > ROOM.z1 - .3) { P.set(DOOR.x, 0, ROOM.z1 - .45); g.kick = null; g.vx = g.vz = 0; }
+  }
+  /** 單人玩到一半開房：手上、客人手上、飛在半空的東西都記進帳本，之後加入的人才看得到、拿得到 */
+  adopt() {
+    const g = this.K.game, L = this.L, reg = (at, v) => { if (v.soft) v.soft.soft.freeze(); const { id } = L.add(at); v.id = id; this.at.set(id, at); this.view.set(id, v); };
+    if (g.hold) reg('h1', g.hold); if (g.purse) { const { id } = L.add('p1'); g.purse.id = id; this.at.set(id, 'p1'); this.view.set(id, { id, cash: g.purse.value }); }
+    for (const c of g.customers) if (c.carry && !c.dead) reg('c' + c.id, c.carry); for (const f of g.flying) if (!f.id) f.id = L.add('air').id;
+  }
   /** 房主開始營業：所有人一起進店 */
   open() {
-    const g = this.K.game; this.live = true; this.bank.set(1, g.cash, phone()); this.top = this.bank.top; this.on_rich({ l: this.bank.list() }); if (!g.all && this.top > g.cash) g.locks.reset(this.top); /* 重新整理前已經開放的，這一局繼續開著 */
+    const g = this.K.game; this.tidy(); this.adopt(); this.live = true; this.bank.set(1, g.cash, phone()); this.top = this.bank.top; this.on_rich({ l: this.bank.list() }); if (!g.all && this.top > g.cash) g.locks.reset(this.top); /* 重新整理前已經開放的，這一局繼續開著 */
     for (const p of this.room.others) if (p.on) this.welcome(p.id);
   }
 }
