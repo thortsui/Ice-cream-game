@@ -184,7 +184,7 @@ export class Furniture {
   /** 沒有存檔、舊存檔、壞掉的資料：放回原位 */
   load(l) {
     const want = this.L.map(F => F.home); if (Array.isArray(l)) for (const e of l) if (Array.isArray(e) && this.L[e[0]] && e.length === 8 && e.every(Number.isFinite) && Math.hypot(...e.slice(4)) > .5 && !this.lost({ x: e[1], y: e[2], z: e[3] })) want[e[0]] = e.slice(1); const F0 = this.game.lug; if (F0) { this.game.lug = null; this.hand[F0.kind].visible = this.ghost[F0.kind].visible = false; } this.at = null;
-    this.L.forEach((F, i) => { const w = want[i]; if (!F.held && !F.to && !F.mv && this.pose(F).every((v, k) => Math.abs(v - w[k]) < 2e-3)) return; const away = F.held || F.to; F.held = false; F.to = null; F.fly = F.mv = F.hops = 0; F.live = false; F.big = 1; F.b.linearDamping = .25; F.b.angularDamping = .35; if (away) this.W.phys.addBody(F.b); this.set(F, ...w); F.b.sleep(); F.sync(); this.on(F); F.rest = w; });
+    this.L.forEach((F, i) => { const w = want[i]; if (!F.held && !F.to && !F.mv && !F.line && this.pose(F).every((v, k) => Math.abs(v - w[k]) < 2e-3)) return; const away = F.held || F.to || F.line; /* 直線飛到一半的也不在物理世界裡 */ F.held = false; F.to = F.line = null; F.fly = F.mv = F.hops = 0; F.live = false; F.big = 1; F.b.linearDamping = .25; F.b.angularDamping = .35; if (away) this.W.phys.addBody(F.b); this.set(F, ...w); F.b.sleep(); F.sync(); this.on(F); F.rest = w; });
     for (const F of this.L) if (F.rest !== F.home && this.stray(F, F.b.position)) { this.set(F, ...F.home); F.b.sleep(); F.sync(); F.rest = F.home; this.ver++; }
   }
 }
