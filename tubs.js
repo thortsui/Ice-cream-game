@@ -29,7 +29,7 @@ export class Tubs {
     const one = b => { if (b.sleepState === 2 || b.hopT > t) return; /* 靜止的不用看：會停在桶裡的在停下來之前就彈走了 */ const o = this.over(b, dt); if (o) { this.hop(b, o); b.hopT = t + .22; n++; } };
     for (const c of coins) if (!c.to && !c.got && !c.pick && !c.still) one(c.b); for (const o of this.game.loose) one(o.b); if (n && this.quiet <= 0) { sfx.clack(.25); this.quiet = .15; }
     if ((this.beat -= dt) <= 0) { this.beat = .5; for (const c of coins) if (!c.to && !c.pick) this.rest(c.b); for (const o of this.game.loose) this.rest(o.b); }
-    if (!this.game.guest) for (const F of this.game.world.furniture) if (F.b.sleepState !== 2 && !F.held && !F.to && F.b.position.y > TOP && F.b.velocity.length() < 1.5 /* 正飛過去砸客人的不攔 */ && this.over(F.b, dt)) { this.game.furn.hop(F); this.hops++; }
+    if (!this.game.guest) for (const F of this.game.world.furniture) if (F.b.sleepState !== 2 && !F.held && !F.to && !F.line /* 直線飛越過冰桶的不攔 */ && F.b.position.y > TOP && F.b.velocity.length() < 1.5 /* 正飛過去砸客人的不攔 */ && this.over(F.b, dt)) { this.game.furn.hop(F); this.hops++; }
     for (const k in crumbs.k) { const K = crumbs.k[k]; if (K.i !== K.was) { K.was = K.i; K.hot = t + 4; } if (!(K.hot > t)) continue; /* 只看剛撒出去的那幾秒 */ for (const e of K.l) if (e.still && !e.ok) { e.ok = true; const p = e.p, o = p.y > TOP - .1 && !e.parent && this.L.find(o => p.y < o.rim && this.gap(o, p.x, p.z) < 0); if (o) { e.v = V(rr(-.2, .2), rr(1.6, 2.2), (o.out - p.z) / .66 * rr(.9, 1.3)); e.still = e.ok = false; } } }
     for (let i = fx.sp.length - 1; i >= 0 && !fx.sp[i].seen; i--) { const s = fx.sp[i]; s.seen = true; if (!s.npc) this.melt(s); } // 新的都排在最後面，看到舊的就停
   }
