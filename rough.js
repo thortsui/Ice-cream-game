@@ -6,15 +6,17 @@ import { Customer, price, ik, wp } from './npc.js';
 import { BAR, ROOM, makeMoney } from './world.js';
 import { DOOR } from './lounge.js';
 import { DISHES } from './dishes.js';
+import { HAIR, growHair, wear } from './hair.js';
 
 /* ---------- 可調整的數值 ---------- */
 export const ROUGH = {
   need: 'tops', // 這樣東西解鎖、而且教學做完，才會有特殊客人
-  share: 1 / 3, first: [14, 24], thug: [52, 68], // 特殊客人占全部的比例；第一位黑道、之後每位黑道隔幾秒
+  suit: .145, odd: 1 / 12, // 西裝客、亂點餐的客人各占全部客人的比例
+  first: [40, 70], thug: [108, 128], // 第一位黑道、之後每位黑道隔幾秒（時間到了，下一位進門的就是他）
   max: { suit: 2, odd: 2, thug: 1 }, keep: 1, // 同時最多幾位；每一隊至少留幾個位子給正常客人
   tip: .2, // 西裝客滿意時多給的小費
   aim: .6, wad: { acc: 85, paid: .3, speed: 7.5, dist: .4 }, // 瞄準幾秒；丟出的錢＝他那份餐在這個分數的價錢，已經付過錢就只剩這個比例；飛行速度；擊退公尺
-  hp: 3, scare: 8, each: 3.5, near: 7, hunt: 15, // 黑道：幾格血；站定幾秒後開始嚇人、每隔幾秒一位、多遠以內；幾秒後來打人，之後一直追打到被砸滿為止
+  hp: 3, scare: 8, each: 3.5, near: 7, // 黑道：幾格血；發火幾秒後開始嚇人、每隔幾秒一位、多遠以內
   speed: 1.75, reach: 1, over: 1.72, wind: .55, cool: 4, spot: [.58, -4.2], dist: .4, // 追人速度、拳頭距離、隔著櫃檯的距離、預備動作秒數、每次間隔、站的位置、擊退公尺
 };
 const R = ROUGH, yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), turned = (a, b) => ((a - b) % 6.28319 + 9.42478) % 6.28319 - Math.PI;
@@ -45,7 +47,7 @@ function wadMesh() { const g = new THREE.Group(), M = models.bill_wad; if (M) g.
 export class Suit extends Customer {
   constructor(game, slot, order, shop, o = {}) { super(game, slot, order, shop, look(o, 'suit', SUITS.length * 2)); this.rough = 'suit'; dress(this, 'suit'); paint(this, this.kind % 2 ? 'suit_f' : 'suit'); }
   more() { return { r: 'suit' }; }
-  heard(d) { if (d.toss) this.game.rough.launch(this, d.toss); }
+  heard(d) { super.heard(d); if (d.toss) this.game.rough.launch(this, d.toss); }
   receive(s, acc, v) { super.receive(s, acc, v + (acc >= 70 ? Math.max(5, Math.round(v * R.tip / 5) * 5) : 0)); }
   hit(dir, power, big) { super.hit(dir, power, big); this.mad = true; }
   /** 不管丟什麼到他身上都會生氣 */
@@ -81,40 +83,47 @@ export class Odd extends Customer {
 let hpG;
 /** 頭上三格紅色黏土血條 */
 class Health {
-  constructor(scene, n) { this.g = new THREE.Group(); this.scene = scene; hpG ||= rbox(.115, .085, .05, .018); this.back = mesh(rbox(n * .13 + .035, .125, .03, .02), mat('clay', 0x2b2226), 0, 0, -.02, false); this.g.add(this.back); this.l = []; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * .13, m = mesh(hpG, mat('clay', 0xd8342c, { roughness: .5 }), x, 0, .012, false); this.g.add(m); this.l.push({ m, x, k: 0 }); } scene.add(this.g); this.s = 0; }
+  constructor(scene, n) { this.g = new THREE.Group(); this.scene = scene; hpG ||= rbox(.115, .085, .05, .018); this.back = mesh(rbox(n * .13 + .035, .125, .03, .02), mat('clay', 0x2b2226), 0, 0, -.02, false); this.g.add(this.back); this.l = []; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * .13, m = mesh(hpG, mat('clay', 0xd8342c, { roughness: .5 }), x, 0, .012, false); this.g.add(m); this.l.push({ m, x, k: 0 }); } this.g.visible = false; scene.add(this.g); this.s = 0; }
   update(dt, hp, x, y, z, cam, show) {
     this.s = damp(this.s, show ? 1 : 0, 8, dt); this.g.visible = this.s > .01; this.g.scale.setScalar(Math.max(.001, this.s)); this.g.position.set(x, y, z); this.g.rotation.y = Math.atan2(cam.x - x, cam.z - z);
-    this.l.forEach((b, i) => { if (i < hp || b.k >= 1) return; b.k = Math.min(1, b.k + dt / .5); const k = b.k; b.m.scale.setScalar(k < .25 ? 1 + k * 2 : Math.max(.001, 1.5 * (1 - k) / .75)); b.m.position.set(b.x + k * .05, Math.sin(k * 3) * .09 - k * k * .16, .03); b.m.rotation.z = -k * 2.4; b.m.visible = k < 1; }); // 被打掉的那格放大、翻落、消失
+    this.l.forEach((b, i) => { if (i < hp || b.k >= 1 || this.s < .7) return; b.k = Math.min(1, b.k + dt / .5); const k = b.k; b.m.scale.setScalar(k < .25 ? 1 + k * 2 : Math.max(.001, 1.5 * (1 - k) / .75)); b.m.position.set(b.x + k * .05, Math.sin(k * 3) * .09 - k * k * .16, .03); b.m.rotation.z = -k * 2.4; b.m.visible = k < 1; }); // 被打掉的那格放大、翻落、消失
   }
   dispose() { this.scene.remove(this.g); this.back.geometry.dispose(); }
 }
+let lastHair = -1;
 export class Thug extends Customer {
-  constructor(game, o = {}) { super(game, 0, { type: 'none', items: [] }, 0, look(o, 'thug', 1)); this.rough = 'thug'; this.shop = this.slot = -1; dress(this, 'thug'); paint(this, 'thug'); this.crown = this.h - this.dim.head + (models.thug ? .13 : .33); this.hp = o.more && o.more.hp != null ? o.more.hp : R.hp; this.bar = new Health(game.scene, R.hp); this.cd = this.clock = this.swings = this.lost = this.still = this.look = this.fright = 0; this.was = V(); if (!o.remote) this.roam(); }
-  more() { return { r: 'thug', hp: this.hp }; }
-  heard(d) { if (d.hp != null) { this.hp = d.hp; if (this.hp <= 0) this.wasHit = true; } if (d.yell) { this.yell = 1; sfx.angry(); } }
-  get queued() { return false; }
-  get fleeing() { return this.hp <= 0 || this.doing === 'storm' || this.doing === 'leave'; }
-  /** 走到店中間站著 */
+  constructor(game, slot, order, shop, o = {}) {
+    if (o.kind == null) { let h; do h = Math.floor(rnd() * HAIR.length); while (h === lastHair); lastHair = h; o = { ...o, kind: 20 + h }; } super(game, slot, order, shop, look(o, 'thug', 1)); this.rough = 'thug'; this.hair = this.kind - 20; dress(this, 'thug'); paint(this, 'thug'); wear(this, this.hair);
+    this.crown = this.h - this.dim.head + (models.thug ? .13 : .33); this.mad = !!(o.more && o.more.mad); this.hp = o.more && o.more.hp != null ? o.more.hp : R.hp; this.bar = new Health(game.scene, R.hp); this.cd = this.clock = this.swings = this.lost = this.still = this.look = this.fright = 0; this.was = V();
+  }
+  more() { return { r: 'thug', hp: this.hp, mad: this.mad ? 1 : 0 }; }
+  heard(d) { if (d.mad && !this.mad) { this.mad = true; this.bubble.want = 0; sfx.angry(); } if (d.hp != null) { this.hp = d.hp; if (this.hp <= 0) this.wasHit = true; } if (d.yell) { this.yell = 1; sfx.angry(); } }
+  /** 被砸滿三次，抱頭逃走中（還沒發火就自己走掉的不算） */
+  get fleeing() { return this.hp <= 0; }
+  /** 追不到人：先退到店中間，再追一次 */
   roam() { const t = V(R.spot[0], 0, R.spot[1]), w = this.game.world, d = V(0, 0, ROOM.z0 + .5); this.go(this.out ? [d, ...w.path(d, t)] : w.path(this.pos, t), 'prowl', 1.35); }
-  arrive() { if (this.state === 'prowl') { this.state = 'menace'; this.t = 0; sfx.angry(); } else if (this.state !== 'hunt') super.arrive(); }
-  /** 冰和桌椅能扣血；其他東西丟到只會瞪人 */
+  arrive() { if (this.state === 'prowl') { this.state = 'menace'; this.t = this.clock = 0; sfx.angry(); } else if (this.state !== 'hunt') super.arrive(); }
+  /** 發火：放下手上的東西、離開座位，之後一直追打到被砸滿三次。付過的錢留著 */
+  rage(o = {}) { if (this.carry) this.game.dropCarry(this); this.standUp(); this.pos.y = 0; this.pick = this.after = this.lie = null; this.fear = false; this.dodgeT = 0; this.path = []; this.say({ mad: 1, ...o }); }
+  /** 冰、桌椅、道具能扣血（惹火他的那一下也算）；空杯子、錢只會惹火他 */
   hit(dir, power, big, icy) {
-    if (icy === false) { this.annoy(); return; } if (this.fleeing) return; this.w.hit = .8; sfx.oof(); this.say({ hp: this.hp - 1 }); this.pushed.copy(dir).setY(0).normalize().multiplyScalar(1.6 + power * .9); this.hitYaw = Math.atan2(-dir.x, -dir.z); this.path = []; this.game.rough.stats.thugHits++;
+    if (icy === false) { this.annoy(); return; } if (this.fleeing || this.out) return; this.w.hit = .8; sfx.oof(); this.rage({ hp: this.hp - 1 }); this.pushed.copy(dir).setY(0).normalize().multiplyScalar(1.6 + power * .9); this.hitYaw = Math.atan2(-dir.x, -dir.z); this.game.rough.stats.thugHits++;
     if (this.hp > 0) { this.state = 'reel'; this.t = 0; } else { sfx.angry(); this.go(this.exit(), 'storm', 3); }
   }
-  annoy() { this.w.hit = Math.max(this.w.hit, .25); sfx.angry(); }
+  annoy() { this.w.hit = Math.max(this.w.hit, .25); if (this.mad) { sfx.angry(); return; } sfx.oof(); if (this.game.guest || this.out) return; this.hitYaw = this.yaw; this.rage(); this.state = 'reel'; this.t = 0; }
   flinch() { this.w.hit = .8; sfx.oof(); }
-  dodge() { }
+  dodge(k) { if (!this.mad) super.dodge(k); }
   /** 出拳距離：中間隔著櫃檯時手伸得比較遠 */
   range(p) { const q = this.pos; for (let i = 1; i < 10; i++) if (this.game.world.onDesk(q.x + (p.x - q.x) * i / 10, q.z + (p.z - q.z) * i / 10)) return R.over; return R.reach; }
   /** 追到哪裡：玩家靠在正面櫃檯後時，站在排隊的空隙隔著櫃檯打；其他情況從出口繞進來 */
   goal(p) { if (p.z > ROOM.z1 - .3) p = { x: DOOR.x, z: ROOM.z1 - .75 }; /* 玩家躲在員工休息室：在門口等 */ if (Math.abs(p.x) < BAR.ix && p.z < BAR.iz + .55 && p.z > BAR.oz && this.pos.z < BAR.oz) { const x = [p.x, -1.72, -.58, .58, 1.72].sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x)).find((x, i) => i === 4 || !this.game.customers.some(c => c !== this && Math.hypot(c.pos.x - x, c.pos.z - BAR.oz + .42) < .5)); return V(x, 0, BAR.oz - .38); } return V(p.x, 0, p.z); }
   hunt() { this.go([], 'hunt', R.speed); this.look = this.still = this.lost = 0; this.to = null; this.was.copy(this.pos); }
   think(dt, cam) {
+    if (!this.mad) { super.think(dt, cam); return; } // 還沒被惹火：和一般客人一樣
     const foe = this.game.nearest(this.pos), p = foe.pos, S = this.state, near = flat(p, this.pos); this.cd = Math.max(0, this.cd - dt); if (['menace', 'hunt', 'glare', 'punch', 'reel'].includes(S) || this.fright > 0 && S === 'prowl') { const o = this.fright, n = c => c < R.scare ? -1 : Math.floor((c - R.scare) / R.each); this.fright += dt; if (n(this.fright) > n(o)) this.spook(); } // 站著、追人時都會繼續嚇跑客人
     if (S === 'prowl' && this.t > 16) { this.path = []; this.arrive(); } // 擠不過去就在原地站著
-    else if (S === 'menace') { this.clock += dt; this.hitYaw = yawTo(this.pos, this.yell > 0 && this.prey || p); if (this.clock > R.hunt) this.hunt(); }
-    else if (S === 'reel') { if (this.t > .55) { this.clock = R.hunt; this.hunt(); } }
+    else if (S === 'menace') { this.hitYaw = yawTo(this.pos, this.yell > 0 && this.prey || p); if ((this.clock += dt) > .4) this.hunt(); }
+    else if (S === 'reel') { if (this.t > .55) this.hunt(); }
     else if (S === 'hunt') {
       if (near < this.range(p) - .06) { this.path = []; this.t = 0; this.hitYaw = yawTo(this.pos, p); if (this.cd > 0) this.state = 'glare'; else { this.state = 'punch'; this.done = false; this.cd = R.cool; sfx.angry(); } }
       else if ((this.look -= dt) <= 0) { // 每半秒重新找路；一直沒前進就先退到店中間，再馬上重新追過來
@@ -129,7 +138,7 @@ export class Thug extends Customer {
   spook() { const c = this.game.customers.filter(c => !c.fear && c.rough !== 'odd' && c.rough !== 'thug' && !c.wasHit && CALM.includes(c.state) && !c.out && flat(c.pos, this.pos) < R.near).sort((a, b) => flat(a.pos, this.pos) - flat(b.pos, this.pos))[0]; if (!c) return; this.prey = c.pos; this.say({ yell: 1 }); scare(c); this.game.rough.stats.scared++; }
   show(dt, eye) {
     this.yell = Math.max(0, (this.yell || 0) - dt * .75); this.pm = damp(this.pm || 0, ['menace', 'glare', 'reel'].includes(this.state) ? 1 : 0, 8, dt); if (this.state !== this.shown) { if (this.shown === 'punch') this.sw = 0; this.shown = this.state; } if (this.state === 'punch' && this.t < .1) this.long = this.range(this.game.nearest(this.pos).pos) > R.reach; if (this.state === 'punch' && this.t >= R.wind - .05 && !this.sw) { this.sw = 1; sfx.whoosh(.5); }
-    feel(this, this.w.hit > .2 || this.fleeing || this.state === 'slip' ? 'hurt' : this.yell > 0 || ['hunt', 'glare', 'punch'].includes(this.state) ? 'angry' : null); super.show(dt, eye); const h = wp(this.B.head); this.bar.update(dt, this.hp, h.x, h.y + this.crown, h.z, eye, !this.out && !(this.fleeing && this.t > 1)); if (this.fleeing) this.anger.visible = false;
+    feel(this, this.w.hit > .2 || this.fleeing || this.state === 'slip' ? 'hurt' : this.yell > 0 || ['hunt', 'glare', 'punch', 'menace', 'angry'].includes(this.state) ? 'angry' : null); super.show(dt, eye); const h = wp(this.B.head); this.bar.update(dt, this.hp, h.x, h.y + this.crown, h.z, eye, this.mad && !this.out && !(this.fleeing && this.t > 1)); if (this.fleeing) this.anger.visible = false;
   }
   pose(cam) {
     super.pose(cam); const B = this.B, S = this.state, len = this.dim.arm, sh = s => this.tilt.worldToLocal(wp(B['upperArm' + s])), arm = (s, tg, k) => { const x = s === 'L' ? 1 : -1, h = this.tilt.worldToLocal(wp(B['hand' + s])); ik(B['upperArm' + s], B['lowerArm' + s], B['hand' + s], this.tilt.localToWorld(h.lerp(tg, clamp(k, 0, 1))), V(x, -.5, -.4).applyQuaternion(this.g.quaternion)); };
@@ -147,22 +156,29 @@ export class RoughSquad {
   /** x：{ spill, targets, id, warm }，由主程式提供 */
   constructor(game, x) { this.game = game; this.x = x; this.on = false; this.ready = false; this.wads = []; this.reset(); }
   /** 在背景下載專用模型，下載失敗就用內建造型；warm(場景們, 貼圖們) 先送進顯示卡，第一次出現才不會頓 */
-  load() { return this.loading ||= (async () => { for (const k of LATER) { try { await loadExtra(k); } catch { console.warn('模型載入失敗，改用內建造型：' + k); } await new Promise(f => setTimeout(f, 60)); } const l = LATER.filter(k => models[k]), t = l.filter(k => /^(suit|thug)/.test(k)).flatMap(k => ['hurt', 'angry'].map(m => face(k, m))); try { await this.x.warm(l.flatMap(k => [models[k].scene, models[k].far].filter(Boolean)), t); } catch { } this.ready = true; })(); }
-  reset() { this.seen = { all: 0, suit: 0, odd: 0, thug: 0 }; this.wait = rr(...R.first); this.stats = { thugHits: 0, scared: 0, punched: 0, thrown: 0, thrownSum: 0, hitMe: 0 }; for (const w of this.wads.splice(0)) this.game.scene.remove(w.g); }
+  load() { return this.loading ||= (async () => { for (const k of LATER) { try { await loadExtra(k); } catch { console.warn('模型載入失敗，改用內建造型：' + k); } await new Promise(f => setTimeout(f, 60)); } if (models.thug) try { await growHair(models.thug, () => new Promise(f => setTimeout(f, 40))); } catch (e) { console.warn('髮型沒做成，都用爆炸頭', e); } const l = LATER.filter(k => models[k]), t = l.filter(k => /^(suit|thug)/.test(k)).flatMap(k => ['hurt', 'angry'].map(m => face(k, m))); try { await this.x.warm(l.flatMap(k => [models[k].scene, models[k].far].filter(Boolean)), t); } catch { } this.ready = true; this.refit(); })(); }
+  /** 中途加入的人：模型還沒下載完就先看到的特殊客人，下載好之後換成正確的樣子 */
+  refit() {
+    const G = this.game; if (G.guest) G.customers.forEach((c, i) => { if (!/^(suit|thug)$/.test(c.rough) || c.face || !models[c.rough] || c.dead) return; const n = G.customers[i] = summon(G, c.slot, c.order, c.shop, { id: c.id, kind: c.kind, remote: true, more: c.more() }); n.pos.copy(c.pos); n.yaw = n.g.rotation.y = c.yaw; for (const k of ['state', 't', 'speed', 'eaten', 'ate', 'paid', 'wasHit', 'fear', 'carry']) n[k] = c[k]; n.bubble.want = c.bubble.want; c.carry = null; c.dispose(); });
+  }
+  reset() { this.seen = { all: 0, suit: 0, odd: 0, thug: 0 }; this.wait = rr(...R.first); this.last = null; this.stats = { thugHits: 0, scared: 0, punched: 0, thrown: 0, thrownSum: 0, hitMe: 0 }; for (const w of this.wads.splice(0)) this.game.scene.remove(w.g); }
   /** 教學做完、配料解鎖之後才會有特殊客人 */
   get open() { return this.on && this.ready && this.game.tut && this.game.open(R.need); }
   count(k) { return this.game.customers.filter(c => c.rough === k).length; }
   /** 有新客人要來時決定是不是特殊客人；回傳 null 就是一般客人 */
   make(slot, shop, o) {
-    if (!this.open) return null; const s = this.seen, bad = s.suit + s.odd + s.thug; s.all++; if (rnd() > clamp(R.share + (R.share * s.all - bad) * .2, .04, .75)) return null; // 自動往設定的比例靠近
-    const can = []; if (this.count('suit') < R.max.suit) can.push('suit'); if (this.count('odd') < R.max.odd && this.game.customers.filter(c => c.shop === shop && c.rough === 'odd').length < 3 - R.keep) can.push('odd'); if (!can.length) return null; const k = can[Math.floor(rnd() * can.length)]; s[k]++; return summon(this.game, slot, null, shop, { ...o, more: { r: k } });
+    if (!this.open) return null; const s = this.seen, k = this.pick(shop); s.all++; this.last = k; if (!k) return null; s[k]++; if (k === 'thug') this.wait = rr(...R.thug); return summon(this.game, slot, null, shop, { ...o, more: { r: k } });
+  }
+  /** 這一位的身分：黑道看時間；其他用抽的，會自動往設定的比例靠近。亂點餐的不會連續來兩位 */
+  pick(shop) {
+    if (this.wait <= 0 && this.count('thug') < R.max.thug) return 'thug'; const s = this.seen, p = k => clamp(R[k] + (R[k] * s.all - s[k]) * .08, R[k] * .2, R[k] * 3), q = rnd(), a = p('odd'); if (q < a) return this.last !== 'odd' && this.count('odd') < R.max.odd && this.game.customers.filter(c => c.shop === shop && c.rough === 'odd').length < 3 - R.keep ? 'odd' : null; return q < a + p('suit') && this.count('suit') < R.max.suit ? 'suit' : null;
   }
   /** 直接叫一位來 */
   call(k, slot = 0, shop = 0, order = null, o = {}) { const g = this.game, c = summon(g, slot, order, shop, { id: this.x.id(), ...o, more: { r: k, ...o.more } }); g.customers.push(c); if (g.co) g.co.came(c); return c; }
-  /** 正在店裡鬧事的黑道 */
-  get boss() { return this.game.customers.find(c => c.rough === 'thug' && !c.fleeing && !c.out); }
+  /** 正在店裡鬧事的黑道；還沒被惹火的不算 */
+  get boss() { return this.game.customers.find(c => c.rough === 'thug' && c.mad && !c.fleeing && !c.out); }
   update(dt) {
-    const g = this.game; if (g.teach.quiet) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning && (this.wait -= dt) <= 0 && this.count('thug') < R.max.thug && g.customers.length < g.crowd()) { this.wait = rr(...R.thug); this.seen.all++; this.seen.thug++; this.call('thug'); }
+    const g = this.game; if (g.teach.quiet) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning) this.wait -= dt;
     if (g.music) g.music.tense(!!this.boss); this.wads = this.wads.filter(w => this.fly(w, dt));
   }
   /** 這位客人會丟多少錢：不超過一份完美餐點 */
@@ -180,4 +196,4 @@ export class RoughSquad {
   }
 }
 /** 依身分建立客人；多人模式的訪客也用這個（o.more 由房主送來） */
-export function summon(game, slot, order, shop, o = {}) { const r = o.more && o.more.r; return r === 'suit' ? new Suit(game, slot, order, shop, o) : r === 'odd' ? new Odd(game, slot, order, shop, o) : r === 'thug' ? new Thug(game, o) : new Customer(game, slot, order, shop, o); }
+export function summon(game, slot, order, shop, o = {}) { const r = o.more && o.more.r; return r === 'suit' ? new Suit(game, slot, order, shop, o) : r === 'odd' ? new Odd(game, slot, order, shop, o) : r === 'thug' ? new Thug(game, slot, order, shop, o) : new Customer(game, slot, order, shop, o); }

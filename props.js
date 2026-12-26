@@ -201,7 +201,7 @@ export class Props {
   shift(p, d, L, r) { const W = this.game.world, low = Math.min(p.z, ROOM.z0 + .34), n = Math.max(1, Math.ceil(L / .1)); for (let i = 0; i < n; i++) { p.x = clamp(p.x + d.x * L / n, ROOM.x0 + r, ROOM.x1 - r); p.z = clamp(p.z + d.z * L / n, low, ROOM.z1 - r); W.push(p, r); for (const o of W.obst) { const x = p.x - o[0], z = p.z - o[1], q = Math.hypot(x, z), R = o[2] + r - .06; if (q < R && q > 1e-4) { p.x = o[0] + x / q * R; p.z = o[1] + z / q * R; } } } }
   /** 停止噴之後，被推開的客人回去做原本的事 */
   resume(c) {
-    const W = this.game.world, S = c.state; if (S === 'wait') { const [x, z] = c.S.wait[c.slot] || []; if (x != null && Math.hypot(c.pos.x - x, c.pos.z - z) > .2) c.go(W.path(c.pos, V(x, 0, z)), 'enter', 1.5); } else if (S === 'pay' && !c.paid && Math.hypot(c.pos.x - c.S.pay[c.spot][0], c.pos.z - c.S.pay[c.spot][1]) > .4) c.toPay(); else if (S === 'pick') this.game.shelf.walk(c); else if (['leave', 'storm'].includes(S)) { if (!c.out) c.path = c.exit(); } else if (WALK.includes(S) && c.path.length && c.rough !== 'thug') c.path = W.path(c.pos, c.path.at(-1));
+    const W = this.game.world, S = c.state; if (S === 'wait') { const [x, z] = c.S.wait[c.slot] || []; if (x != null && Math.hypot(c.pos.x - x, c.pos.z - z) > .2) c.go(W.path(c.pos, V(x, 0, z)), 'enter', 1.5); } else if (S === 'pay' && !c.paid && Math.hypot(c.pos.x - c.S.pay[c.spot][0], c.pos.z - c.S.pay[c.spot][1]) > .4) c.toPay(); else if (S === 'pick') this.game.shelf.walk(c); else if (['leave', 'storm'].includes(S)) { if (!c.out) c.path = c.exit(); } else if (WALK.includes(S) && c.path.length && !(c.rough === 'thug' && c.mad)) c.path = W.path(c.pos, c.path.at(-1));
   }
   /** 走路踩到香蕉皮 */
   slip(c, o) {
