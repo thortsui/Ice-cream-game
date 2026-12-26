@@ -137,11 +137,10 @@ export class Customer {
   told(acc) { this.acc = acc; this.bubble.say(verdict(acc), acc >= 70 ? '#5f7f4f' : acc >= 45 ? '#8a6b3c' : '#a5493c'); acc >= 70 ? sfx.happy() : sfx.meh(); this.happy = acc >= 70; }
   get out() { return this.pos.z < ROOM.z0 + .4; }
   exit() { const d = V(0, 0, ROOM.z0 + .5); return this.out ? [V(0, 0, ROOM.z0 - 1.3)] : [...this.game.world.path(this.pos, d), V(0, 0, ROOM.z0 - 1.3)]; }
-  leaveSeat() { if (this.seat) { this.seat.used = null; this.seat = null; } }
-  /** 找一張站得好好的空椅子 */
+  leaveSeat() { if (this.seat) { this.seat.used = null; this.seat = null; } this.table = null; }
+  /** 找一張站得好好、走得到的空椅子（furniture.js） */
   findSeat() {
-    const L = this.game.world.furniture.filter(f => f.kind === 'chair' && !f.used && f.up > .97 && f.table.up > .97 && f.b.position.y < f.hh + .05 && Math.abs(f.g.position.distanceTo(f.table.g.position) - .67) < .2); if (!L.length) return false;
-    const f = L[Math.floor(rnd() * L.length)], c = f.g.position, d = c.clone().sub(f.table.g.position).setY(0).normalize(); this.seat = f; f.used = this; this.seatAt = c.clone().setY(0); this.seatYaw = Math.atan2(-d.x, -d.z); this.front = c.clone().setY(0).addScaledVector(d, .48); this.go(this.game.world.path(this.pos, this.front), 'toseat', 1.3); return true;
+    const o = this.game.furn.seat(); if (!o) return false; this.seat = o.f; this.table = o.table; o.f.used = this; this.seatAt = o.f.g.position.clone().setY(0); this.seatYaw = o.yaw; this.front = o.front; this.go(this.game.world.path(this.pos, this.front), 'toseat', 1.3); return true;
   }
   /** 手上的東西被搶走 */
   robbed(by = this.game.player) { const c = this.carry; this.carry = null; this.bubble.want = 0; this.standUp(); this.hitYaw = Math.atan2(by.x - this.pos.x, by.z - this.pos.z); this.w.hit = .5; this.state = 'stagger'; this.t = .2; sfx.oof(); return c; }
@@ -159,7 +158,7 @@ export class Customer {
     const S = this.state, p = this.pos; this.t += dt; cam = this.seen = this.game.near ? this.game.near(p) : cam; let sp = 0, face = null; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
     if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt'].includes(S)) {
       const out = S === 'leave' || S === 'storm', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
-      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
+      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat && !this.ghost) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
     } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
     { const v = this.vel, k = ['sit', 'eat', 'stand', 'fall'].includes(S) ? v.set(0, 0, 0) && 1 : 9, a = Math.exp(-k * dt), g = (1 - a) / k; p.x += want.x * dt + (v.x - want.x) * g; p.z += want.z * dt + (v.z - want.z) * g; v.sub(want).multiplyScalar(a).add(want); if (sp && v.lengthSq() > .04) face = Math.atan2(v.x, v.z); } // 起步、轉彎、停下都是漸變
     if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; const m = this.game.customers.filter(c => c !== this && c.shop === this.shop && (c.state === 'topay' || c.state === 'pay')).length, l = this.game.world.path(p, pt(this.S.pay[m % 2])); this.go(l, 'topay'); }
