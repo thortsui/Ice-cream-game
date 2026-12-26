@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="冰淇淋店">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--l:env(safe-area-inset-left);--r:env(safe-area-inset-right);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
+:root{--sk:124px;--sb:calc(26px + var(--b));--l:env(safe-area-inset-left);--r:env(safe-area-inset-right);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#e6d2ab;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#22324a}
 body{position:fixed;inset:0}
@@ -28,7 +28,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #cross:before,#cross:after{content:"";position:absolute;background:var(--c);border-radius:2px;box-shadow:0 0 3px #0008;transition:background .12s}
 #cross:before{left:10px;top:0;width:2.5px;height:22px}#cross:after{top:10px;left:0;height:2.5px;width:22px}
 #cross.on{--c:#ffd23e}
-#stick{position:absolute;left:calc(22px + var(--l));bottom:calc(26px + var(--b));width:124px;height:124px;border-radius:50%;background:#fff4;border:3px solid #fffc;box-shadow:0 2px 8px #0002}
+#stick{position:absolute;left:calc(22px + var(--l));bottom:var(--sb);width:var(--sk);height:var(--sk);border-radius:50%;background:#fff4;border:3px solid #fffc;box-shadow:0 2px 8px #0002}
+#dash{left:calc(22px + var(--l) + (var(--sk) - 72px)/2);bottom:calc(var(--sb) + var(--sk) + 14px);width:72px;height:72px;padding:0 0 3px;border-radius:50%;font-size:16px;cursor:pointer;opacity:.9;transition:transform .08s,opacity .15s}#dash.down{transform:scale(.93)}#dash.wait{opacity:.55}
 #nub{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#3d74a5;box-shadow:inset 0 -4px 0 #0002,inset 0 3px 0 #fff9,0 2px 6px #0004}
 .btn{right:calc(20px + var(--r));width:96px;height:96px;border-radius:50%;font-size:17px;line-height:1.2;padding:6px;cursor:pointer;transition:transform .08s,background .15s,opacity .15s}
 .btn.down{transform:scale(.93)}
@@ -49,10 +50,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(#0000 calc(100% - 34%),#3d74a5 0),#e6d2ab;text-align:center;padding:24px;transition:opacity .5s}
 #load h1{margin:0;font-size:34px}#load p{margin:0;padding:12px 20px;font-weight:600;font-size:16px;line-height:1.7;max-width:22em}#bar{width:210px;height:14px;border-radius:9px;background:#fff;border:3px solid #fff;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#3d74a5;border-radius:9px;transition:width .25s}
 #load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
-@media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
-@media (hover:hover) and (pointer:fine){#act::after,#smash::after{content:'E';position:absolute;left:-6px;top:-6px;min-width:26px;height:26px;line-height:26px;border-radius:9px;background:#23446a;color:#fff;font-size:14px;text-align:center;pointer-events:none}#smash::after{content:'F'}#invite::after,#mates::after{content:'Esc';margin-left:7px;padding:2px 6px;border-radius:7px;background:#23446a;color:#fff;font-size:12px}}
+@media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}:root{--sb:calc(16px + var(--b))}#dash{width:62px;height:62px;font-size:15px;left:calc(22px + var(--l) + (var(--sk) - 62px)/2);bottom:calc(var(--sb) + var(--sk) + 9px)}}
+@media (hover:hover) and (pointer:fine){#act::after,#smash::after,#dash::after{content:'E';position:absolute;left:-6px;top:-6px;min-width:26px;height:26px;line-height:26px;border-radius:9px;background:#23446a;color:#fff;font-size:14px;text-align:center;pointer-events:none}#smash::after{content:'F'}#dash::after{content:'Shift';left:-14px;padding:0 7px;font-size:12px}#invite::after,#mates::after{content:'Esc';margin-left:7px;padding:2px 6px;border-radius:7px;background:#23446a;color:#fff;font-size:12px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./batch.js":"./batch.js?v=b5ce23fd","./coop.js":"./coop.js?v=b5ce23fd","./debug.js":"./debug.js?v=b5ce23fd","./dishes.js":"./dishes.js?v=b5ce23fd","./dress.js":"./dress.js?v=b5ce23fd","./furniture.js":"./furniture.js?v=b5ce23fd","./game.js":"./game.js?v=b5ce23fd","./guide.js":"./guide.js?v=b5ce23fd","./hands.js":"./hands.js?v=b5ce23fd","./hurt.js":"./hurt.js?v=b5ce23fd","./kit.js":"./kit.js?v=b5ce23fd","./lobby.js":"./lobby.js?v=b5ce23fd","./locks.js":"./locks.js?v=b5ce23fd","./lounge.js":"./lounge.js?v=b5ce23fd","./mates.js":"./mates.js?v=b5ce23fd","./music.js":"./music.js?v=b5ce23fd","./net.js":"./net.js?v=b5ce23fd","./npc.js":"./npc.js?v=b5ce23fd","./progress.js":"./progress.js?v=b5ce23fd","./props.js":"./props.js?v=b5ce23fd","./qr.js":"./qr.js?v=b5ce23fd","./rope.js":"./rope.js?v=b5ce23fd","./rough.js":"./rough.js?v=b5ce23fd","./sdf.js":"./sdf.js?v=b5ce23fd","./shelf.js":"./shelf.js?v=b5ce23fd","./slip.js":"./slip.js?v=b5ce23fd","./swipe.js":"./swipe.js?v=b5ce23fd","./toppings.js":"./toppings.js?v=b5ce23fd","./wallet.js":"./wallet.js?v=b5ce23fd","./world.js":"./world.js?v=b5ce23fd"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./batch.js":"./batch.js?v=5ca3d29b","./coop.js":"./coop.js?v=5ca3d29b","./debug.js":"./debug.js?v=5ca3d29b","./dishes.js":"./dishes.js?v=5ca3d29b","./dress.js":"./dress.js?v=5ca3d29b","./furniture.js":"./furniture.js?v=5ca3d29b","./game.js":"./game.js?v=5ca3d29b","./guide.js":"./guide.js?v=5ca3d29b","./hands.js":"./hands.js?v=5ca3d29b","./hurt.js":"./hurt.js?v=5ca3d29b","./kit.js":"./kit.js?v=5ca3d29b","./lobby.js":"./lobby.js?v=5ca3d29b","./locks.js":"./locks.js?v=5ca3d29b","./lounge.js":"./lounge.js?v=5ca3d29b","./mates.js":"./mates.js?v=5ca3d29b","./music.js":"./music.js?v=5ca3d29b","./net.js":"./net.js?v=5ca3d29b","./npc.js":"./npc.js?v=5ca3d29b","./progress.js":"./progress.js?v=5ca3d29b","./props.js":"./props.js?v=5ca3d29b","./qr.js":"./qr.js?v=5ca3d29b","./rope.js":"./rope.js?v=5ca3d29b","./rough.js":"./rough.js?v=5ca3d29b","./sdf.js":"./sdf.js?v=5ca3d29b","./shelf.js":"./shelf.js?v=5ca3d29b","./slip.js":"./slip.js?v=5ca3d29b","./swipe.js":"./swipe.js?v=5ca3d29b","./toppings.js":"./toppings.js?v=5ca3d29b","./wallet.js":"./wallet.js?v=5ca3d29b","./world.js":"./world.js?v=5ca3d29b"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
@@ -61,6 +62,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <button id="invite" class="clay" hidden>邀請</button>
 <div id="cross"></div><div id="tip"></div>
 <div id="stick"><div id="nub"></div></div>
+<button id="dash" class="clay">衝刺</button>
 <button id="act" class="clay btn">互動</button>
 <button id="smash" class="clay btn"><i></i>砸</button>
 <div id="step"></div><div id="way"></div>
@@ -69,12 +71,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='b5ce23fd';
+window.VER='5ca3d29b';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=b5ce23fd" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=5ca3d29b" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>
