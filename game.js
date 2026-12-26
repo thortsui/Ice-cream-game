@@ -14,6 +14,7 @@ import { hurt, stain, darken } from './hurt.js';
 import { Swipe } from './swipe.js';
 import { RoughSquad, ROUGH, summon } from './rough.js';
 import { Music } from './music.js';
+import { Batch } from './batch.js';
 const swipe = new Swipe();
 
 /* ---------- 可調整的數值 ---------- */
@@ -425,7 +426,7 @@ function* throwMoney(power) {
   const root = moneyPile(m.value), h = { root, cash: m.value, dispose() { scene.remove(root); } }, T = Math.max(.05, start.distanceTo(to) / (8 + 7 * power)), v = to.clone().sub(start).divideScalar(T); v.y += 4.9 * T; if (game.co && !(yield* ask('toss', { id: m.id, p: start.toArray(), v: v.toArray(), power }))) return; if (game.purse === m) clearPurse(); launch(h, start, v, power, V(), m.id, me()); sfx.whoosh(power); buzz(12); yield* wait(.17, k => set(cam.position.clone().addScaledVector(look, .62).add(V(.08 * s, -.12 - k * .06, 0).applyAxisAngle(UP, game.yaw)), ORI.reach, POSE.open, 26, game.yaw));
 }
 /* ---------- 砸 ---------- */
-const ray = new THREE.Raycaster();
+const ray = new THREE.Raycaster(); ray.layers.enable(1); // 合併繪製的東西在第 1 層，照樣打得到
 const me = () => game.co ? game.co.id : 1;
 /** by：誰丟的（打不到自己） */
 function targets(by = me()) { const l = W.solids.slice(); for (const f of W.furniture) l.push(...f.proxies); for (const c of game.customers) l.push(c.head, c.torso); if (game.co) l.push(...game.co.bodies(by)); return l; }
@@ -566,8 +567,8 @@ function spawn(order, shop = order && order.type === 'bowl' ? 1 : 0) {
 let npcN = 0; function npcId() { do npcN = npcN % 255 + 1; while (game.customers.some(c => c.id === npcN)); return npcN; }
 function render() { // 看不到的客人不畫；遠的不投影
   fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const c of game.customers) { bs.center.copy(c.pos).y = .9; c.g.visible = fr.intersectsSphere(bs); farSwap(c, c.pos.distanceTo(cam.position)); const near = c.pos.distanceTo(P) < (c.near ? 6.6 : 6); if (near !== c.near) { c.near = near; c.skins.forEach(s => { s.castShadow = near; }); } }
-  if (game.co) for (const m of game.mates.values()) { bs.center.copy(m.pos).y = .9; m.g.visible = fr.intersectsSphere(bs); farSwap(m, m.pos.distanceTo(cam.position)); }
-  { const T = sun.target.position.set(P.x, 0, P.z), px = 13 / 1024; for (const a of [SX, SY]) { const d = T.dot(a); T.addScaledVector(a, Math.round(d / px) * px - d); } } shade(); /* 範圍以玩家為中心，轉頭時影子不動；對齊陰影的格子，走路時影子邊緣才不會爬動 */ sun.position.copy(sun.target.position).add(V(-3.2, 7.5, -3.6)); sun.target.updateMatrixWorld(); sh = !sh; if (sh) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
+  if (game.co) for (const m of game.mates.values()) { bs.center.copy(m.pos).y = .9; m.g.visible = fr.intersectsSphere(bs); farSwap(m, m.pos.distanceTo(cam.position)); const near = m.pos.distanceTo(P) < (m.near ? 6.6 : 6); if (near !== m.near) { m.near = near; for (const s of m.skins) s.castShadow = near; } }
+  { const T = sun.target.position.set(P.x, 0, P.z), px = 13 / 1024; for (const a of [SX, SY]) { const d = T.dot(a); T.addScaledVector(a, Math.round(d / px) * px - d); } } shade(); /* 範圍以玩家為中心，轉頭時影子不動；對齊陰影的格子，走路時影子邊緣才不會爬動 */ sun.position.copy(sun.target.position).add(V(-3.2, 7.5, -3.6)); sun.target.updateMatrixWorld(); sh = !sh; if (sh) renderer.shadowMap.needsUpdate = true; game.batch.update(); renderer.render(scene, cam);
 }
 let last = 0, slow = 0, fast = 0; const ft = [];
 let per = 0, owe = 0, seen = 0;
@@ -608,7 +609,7 @@ async function main() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.prepend(renderer.domElement); ratio = Math.min(2, devicePixelRatio || 1); size();
   scene.background = new THREE.Color(0xd9e4e4); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb79c80, 1.15)); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 18 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.intensity = .75; scene.add(sun, sun.target); setMood(renderer, scene, sun);
   const bar = $('bar').firstElementChild; await loadModels(k => { bar.style.width = 5 + k * 80 + '%'; }); $('msg').textContent = '正在開店…'; await new Promise(r => setTimeout(r, 30));
-  W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); game.guide = new Guide(scene); game.rough = new RoughSquad(game, { spill, targets, id: npcId, warm: warmLate }); game.music = new Music(audio); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
+  W = game.world = buildWorld(scene); quietShadows(); arm.R = new Arm(1, scene); arm.L = new Arm(-1, scene); fx.init(); initFlakes(); game.locks = new Locks(W, scene); scene.updateMatrixWorld(true); game.batch = new Batch(scene, W.furniture.map(f => f.g)); game.guide = new Guide(scene); game.rough = new RoughSquad(game, { spill, targets, id: npcId, warm: warmLate }); game.music = new Music(audio); crumbs = new Crumbs(scene, p => p.y > TOP - .1 && W.onDesk(p.x, p.z) ? TOP : 0); [W.tray, W.tray2].forEach((T, n) => { const g = game.till[n].g; g.position.copy(T.pos); g.rotation.y = T.ry; scene.add(g); g.updateMatrixWorld(true); }); bind(); step(.016); const warm = new THREE.Group(); for (const k in models) warm.add(models[k].scene); for (const t of ['cone', 'cup', 'bowl', 'shake']) warm.add(MAKE[t]()); warm.add(makeSnow()); scene.add(warm); renderer.compile(scene, cam); warm.position.copy(cam.position); await warmUp(warm); scene.remove(warm); start(load()); render(); render(); // 先編好、先上傳，第一次看到才不會頓
    clearTimeout(window.loadTimer); menu(); let back = false; if (teamOn()) $('team').hidden = false; try { back = teamOn() && ( /[?&]room=/.test(location.search) || !!sessionStorage.getItem('iceRoom')); } catch { } if (back) await game.team(true); /* 掃 QR Code 進來，或房主重新整理：直接接回去 */ $('load').classList.add('off'); game.music.prepare(() => !game.menu); requestAnimationFrame(loop); if (/[?&]debug=1/.test(location.search)) import('./debug.js');
 }
 // 只供測試：讀狀態、固定亂數、快轉時間

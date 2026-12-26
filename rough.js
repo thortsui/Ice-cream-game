@@ -174,7 +174,7 @@ export class RoughSquad {
     w.t += dt; const a = w.p.clone(); w.v.y -= 9.8 * dt; w.p.addScaledVector(w.v, dt); w.g.position.copy(w.p); w.g.rotation.set(w.t * 9, w.t * 5, 0); const G = this.game, d = w.p.clone().sub(a), L = d.length() || 1e-6; let at = null, back = V();
     const f = G.nearest(w.p), P = f.pos, q = clamp(((P.x - a.x) * d.x + (P.z - a.z) * d.z) / Math.max(1e-6, d.x * d.x + d.z * d.z), 0, 1), h = a.clone().addScaledVector(d, q);
     if (Math.hypot(h.x - P.x, h.z - P.z) < .33 && h.y > .3 && h.y < 1.85) { const n = w.v.clone().setY(0).normalize(); at = h.addScaledVector(n, -.28); back = n.clone().multiplyScalar(-.7); if (!G.guest) { this.stats.hitMe++; G.knock(f.id, n, { dist: R.wad.dist, dark: true }); } sfx.thud(.4); }
-    else { const r = this.ray ||= new THREE.Raycaster(); r.set(a, d.clone().divideScalar(L)); r.far = L + .03; const s = r.intersectObjects(this.x.targets().filter(m => !m.userData.npc && !m.userData.mate), false)[0]; if (s) { at = s.point.clone().addScaledVector(d, -.06 / L); back = w.v.clone().multiplyScalar(-.12).setY(.4); } else if (w.p.y < .03 || w.t > 4) at = w.p.clone(); }
+    else { const r = this.ray ||= new THREE.Raycaster(); r.layers.enable(1); r.set(a, d.clone().divideScalar(L)); r.far = L + .03; const s = r.intersectObjects(this.x.targets().filter(m => !m.userData.npc && !m.userData.mate), false)[0]; if (s) { at = s.point.clone().addScaledVector(d, -.06 / L); back = w.v.clone().multiplyScalar(-.12).setY(.4); } else if (w.p.y < .03 || w.t > 4) at = w.p.clone(); }
     if (!at) return true; G.scene.remove(w.g); if (!G.guest) this.x.spill(w.sum, at, back); return false;
   }
 }
