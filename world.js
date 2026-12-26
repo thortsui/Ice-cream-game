@@ -24,7 +24,7 @@ export const ICE = { z: -1.6, oz: -1.97, ladle: [7.06, -1.3] };
 export const at = k => V(SPOT[k][0], 0, SPOT[k][1]);
 const G = (...a) => { const g = new THREE.Group(); g.add(...a); return g; };
 /** 全店配色：粉紅與天藍各半，白色只當襯底，可可色收邊 */
-export const C = { pink: 0xff3d8f, blue: 0x18a2e8, white: 0xfff4ec, cocoa: 0x5a2c22, top: 0xfbeee6, lemon: 0xffd23e };
+export const C = { pink: 0xff3d8f, blue: 0x18a2e8, white: 0xfff4ec, cocoa: 0x5a2c22, top: 0xffe8ee, lemon: 0xffd23e };
 const glossy = { roughness: .38 };
 
 /* ---------- 手上的東西 ---------- */
@@ -139,14 +139,14 @@ export function buildWorld(scene) {
   solid(24, 1, 18, 0, -.5, zc, 0, 'floor'); solid(24, 1, 18, 0, h + .5, zc); solid(24, 6, 1, 0, 2, z0 - .5); solid(24, 6, 1, 0, 2, z1 + .5); solid(1, 6, 18, x0 - .5, 2, zc); solid(1, 6, 18, x1 + .5, 2, zc);
 
   /* 房間 */
-  const pinkM = mat('clay', C.pink, glossy), blueM = mat('clay', C.blue, glossy), trim = mat('clay', C.white, glossy), cocoa = mat('clay', C.cocoa, { roughness: .5 }), wallB = dots('#7fcdf3', '#ffffff', '#ff8dbd'), wallP = dots('#ff96c4', '#ffffff', '#5fc4f2'), DW = .62, DH = 1.72;
+  const pinkM = mat('clay', C.pink, glossy), blueM = mat('clay', C.blue, glossy), trim = mat('clay', C.white, glossy), cocoa = mat('clay', C.cocoa, { roughness: .5 }), wallB = dots('#6fc6f1', '#9bdaf8', '#9bdaf8'), wallP = dots('#ff96c4', '#ffffff', '#5fc4f2'), DW = .62, DH = 1.72;
   { const g = new THREE.PlaneGeometry(20, 14).rotateX(-Math.PI / 2), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2); st.add(mesh(g, checker(), 0, 0, zc)); } // 大格亮面磚
   const uvw = (g, s = .5) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) + p.getZ(i)) * s, p.getY(i) * s); return g; };
   { const s = new THREE.Shape(); s.moveTo(x0, 0); s.lineTo(-DW, 0); s.lineTo(-DW, DH); s.absarc(0, DH, DW, Math.PI, 0, true); s.lineTo(DW, 0); s.lineTo(x1, 0); s.lineTo(x1, h); s.lineTo(x0, h); st.add(mesh(uvw(new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: false, curveSegments: 14 })), wallB, 0, 0, z0 - .2)); }
   const IX = 4.4; // 後牆從這裡往右是刨冰店：換成藍色系
   for (const [a, b, m] of [[x0, IX, wallP], [IX, x1, wallB]]) st.add(mesh(uvw(new THREE.BoxGeometry(b - a, h, .2).translate((a + b) / 2, 0, 0)), m, 0, h / 2, z1 + .1));
   st.add(mesh(uvw(new THREE.BoxGeometry(.2, h, 14)), wallP, x0 - .1, h / 2, zc), mesh(uvw(new THREE.BoxGeometry(.2, h, 14)), wallB, x1 + .1, h / 2, zc));
-  st.add(mesh(new THREE.BoxGeometry(20, .1, 14), mat('clay', 0xfff1ea, { emissive: 0x7a6c70 }), 0, h + .05, zc)); [-11, -8.6, -6.2, -3.8, -1.4, .8].forEach((z, i) => box(20, .2, .2, i % 2 ? pinkM : blueM, 0, h - .1, z, .06));
+  st.add(mesh(new THREE.BoxGeometry(20, .1, 14), mat('clay', 0xe6f7ff, { emissive: 0x8ea4ae }), 0, h + .05, zc)); [-11, -8.6, -6.2, -3.8, -1.4, .8].forEach((z, i) => box(20, .2, .2, i % 2 ? pinkM : blueM, 0, h - .1, z, .06));
   // 腰板：上下白邊夾著亮面色板；牆頂一圈粉紅白相間的圓弧掛簾
   const wains = (w, x, z, ry, m) => { const g = new THREE.Group(); g.add(mesh(rbox(w, .84, .04, .01), m, 0, .54, 0), mesh(rbox(w, .12, .06, .012), cocoa, 0, .06, 0), mesh(rbox(w, .09, .09, .03), trim, 0, 1, .01)); g.position.set(x, 0, z); g.rotation.y = ry; st.add(g); }, sw = 10 - DW - .1, sx = (10 + DW + .1) / 2;
   for (const s of [-1, 1]) wains(sw, s * sx, z0 + .02, 0, pinkM); wains(14, x0 + .02, zc, Math.PI / 2, blueM); wains(14, x1 - .02, zc, -Math.PI / 2, pinkM); wains(IX - x0, (x0 + IX) / 2, z1 - .02, Math.PI, blueM); wains(x1 - IX, (x1 + IX) / 2, z1 - .02, Math.PI, pinkM);
@@ -273,7 +273,7 @@ export function buildWorld(scene) {
   { // 門上的招牌：橢圓牌加三球冰淇淋，原創圖案
     const c = document.createElement('canvas'); c.width = 768; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#e3206f'; g.font = '900 118px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('黏土冰淇淋', 384, 134); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const oval = (a, b, d) => { const s = new THREE.Shape(); s.absellipse(0, 0, a, b, 0, Math.PI * 2); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3, curveSegments: 26 }); }, y = 3.05, z = z0 + .03;
     st.add(mesh(oval(1.32, .43, .05), pinkM, 0, y, z), mesh(oval(1.2, .33, .03), trim, 0, y, z + .06)); const f = mesh(new THREE.PlaneGeometry(1.95, .65), new THREE.MeshStandardMaterial({ map: t, roughness: .6, alphaTest: .4 }), 0, y, z + .115, false); scene.add(f);
-    const cone = mesh(new THREE.ConeGeometry(.12, .34, 18).rotateX(Math.PI), mat('clay', 0xe79a3c), 0, y + .42, z + .12); st.add(cone); [[-.09, .66, pinkM], [.09, .66, blueM], [0, .79, mat('clay', 0xfff3d6)]].forEach(([x, q, m]) => st.add(mesh(new THREE.SphereGeometry(.115, 20, 14), m, x, y + q, z + .12))); }
+    const cone = mesh(new THREE.ConeGeometry(.12, .34, 18).rotateX(Math.PI), mat('clay', 0xe79a3c), 0, y + .42, z + .12); st.add(cone); [[-.09, .66, pinkM], [.09, .66, blueM], [0, .79, iceMat('soft')]].forEach(([x, q, m]) => st.add(mesh(new THREE.SphereGeometry(.115, 20, 14), m, x, y + q, z + .12))); }
   deco('deco_plant', 9.4, 0, -11.9); deco('deco_plant', -1.45, 0, -12, 2, .85); W.obst.push([9.4, -11.9, .3], [-1.45, -12, .28], [1.35, -11.8, .4]); deco('deco_menu', 1.35, 0, -11.8, -.25); deco('deco_pilea', -2.5, TOP, -1.6, .4, .6);
 
   /* 走道格子與找路（客人用） */

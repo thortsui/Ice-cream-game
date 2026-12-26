@@ -44,13 +44,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 25% 25%,#fff 0 17px,#0000 18px) 0 0/120px 120px,radial-gradient(circle at 75% 75%,#fff 0 17px,#0000 18px) 0 0/120px 120px,radial-gradient(circle at 75% 25%,#ff8dbd 0 8px,#0000 9px) 0 0/120px 120px,#8fd6f5;text-align:center;padding:24px;transition:opacity .4s,visibility .4s}
 #menu.off{opacity:0;visibility:hidden;pointer-events:none}#menu h1{margin:0 0 6px;font-size:36px}#menu h1,#load h1{color:#d81b6c;-webkit-text-stroke:8px #fff;paint-order:stroke fill;letter-spacing:1px}#first,#sure,#msg{background:#fff;border-radius:28px;padding:22px 26px 14px;box-shadow:0 5px 0 #ff5fa2,0 10px 22px #43213a33}#menu #sure{gap:12px}#menu p{margin:0;font-size:16px;line-height:1.7}#menu div{display:flex;flex-direction:column;align-items:center;gap:14px}
 #menu button{font:inherit;cursor:pointer;border:0;color:inherit}.main{position:static!important;min-width:210px;padding:15px 30px 18px;border-radius:24px;font-size:23px!important;font-weight:700!important;background:#d81b6c!important;color:#fff!important}
-.plain{background:none;padding:12px 24px;font-size:16px!important;color:#7a4a68!important}#saved{min-height:1.7em;color:#7a4a68}#sure,#menu.ask #first{display:none!important}#menu.ask #sure{display:flex!important}
+.plain{background:none;padding:12px 24px;font-size:16px!important;color:#7a4a68!important}#saved:empty{display:none}#saved{color:#7a4a68}#sure,#menu.ask #first{display:none!important}#menu.ask #sure{display:flex!important}
 #load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 25% 25%,#fff 0 17px,#0000 18px) 0 0/120px 120px,radial-gradient(circle at 75% 75%,#fff 0 17px,#0000 18px) 0 0/120px 120px,radial-gradient(circle at 75% 25%,#ff8dbd 0 8px,#0000 9px) 0 0/120px 120px,#8fd6f5;text-align:center;padding:24px;transition:opacity .5s}
 #load h1{margin:0;font-size:34px}#load p{margin:0;padding:12px 20px;font-weight:600;font-size:16px;line-height:1.7;max-width:22em}#bar{width:210px;height:14px;border-radius:9px;background:#fff;border:3px solid #fff;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#ff3d8f;border-radius:9px;transition:width .25s}
 #load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
 @media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./debug.js":"./debug.js?v=a5920bd6","./dress.js":"./dress.js?v=a5920bd6","./game.js":"./game.js?v=a5920bd6","./hands.js":"./hands.js?v=a5920bd6","./kit.js":"./kit.js?v=a5920bd6","./locks.js":"./locks.js?v=a5920bd6","./npc.js":"./npc.js?v=a5920bd6","./progress.js":"./progress.js?v=a5920bd6","./rope.js":"./rope.js?v=a5920bd6","./sdf.js":"./sdf.js?v=a5920bd6","./swipe.js":"./swipe.js?v=a5920bd6","./toppings.js":"./toppings.js?v=a5920bd6","./world.js":"./world.js?v=a5920bd6"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./debug.js":"./debug.js?v=3dee511e","./dress.js":"./dress.js?v=3dee511e","./game.js":"./game.js?v=3dee511e","./hands.js":"./hands.js?v=3dee511e","./kit.js":"./kit.js?v=3dee511e","./locks.js":"./locks.js?v=3dee511e","./npc.js":"./npc.js?v=3dee511e","./progress.js":"./progress.js?v=3dee511e","./rope.js":"./rope.js?v=3dee511e","./sdf.js":"./sdf.js?v=3dee511e","./swipe.js":"./swipe.js?v=3dee511e","./toppings.js":"./toppings.js?v=3dee511e","./world.js":"./world.js?v=3dee511e"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
@@ -65,12 +65,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='a5920bd6';
+window.VER='3dee511e';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=a5920bd6" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=3dee511e" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>

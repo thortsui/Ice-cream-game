@@ -9,7 +9,7 @@ export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfff3d6 }, straw: { name: '草莓', color: 0xff5f8d }, soft: { name: '霜淇淋', color: 0xfbf5ea }, ice: { name: '刨冰', color: 0xe9f5fb } };
+export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfffcf5 }, straw: { name: '草莓', color: 0xff8088 }, soft: { name: '霜淇淋', color: 0xfffdf8 }, ice: { name: '刨冰', color: 0xe9f5fb } };
 
 /* ---------- 程式產生的紋理 ---------- */
 const S = 256;
@@ -57,7 +57,7 @@ export function checker() {
 }
 /** 整間店的光：少一點平均的環境光、主光強一點，暗處帶顏色；色調映射用不會把顏色洗淡的 Neutral */
 export function setMood(renderer, scene, sun) {
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; scene.background = new THREE.Color(0x9adcf8); scene.environmentIntensity = .62; scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffffff); o.groundColor.set(0xffd2c6); o.intensity = 1.25; } }); sun.color.set(0xfff2e0); sun.intensity = 1.7; sun.shadow.intensity = .85;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; scene.background = new THREE.Color(0x9adcf8); scene.environmentIntensity = .62; scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffffff); o.groundColor.set(0xe6e2f2); o.intensity = 1.25; } }); sun.color.set(0xfff6ea); sun.intensity = 1.7; sun.shadow.intensity = .85;
 }
 
 /** 依比例混合口味顏色，並維持高飽和。list：[[口味, 量], ...] */
