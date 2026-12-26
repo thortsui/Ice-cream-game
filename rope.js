@@ -35,7 +35,7 @@ export class Soft {
   }
   put(x, y, z, r) { const i = this.n++; this.x[i] = x; this.y[i] = y; this.z[i] = z; this.r[i] = r; this.age[i] = 0; { const p = this.tw[i - 1] ?? 0, a = Math.atan2(this.dz, this.dx); this.tw[i] = i ? p + Math.atan2(Math.sin(a - p), Math.cos(a - p)) : a; } if (this.tail < 0) { const k = this.key(x, z), l = this.map.get(k); l ? l.push(i) : this.map.set(k, [i]); } const t = y + RAD * FLAT * Math.min(1, r); if (t > this.top) { this.top = t; this.tx = x; this.tz = z; } }
   /** 收尾的尖角被壓掉 */
-  untip() { this.n = this.tailAt; this.tailAt = -1; this.done = Math.min(this.done, this.n - 1); this.top = -9; for (let i = Math.max(0, this.n - 60); i < this.n; i++) if (this.y[i] + RAD * FLAT > this.top) { this.top = this.y[i] + RAD * FLAT; this.tx = this.x[i]; this.tz = this.z[i]; } }
+  untip() { this.n = this.tailAt; this.tailAt = -1; this.sent = Math.min(this.sent || 0, this.n); this.done = Math.min(this.done, this.n - 1); this.top = -9; for (let i = Math.max(0, this.n - 60); i < this.n; i++) if (this.y[i] + RAD * FLAT > this.top) { this.top = this.y[i] + RAD * FLAT; this.tx = this.x[i]; this.tz = this.z[i]; } }
   /** 目前高度該繞多大圈：底下寬、越高越窄 */
   coil() { const s = this.sup, ball = s.kind === 'ball', c0 = ball ? cl(s.r * .5, .014, .036) : cl(s.r - RAD * .8, .013, .04), h = this.n ? this.y[this.n - 1] - (ball ? s.y + s.r : s.y) : 0, g = this.n * GAP; return (c0 + (Math.min(c0, .0145) - c0) * sm(h / .125)) * Math.min(1, .7 + g / .08) * (1 - .6 * cl(this.vc / .12, 0, 1)) + .0016 * Math.sin(g * 9) * sm(h / .2); }
   /** 往前鋪一小段 */
@@ -91,6 +91,23 @@ export class Soft {
     const o = [], L = [], N0 = this.tailAt >= 0 ? this.tailAt : this.n, top = this.body; for (let i = 0; i < N0; i++) if (this.y[i] > top - down - RAD) L.push(i);
     for (const i of L) { const m = this.chunks[Math.floor(i / SEG)], P = m.p.array, N = m.n.array; for (let k = 0; k < RING; k++) { const v = ((i % SEG) * RING + k) * 3, y = P[v + 1], ny = N[v + 1]; if (y < top - down || ny < -.1) continue; const x = P[v] + N[v] * .004, h = y + ny * .004, z = P[v + 2] + N[v + 2] * .004; if (!L.some(j => Math.abs(j - i) > 3 && (this.x[j] - x) ** 2 + ((this.y[j] - h) / FLAT) ** 2 + (this.z[j] - z) ** 2 < (RAD * this.r[j]) ** 2)) o.push([P[v], y, P[v + 2], N[v], ny, N[v + 2]]); } } return o;
   }
+  /* ---- 多人：把算好的點傳給別人，別人照著鋪，不重算 ---- */
+  /** 目前可以送到第幾點：收尾的尖角還沒收完時先不送 */
+  get ready() { return this.tail >= 0 ? this.tailAt : this.n; }
+  /** 從第 from 點打包到 to；每點 8 位元組，base64 */
+  dump(from, to = this.ready) {
+    const v = new DataView(new ArrayBuffer((to - from) * 8)); for (let i = from, o = 0; i < to; i++, o += 8) { v.setInt16(o, cl(Math.round(this.x[i] * 2e4), -32767, 32767)); v.setInt16(o + 2, cl(Math.round(this.z[i] * 2e4), -32767, 32767)); v.setUint16(o + 4, cl(Math.round(this.y[i] * 1e4) + 2000, 0, 65535)); v.setUint8(o + 6, cl(Math.round(this.r[i] * 200), 0, 255)); v.setUint8(o + 7, Math.round(this.tw[i] / TAU * 256) & 255); }
+    let s = ''; const b = new Uint8Array(v.buffer); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s);
+  }
+  /** 從第 from 點接上收到的點；from 比現在少＝從那裡覆蓋。格式不對回傳 false */
+  feed(from, str, tail = -1, old = false) {
+    let b; try { b = atob(str); } catch { return false; } const N = b.length / 8; if (!Number.isInteger(N) || !Number.isInteger(from) || from > this.n || from < Math.max(0, this.n - TAIL * 2)) return false; if (tail !== -1 && (!Number.isInteger(tail) || tail < 1 || tail > from + N)) return false;
+    if (from < this.n) { this.tailAt = from; this.untip(); } const v = new DataView(new Uint8Array([...b].map(c => c.charCodeAt(0))).buffer); this.tail = -1; this.tailAt = -1;
+    for (let i = 0, o = 0; i < N; i++, o += 8) { const x = v.getInt16(o) / 2e4, z = v.getInt16(o + 2) / 2e4, y = (v.getUint16(o + 4) - 2000) / 1e4, k = this.n; if (k) { const dx = x - this.x[k - 1], dz = z - this.z[k - 1], l = Math.hypot(dx, dz); if (l > 1e-5) { this.dx = dx / l; this.dz = dz / l; } } if (tail >= 0 && k >= tail) this.tail = 0; this.put(x, y, z, v.getUint8(o + 6) / 200); this.tw[k] = v.getUint8(o + 7) / 256 * TAU; if (old) this.age[k] = 9; }
+    this.tail = -1; this.tailAt = tail; this.sent = this.n; if (this.n) { this.cx = this.x[this.n - 1]; this.cz = this.z[this.n - 1]; } this.draw(); return true;
+  }
+  /** 別人擠的：只有新鋪的那段慢慢壓平 */
+  settle(dt) { if (this.done >= this.n) return; for (let i = this.done; i < this.n; i++) this.age[i] += dt; this.draw(); }
   dispose() { this.mesh.children.forEach(o => o.geometry.dispose()); this.mat.dispose(); }
 }
 /** 做好的一小份（點單圖、奶昔杯裡用）：回傳外形與高度 */

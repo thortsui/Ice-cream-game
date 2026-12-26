@@ -15,5 +15,8 @@ const KEY = 'iceSave', VER = 1, MAX = 1e9;
 /** 讀存檔；沒有、壞掉、版本不合、不能存取時都回傳 null，當成新遊戲 */
 export function load() { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && o.v === VER && Number.isFinite(o.cash) && o.cash >= 0 && o.cash <= MAX ? { cash: Math.floor(o.cash), tut: o.tut === true || o.cash > 0 } : null; } catch { return null; } }
 /** 解鎖由總額推算，open 只是方便查看 */
-export function save(cash, tut) { try { localStorage.setItem(KEY, JSON.stringify({ v: VER, cash, tut: !!tut, open: Object.keys(LOCKS).filter(k => cash >= LOCKS[k].at) })); return true; } catch { return false; } }
-export function wipe() { try { localStorage.removeItem(KEY); } catch { } }
+let frozen = false;
+/** 到別人的店幫忙時：自己的存檔完全不寫、不刪 */
+export const freeze = v => { frozen = v; };
+export function save(cash, tut) { if (frozen) return false; try { localStorage.setItem(KEY, JSON.stringify({ v: VER, cash, tut: !!tut, open: Object.keys(LOCKS).filter(k => cash >= LOCKS[k].at) })); return true; } catch { return false; } }
+export function wipe() { if (frozen) return; try { localStorage.removeItem(KEY); } catch { } }

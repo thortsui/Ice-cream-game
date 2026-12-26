@@ -83,12 +83,14 @@ export const sfx = {
 export const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
 
 /* ---------- 模型庫 ---------- */
-export const models = {};
+export const models = {}; let extra = async () => null;
+/** 之後才需要的模型（多人模式的店員） */
+export const loadExtra = k => extra(k);
 export async function loadModels(onProgress) {
   /** 下載失敗自動再試，最多 3 次，間隔越來越長 */
   const again = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= 3) throw e; await new Promise(r => setTimeout(r, [400, 1200, 3000][i])); } };
   let man; try { man = await again(async () => { const r = await fetch('assets/models/manifest.json', { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }); } catch { return; }
   const L = new GLTFLoader(); const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); L.setMeshoptDecoder(MeshoptDecoder);
-  const list = Object.entries(man.models || man); let n = 0;
-  await Promise.all(list.map(async ([k, info]) => { try { const g = await again(() => L.loadAsync('assets/models/' + (info.file || k + '.glb'))); models[k] = { ...info, scene: g.scene }; } catch (e) { console.warn('模型載入失敗，改用內建造型：' + k); } onProgress && onProgress(++n / list.length); }));
+  const all = Object.entries(man.models || man), list = all.filter(([k]) => !k.startsWith('staff')); let n = 0; /* 店員只有多人模式才用到，那時再下載 */ extra = async k => { const e = all.find(e => e[0] === k); if (!e || models[k]) return models[k]; const [g, l] = await Promise.all([again(() => L.loadAsync('assets/models/' + e[1].file)), e[1].lod ? L.loadAsync('assets/models/' + e[1].lod).catch(() => null) : null]); return models[k] = { ...e[1], scene: g.scene, far: l && l.scene }; };
+  await Promise.all(list.map(async ([k, info]) => { try { const g = await again(() => L.loadAsync('assets/models/' + (info.file || k + '.glb'))); models[k] = { ...info, scene: g.scene }; if (info.lod) { const l = await L.loadAsync('assets/models/' + info.lod).catch(() => null); if (l) models[k].far = l.scene; } } catch (e) { console.warn('模型載入失敗，改用內建造型：' + k); } onProgress && onProgress(++n / list.length); }));
 }
