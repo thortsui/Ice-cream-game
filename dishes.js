@@ -14,5 +14,5 @@ const HAND = {
 };
 /** 做一份菜，縮放到寬、高都不超過 size，中心在原點；往前傾，看得到盤子裡的東西 */
 export function makeDish(k, size = .36) {
-  const o = new THREE.Group(), g = new THREE.Group(), i = new THREE.Group(), M = models['dish_' + k]; M ? i.add(M.scene.clone(true)) : (HAND[k] || HAND.fish)(i); i.rotation.x = .55; g.add(i); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()); i.position.sub(b.getCenter(new THREE.Vector3())); g.scale.setScalar(size / Math.max(s.x, s.y, .01)); o.add(g); return o;
+  const o = new THREE.Group(), g = new THREE.Group(), i = new THREE.Group(), M = models['dish_' + k]; if (M) i.add(M.scene.clone(true)); else { (HAND[k] || HAND.fish)(i); i.rotation.x = .55; } g.add(i); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()); i.position.sub(b.getCenter(new THREE.Vector3())); g.scale.setScalar(size / Math.max(s.x, s.y, .01)); o.add(g); return o;
 }

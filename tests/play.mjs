@@ -2,7 +2,7 @@
 import { open } from './serve.mjs';
 export async function start(o = {}) {
   const t = await open(o), { p, c } = t, cdp = await c.newCDPSession(p), pts = new Map(); await p.waitForFunction(() => document.getElementById('load').classList.contains('off'), null, { timeout: 45000 });
-  await p.evaluate(s => { __game.setSeed(s); if (!window.live) __game.pause(true); __game.game.spawning = false; }, o.seed || 7); if (!o.menu) await p.evaluate(b => { if (__game.begin) __game.begin(b); }, o.begin || { all: true }); // 預設全部解鎖、原價，和以前一樣測玩法 if (!o.live) await p.waitForTimeout(80);
+  await p.evaluate(s => { __game.setSeed(s); if (!window.live) __game.pause(true); __game.game.spawning = false; }, o.seed || 7); if (!o.menu) await p.evaluate(b => { if (__game.begin) __game.begin(b); }, o.begin || { all: true }); if (o.begin && o.begin.rough) await p.waitForFunction(() => __game.game.rough.ready, null, { timeout: 30000 }); // 預設全部解鎖、原價，和以前一樣測玩法 if (!o.live) await p.waitForTimeout(80);
   const send = (type, l) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: l }), g = {
     ...t, ev: (f, a) => p.evaluate(f, a), state: () => p.evaluate(() => __game.state()), fast: s => p.evaluate(s => __game.fast(s), s), cpu: rate => cdp.send('Emulation.setCPUThrottlingRate', { rate }), hint: () => p.evaluate(() => __game.hint()),
     async box(sel) { const b = await p.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; },
