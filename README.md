@@ -228,5 +228,5 @@
   - 新增 `net.js`、`qr.js`、`lobby.js`、`coop.js`、`mates.js`、`hurt.js`、`wallet.js`、`tests/net.mjs`、`tests/team.mjs`、`tests/coop.mjs`、`tests/coopfuzz.mjs`、`tests/coopreal.mjs`、`tests/hurt.mjs`、`tests/wallet.mjs`、`docs/多人連線設計.md`。
   - 只做了快速檢查，真的手機還沒測。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版；用兩個瀏覽器在正式網址開房、加入、開始營業都正常。
-- 2026-12-27（第十五次）
+- **2026-12-27（手不再卡一下）**：
   - 砸東西打中的瞬間，手不會再停住又彈走；頓格只停店裡的東西，自己的手、腳步、鏡頭照常動。
