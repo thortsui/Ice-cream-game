@@ -96,6 +96,7 @@ export const sfx = {
   bell() { tone('sine', 1320, 1310, .5, .12); tone('sine', 1760, 1750, .6, .08, .12); }, happy() { [523, 659, 784].forEach((f, i) => tone('triangle', f, f, .16, .16, i * .08)); }, meh() { tone('triangle', 330, 240, .3, .16); },
   blend() { hiss('bandpass', 420, 520, .13, .3, 5); tone('sawtooth', 150, 156, .12, .06); }, glug() { hiss('lowpass', 500, 260, .12, .25, 4); }, plop() { tone('sine', 260, 90, .13, .35); hiss('lowpass', 900, 200, .12, .3); },
   unlock() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .24, .2, i * .09)); tone('sine', 2093, 2100, .5, .1, .36); hiss('highpass', 3000, 6000, .5, .1, 1, .3); }, shave() { hiss('highpass', 2600, 1700, .12, .2, 1.5); hiss('bandpass', 700, 520, .12, .16, 5); }, step() { tone('sine', 880, 990, .12, .12); },
+  mop() { hiss('bandpass', 620, 1250, .2, .16, 2.2); hiss('lowpass', 420, 240, .16, .12, 3); },
   angry() { tone('sawtooth', 190, 120, .22, .1); tone('sawtooth', 170, 90, .28, .1, .18); }, oof() { tone('triangle', 420, 170, .24, .22); },
 };
 export const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
