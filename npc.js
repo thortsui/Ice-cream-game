@@ -110,7 +110,7 @@ const pt = a => V(a[0], 0, a[1]);
 /** 付完錢坐下來吃的機率、吃多久（秒）、店內總人數上限 */
 export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 /** 客人的狀態名稱；多人連線用順序傳，所以新的加在最後面 */
-export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim'];
+export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim', 'toshelf', 'pick', 'browse', 'line'];
 let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
 export class Customer {
   constructor(game, slot, order, shop = 0, o = {}) {
@@ -134,16 +134,21 @@ export class Customer {
   get pos() { return this.g.position; }
   get queued() { return this.state === 'enter' || this.state === 'wait'; }
   go(path, state, sp = 1.15) { this.path = path; this.state = state; this.maxSpeed = sp; this.t = 0; }
+  /** 去付錢：兩個位置都有人就在後面排隊，有空位再上前 */
+  toPay() {
+    const L = this.game.customers.filter(c => c !== this && c.shop === this.shop), i = [0, 1].find(n => !L.some(c => c.spot === n && (c.state === 'topay' || c.state === 'pay'))), W = this.game.world, far = Math.abs(this.pos.x - this.S.pay[0][0]) > 5.5;
+    if (i == null && this.state === 'line') return; let to; if (i != null) { this.spot = i; to = pt(this.S.pay[i]); } else { const q = L.filter(c => c.state === 'line').length, r = .7 * (1 + (q >> 1)); to = pt(this.S.pay[q % 2]).add(this.shop ? V(0, 0, -r) : V(r, 0, 0)); this.lineN = (this.game.lineN = (this.game.lineN || 0) + 1); }
+    const via = V(this.S.pay[0][0], 0, -3.5), l = far ? [...W.path(this.pos, via), ...W.path(via, to)] : W.path(this.pos, to); this.go(l, i != null ? 'topay' : 'line'); // 從貨架過來時走外側，不穿過排隊的人
+  }
   receive(stack, acc, amount) { this.carry = stack; this.amount = amount; this.told(acc); this.state = 'taste'; this.t = 0; }
   /** 吃了第一口的反應 */
   told(acc) { this.acc = acc; this.bubble.say(verdict(acc), acc >= 70 ? '#5f7f4f' : acc >= 45 ? '#8a6b3c' : '#a5493c'); acc >= 70 ? sfx.happy() : sfx.meh(); this.happy = acc >= 70; }
   get out() { return this.pos.z < ROOM.z0 + .4; }
   exit() { const d = V(0, 0, ROOM.z0 + .5); return this.out ? [V(0, 0, ROOM.z0 - 1.3)] : [...this.game.world.path(this.pos, d), V(0, 0, ROOM.z0 - 1.3)]; }
-  leaveSeat() { if (this.seat) { this.seat.used = null; this.seat = null; } }
-  /** 找一張站得好好的空椅子 */
+  leaveSeat() { if (this.seat) { this.seat.used = null; this.seat = null; } this.table = null; }
+  /** 找一張站得好好、走得到的空椅子（furniture.js） */
   findSeat() {
-    const L = this.game.world.furniture.filter(f => f.kind === 'chair' && !f.used && f.up > .97 && f.table.up > .97 && f.b.position.y < f.hh + .05 && Math.abs(f.g.position.distanceTo(f.table.g.position) - .67) < .2); if (!L.length) return false;
-    const f = L[Math.floor(rnd() * L.length)], c = f.g.position, d = c.clone().sub(f.table.g.position).setY(0).normalize(); this.seat = f; f.used = this; this.seatAt = c.clone().setY(0); this.seatYaw = Math.atan2(-d.x, -d.z); this.front = c.clone().setY(0).addScaledVector(d, .48); this.go(this.game.world.path(this.pos, this.front), 'toseat', 1.3); return true;
+    const o = this.game.furn.seat(); if (!o) return false; this.seat = o.f; this.table = o.table; o.f.used = this; this.seatAt = o.f.g.position.clone().setY(0); this.seatYaw = o.yaw; this.front = o.front; this.go(this.game.world.path(this.pos, this.front), 'toseat', 1.3); return true;
   }
   /** 手上的東西被搶走 */
   robbed(by = this.game.player) { const c = this.carry; this.carry = null; this.bubble.want = 0; this.standUp(); this.hitYaw = Math.atan2(by.x - this.pos.x, by.z - this.pos.z); this.w.hit = .5; this.state = 'stagger'; this.t = .2; sfx.oof(); return c; }
@@ -158,13 +163,14 @@ export class Customer {
   update(dt, cam) { this.think(dt, cam); this.show(dt, cam); }
   /** 決定要做什麼、走到哪裡（多人時只有房主算） */
   think(dt, cam) {
-    const S = this.state, p = this.pos; this.t += dt; cam = this.seen = this.game.near ? this.game.near(p) : cam; let sp = 0, face = null; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
-    if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt'].includes(S)) {
+    this.t += dt; this.game.shelf.think(this); const S = this.state, p = this.pos; cam = this.seen = this.game.near ? this.game.near(p) : cam; let sp = 0, face = null; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
+    if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt', 'toshelf', 'line'].includes(S)) {
       const out = S === 'leave' || S === 'storm', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
-      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
+      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat && !this.ghost) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
     } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
     { const v = this.vel, k = ['sit', 'eat', 'stand', 'fall'].includes(S) ? v.set(0, 0, 0) && 1 : 9, a = Math.exp(-k * dt), g = (1 - a) / k; p.x += want.x * dt + (v.x - want.x) * g; p.z += want.z * dt + (v.z - want.z) * g; v.sub(want).multiplyScalar(a).add(want); if (sp && v.lengthSq() > .04) face = Math.atan2(v.x, v.z); } // 起步、轉彎、停下都是漸變
-    if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; const m = this.game.customers.filter(c => c !== this && c.shop === this.shop && (c.state === 'topay' || c.state === 'pay')).length, l = this.game.world.path(p, pt(this.S.pay[m % 2])); this.go(l, 'topay'); }
+    if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; this.toPay(); }
+    if (S === 'topay' && this.t > 14) this.toPay(); if (S === 'line' && !this.game.customers.some(c => c !== this && c.shop === this.shop && c.state === 'line' && c.lineN < this.lineN)) this.toPay();
     if (S === 'pay') { this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07); if (this.t > .75 && !this.paid) { this.paid = true; this.game.putMoney(this.amount, wp(this.B['hand' + this.free]), this.shop); } if (this.t > 1.5 && !(rnd() < STAY.sit && this.findSeat())) this.go(this.exit(), 'leave'); }
     if (S === 'toseat' && (this.seat.up < .9 || this.seat.g.position.distanceTo(V(this.seatAt.x, this.seat.hh, this.seatAt.z)) > .15)) { this.leaveSeat(); if (!this.findSeat()) this.go(this.exit(), 'leave'); }
     if (S === 'sit') { const k = ease(this.t / .8); p.lerpVectors(this.front, this.seatAt, k); if (this.t > .8) { this.state = 'eat'; this.t = 0; this.stay = STAY.min + rnd() * (STAY.max - STAY.min); } }
@@ -177,14 +183,14 @@ export class Customer {
   }
   /** 多人的訪客：照房主的快照擺位置和狀態 */
   sync(s, dt) {
-    this.pos.set(s.x, s.y, s.z); this.yaw = this.g.rotation.y = s.yaw; this.speed = s.speed; this.ph += s.speed * dt * 6.4 / (this.h / 1.5); this.t = s.age; this.eaten = Math.max(this.eaten, s.eaten); const S = s.state; if (S === this.state) return; const old = this.state; this.state = S; if (S === 'wait') { this.bubble.want = 1; if (old === 'enter') sfx.bell(); } else if (S !== 'taste') this.bubble.want = 0; if (S === 'angry') sfx.angry(); if (S === 'fall') this.boom = false; if (S === 'stagger' || S === 'fall') this.wasHit = true; if (S === 'pay') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07);
+    this.pos.set(s.x, s.y, s.z); this.yaw = this.g.rotation.y = s.yaw; this.speed = s.speed; this.ph += s.speed * dt * 6.4 / (this.h / 1.5); this.t = s.age; this.eaten = Math.max(this.eaten, s.eaten); const S = s.state; if (S === this.state) return; const old = this.state; this.state = S; if (['wait', 'toshelf', 'pick', 'browse'].includes(S)) { this.bubble.want = 1; if (S === 'wait' && old === 'enter') sfx.bell(); } else if (S !== 'taste') this.bubble.want = 0; if (S === 'angry') sfx.angry(); if (S === 'fall') this.boom = false; if (S === 'stagger' || S === 'fall') this.wasHit = true; if (S === 'pay') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07);
   }
   /** 被丟到的樣子；真正的反應由房主決定 */
   flinch() { this.w.hit = 1; this.bubble.want = 0; sfx.oof(); }
   /** 動作、表情、對話框（每個人自己畫） */
   show(dt, eye) {
     const S = this.state, W = this.w, cam = this.seen || eye; { const c = this.t % 2.6; if (S === 'sit') W.sit = ease(this.t / .8); else if (S === 'eat') W.sit = 1; else if (S === 'stand') W.sit = 1 - ease(this.t / .8); else W.sit = damp(W.sit, 0, 9, dt); W.bite = damp(W.bite, S === 'eat' && c > 1.2 && c < 2.2 ? 1 : 0, 7, dt); if (this.carry && this.eaten > this.ate) { this.ate = this.eaten; this.carry.consume(this.eaten); } }
-    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 ? 1 : 0, 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
+    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 || S === 'pick' ? 1 : 0, S === 'pick' ? 12 : 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
     W.fall = S === 'fall' ? (this.t < .42 ? ease(this.t / .42) : this.t < 1.35 ? 1 : 1 - ease((this.t - 1.35) / .95)) : damp(W.fall, 0, 10, dt); if (S === 'fall' && this.t > .4 && !this.boom) { this.boom = true; sfx.thud(.8); this.game.shake(.012); }
     this.pose(cam); const hp = wp(this.B.head), top = hp.y + .28 + this.h * .1, an = this.anger, as = W.rage * (1 + Math.sin(this.t * 11) * .1); this.bubble.update(dt, hp.x, Math.min(top + .32, 2.35), hp.z, eye); an.visible = as > .02; an.scale.setScalar(Math.max(.001, as)); an.position.set(hp.x, top + .1, hp.z); an.rotation.y = Math.atan2(eye.x - hp.x, eye.z - hp.z);
     this.head.position.copy(hp).y += .09; const c = wp(this.B.chest), u = wp(this.B.hips); this.torso.quaternion.setFromUnitVectors(V(0, 1, 0), c.clone().sub(u).normalize()); this.torso.position.copy(c.lerp(u, .55)); this.head.updateMatrixWorld(); this.torso.updateMatrixWorld();
@@ -205,7 +211,7 @@ export class Customer {
     }
     if (this.carry) this.carry.follow(wp(B['hand' + this.side]), this.yaw);
   }
-  arrive() { this.t = 0; if (this.state === 'enter') { this.state = 'wait'; this.bubble.want = 1; sfx.bell(); } else if (this.state === 'topay') this.state = 'pay'; else if (this.state === 'toseat') { this.state = 'sit'; this.front = this.pos.clone().setY(0); } else this.dead = true; }
+  arrive() { this.t = 0; if (this.state === 'enter') { this.state = 'wait'; this.bubble.want = 1; sfx.bell(); } else if (this.state === 'topay') this.state = 'pay'; else if (this.state === 'toshelf') this.state = 'pick'; else if (this.state === 'line') return; else if (this.state === 'toseat') { this.state = 'sit'; this.front = this.pos.clone().setY(0); } else this.dead = true; }
   /** 找離撞擊點最近的骨頭，讓污漬跟著身體動 */
   boneNear(p) { let b = null, d = 9; for (const n of ['head', 'chest', 'spine', 'hips', 'upperLegL', 'upperLegR', 'lowerLegL', 'lowerLegR']) { const e = wp(this.B[n]); if (n === 'head') e.y += .1; const q = e.distanceTo(p); if (q < d) { d = q; b = this.B[n]; } } return b; }
   dispose() { this.leaveSeat(); this.game.scene.remove(this.g, this.head, this.torso, this.anger); this.torso.geometry.dispose(); this.bubble.dispose(); this.carry && this.carry.dispose(); this.carry = null; for (const s of [...this.skins, ...this.far]) s.skeleton && s.skeleton.dispose(); }

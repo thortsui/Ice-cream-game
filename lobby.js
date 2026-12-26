@@ -60,8 +60,8 @@ export function lobby(K) {
   function label() { if (room) chip.textContent = '玩家 ' + room.players.size; }
   chip.addEventListener('click', panel);
   /** 在場的人加起來多少 */
-  function total() { let v = 0; for (const q of room.players.values()) if (q.on) v += co.rich.get(q.id) || 0; return el('p', { class: 'sum', textContent: '合計 $' + v }); }
-  function panel() { redraw = panel; show(1, el('div', { class: 'row' }, code(false), el('div', { class: 'col' }, h('一起玩的人'), list(room.isHost), total(), p('大家的錢加起來，到了就開放', 1), main('繼續玩', () => { redraw = () => { }; hide(); }), leaveBtn()))); }
+  function total() { let v = 0; for (const q of room.players.values()) if (q.on) v += co.rich.get(q.id) || 0; return el('p', { class: 'sum', textContent: `合計 $${v}，看總和開放新東西` }); }
+  function panel() { redraw = panel; show(1, el('div', { class: 'row' }, code(false), el('div', { class: 'col' }, h('一起玩的人'), list(room.isHost), total(), main('繼續玩', () => { redraw = () => { }; hide(); }), leaveBtn()))); }
   function leaveBtn() { let sure = 0; const s = room.isHost ? '關店，結束多人' : '離開這間店', b = plain(s, () => { if (!sure) { sure = 1; b.textContent = room.isHost ? '大家都會離開，確定？' : '確定離開？'; setTimeout(() => { sure = 0; b.textContent = s; }, 3500); return; } b.disabled = true; bye(); }); return b; }
   /** 剛放進收銀機的錢可能還在路上：訪客最多等 1.5 秒，收到再離開 */
   async function bye() { if (!room.isHost) for (let i = 0; i < 15 && room.want.size && room.state === 'open'; i++) await new Promise(r => setTimeout(r, 100)); room.leave(); }

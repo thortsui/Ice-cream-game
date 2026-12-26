@@ -18,7 +18,7 @@ export const ROUGH = {
 };
 const R = ROUGH, yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), turned = (a, b) => ((a - b) % 6.28319 + 9.42478) % 6.28319 - Math.PI;
 /** 這些狀態的客人才嚇得跑 */
-const CALM = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand'];
+const CALM = ['enter', 'toshelf', 'pick', 'browse', 'line', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand'];
 
 /** 專用模型沒下載到時，替簡單的黏土人加上配件，仍然認得出來 */
 function dress(c, k) {
@@ -96,7 +96,7 @@ export class Thug extends Customer {
   /** 走到店中間站著 */
   roam() { const t = V(R.spot[0], 0, R.spot[1]), w = this.game.world, d = V(0, 0, ROOM.z0 + .5); this.go(this.out ? [d, ...w.path(d, t)] : w.path(this.pos, t), 'prowl', 1.35); }
   arrive() { if (this.state === 'prowl') { this.state = 'menace'; this.t = 0; sfx.angry(); } else if (this.state !== 'hunt') super.arrive(); }
-  /** 只有冰能扣血；其他東西丟到只會瞪人 */
+  /** 冰和桌椅能扣血；其他東西丟到只會瞪人 */
   hit(dir, power, big, icy) {
     if (icy === false) { this.annoy(); return; } if (this.fleeing) return; this.w.hit = .8; sfx.oof(); this.say({ hp: this.hp - 1 }); this.pushed.copy(dir).setY(0).normalize().multiplyScalar(1.6 + power * .9); this.hitYaw = Math.atan2(-dir.x, -dir.z); this.path = []; this.game.rough.stats.thugHits++;
     if (this.hp > 0) { this.state = 'reel'; this.t = 0; } else { sfx.angry(); this.go(this.exit(), 'storm', 3); }
@@ -161,7 +161,7 @@ export class RoughSquad {
   /** 正在店裡鬧事的黑道 */
   get boss() { return this.game.customers.find(c => c.rough === 'thug' && !c.fleeing && !c.out); }
   update(dt) {
-    const g = this.game; if (!g.guest && this.open && g.spawning && (this.wait -= dt) <= 0 && this.count('thug') < R.max.thug && g.customers.length < g.crowd()) { this.wait = rr(...R.thug); this.seen.all++; this.seen.thug++; this.call('thug'); }
+    const g = this.game; if (g.teach.quiet) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning && (this.wait -= dt) <= 0 && this.count('thug') < R.max.thug && g.customers.length < g.crowd()) { this.wait = rr(...R.thug); this.seen.all++; this.seen.thug++; this.call('thug'); }
     if (g.music) g.music.tense(!!this.boss); this.wads = this.wads.filter(w => this.fly(w, dt));
   }
   /** 這位客人會丟多少錢：不超過一份完美餐點 */
