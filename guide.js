@@ -2,12 +2,14 @@
 // 每個人各自學、各自記（存在這台裝置的 iceGuide），和金額存檔分開；多人模式的朋友也是看自己有沒有學會
 // 加新的教學：teach.add({ id, lock, name, step(x, m) })
 //   id    存檔用的名字，不要重複　lock 對應 progress.js 的 LOCKS　fresh:true 舊玩家也要教（之後才新增的功能）
-//   instead:'left' 取代原本那一項（貨架完成後用它換掉「左邊貨架」的一句介紹）
+//   can(game) 現在能不能教（例如多人模式沒有貨架）；不能就先跳過
+//   instead:'某項' 取代原本那一項
 //   step  回傳 x.at(步驟名, 位置, 往上幾公尺, 短句)；這時不用指就回傳 null；學會了回傳 DONE。m 是這一項自己的暫存，重來會清空
 import { LOCKS, load } from './progress.js';
 import { V } from './kit.js';
 import { TOPS } from './toppings.js';
 import { score } from './npc.js';
+import { fit } from './shelf.js';
 
 export const DONE = Symbol('學會了');
 const KEY = 'iceGuide', VER = 1, CALM = 90; // CALM：每一項教學最多讓黑道晚來幾秒
@@ -16,6 +18,8 @@ const balls = (h, f) => !!h && (h.raw ? [...h.raw, ...h.mix].some(e => e[0] === 
 /** 手上這份有多少霜淇淋，1 以上算擠夠了（和客人的最低要求一樣） */
 const soft = h => !h ? 0 : h.raw ? h.raw.reduce((a, e) => a + (e[0] === 'soft' ? e[1] : 0), 0) / .4 : h.items.reduce((a, i) => Math.max(a, i.type === 'soft' && !i.eaten ? (i.count ?? i.soft.count) / 70 : 0), 0);
 
+/** 剛好會買這一份的點單；這份不能賣就是 null */
+const orderOf = m => { const t = Object.keys(m.tops || {}).filter(k => m.tops[k]), ice = m.bottom === 'bowl', o = { type: m.bottom, items: m.items.map(i => i.f) }; if (ice ? !t.length || o.items.join() !== 'ice' : o.items.includes('ice')) return null; if (ice) o.tops = t.filter(k => TOPS[k].shop).slice(0, 3); else if (t.some(k => !TOPS[k].shop)) o.top = t.find(k => !TOPS[k].shop); return (!ice || o.tops.length) && fit(o, m) > 0 ? o : null; };
 /** 挖新口味：手空著先拿甜筒；手上有東西就直接挖上去 */
 const flavor = f => ({ id: f, lock: f, name: LOCKS[f].name, step(x) {
   if (balls(x.hold, f)) return DONE; const b = x.block(); if (b) return b; if (!x.hold) return x.cone(); if (x.hold.full) return x.clear();
@@ -37,8 +41,18 @@ export const TOPICS = [flavor('choc'), flavor('straw'),
     if (!h) return x.at('shakes', W.shakes.pos, .14, '拿一個奶昔杯'); if (!h.raw) return x.clear('要空手才能拿奶昔杯，先丟掉');
     if (h.units < .3) return x.at('milk', W.tubs.find(t => t.f === 'milk').pos, .12, '挖冰淇淋裝進奶昔杯'); return x.by('blend', W.shake.cup, .16, '到奶昔機前，按住「互動」');
   } },
-  { id: 'left', lock: 'left', name: '左邊貨架', step(x, m) { // 目前是空的，只介紹一句；真的看到之後停 3 秒
-    const s = x.game.locks.L.left.z.sign; if (x.sees(s)) m.t = (m.t || 0) + x.dt; m.all = (m.all || 0) + x.dt; return m.t > 3 || m.all > 25 ? DONE : x.at('left', s, -.5, '左邊的貨架開放了！');
+  { id: 'shelf', lock: 'left', name: '自助貨架', fresh: true, can: g => g.shelf && g.shelf.open, step(x, m) {
+    const { game: g, W, hold: h } = x, S = g.shelf, s = g.lastSale; if (m.banked) return DONE; if (!('old' in m)) m.old = s; if (m.shop == null && s !== m.old && s && s.shelf) m.shop = s.order.type === 'bowl' ? 1 : 0;
+    if (m.got && !g.purse) { const c = !h && x.coin(); if (c) return c; m.got = false; if (!g.till[m.shop].v) { m.shop = null; m.old = s; } } // 錢掉了就撿；真的沒了就再賣一次
+    if (g.purse) { if (h) return x.clear('先空出手'); const n = m.got ? m.shop : 0; return x.at(n ? 'register2' : 'register', (n ? W.register2 : W.register).pos, n ? .5 : .55, m.got ? '把錢放進收銀機' : '先把錢放進收銀機'); }
+    if (m.shop != null) { // 客人拿走了，去那一台收銀機收錢
+      const T = m.shop ? W.tray2 : W.tray; if (g.till[m.shop].v) return h ? x.clear('先空出手') : x.at('tray', T.pos, .08, '客人付錢了，拿托盤上的錢');
+      if (g.customers.some(c => c.shop === m.shop && ['taste', 'topay', 'line', 'pay'].includes(c.state))) return x.at('pay', T.pos, .08, '客人拿了，會來這裡付錢'); m.shop = null; m.old = s;
+    }
+    const w = x.wares()[0]; if (w) { m.wait = (m.wait || 0) + x.dt; const c = g.customers.find(c => c.pick && ['toshelf', 'pick'].includes(c.state)); return c || m.wait < 8 ? x.at('wait', (c && S.spotOf(c.pick) || w).p, .4, c ? '客人自己來拿了' : '放好了，客人會自己來拿') : null; } m.wait = 0; // 等太久就先收起來，不擋畫面
+    if (!h) return x.cone(); if (h.money) return x.clear(); if (!h.edible && !h.raw && h.items.length === 1 && ['cone', 'cup'].includes(h.base.type)) return x.at('milk', W.tubs.find(t => t.f === 'milk').pos, .12, '先挖一球冰淇淋');
+    if (h.k0 || !orderOf(h.made())) return x.clear('這份不能賣，先丟掉'); const p = g.player, q = S.spots.filter(s => !s.it && s.l < 3 && S.fits(s, h)).concat(S.spots.filter(s => !s.it && s.l === 3 && S.fits(s, h))), t = q.sort((a, b) => a.p.distanceTo(p) + Math.abs(a.p.y - 1) * 2 - b.p.distanceTo(p) - Math.abs(b.p.y - 1) * 2)[0]; if (!t) return x.clear('太高了放不下，先丟掉');
+    return Math.hypot(t.p.x - p.x, t.p.z - p.z) > 2.6 ? x.at('go', t.p, .45, '拿到門口左邊的貨架') : x.at('put', t.p, .4, '對準貨架，按「放置」');
   } },
   { id: 'ice', lock: 'ice', name: LOCKS.ice.name, step(x, m) {
     const { game: g, W, hold: h } = x; if (m.banked) return DONE;
@@ -58,7 +72,7 @@ export class Teach {
   /** x：{ coins, roof(), hint(字), happy() }，由主程式提供 */
   constructor(game, x) { this.game = game; this.x = x; this.list = TOPICS.slice(); this.done = new Set(); this.now = null; this.dt = 0; this.reset(); }
   add(t) { const i = t.instead ? this.list.findIndex(o => o.id === t.instead) : -1; i < 0 ? this.list.push(t) : this.list.splice(i, 1, t); }
-  reset() { this.cur = null; this.m = {}; this.now = null; this.rest = 1; this.calm = 0; }
+  reset() { this.cur = null; this.m = {}; this.now = null; this.rest = 1; this.calm = 0; this.trays = [0, 0]; }
   /** 讀「學會了哪些」。沒有紀錄（舊玩家第一次遇到）或壞掉時：自己存檔裡已經解鎖的都算學會 */
   load() {
     this.reset(); let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { } if (o && o.v === VER && Array.isArray(o.done)) { this.done = new Set(o.done.filter(k => typeof k === 'string')); return; }
@@ -76,11 +90,16 @@ export class Teach {
   /** 每一格算一次；this.now 是現在要指的地方 */
   update(dt) {
     const g = this.game, L = g.locks; this.dt = dt; this.now = null; if (g.all || g.menu || !g.tut || g.halt) return; if (L.now || L.wait.length) { this.rest = Math.max(this.rest, .8); return; } if ((this.rest -= dt) > 0) return;
-    if (!this.cur) { this.cur = this.list.find(t => !this.done.has(t.id) && g.open(t.lock)) || null; this.m = {}; this.calm = 0; if (!this.cur) return; } this.calm += dt;
-    if (this.cur.id === 'ice' && g.purse && !this.m.got && this.tray2 > 0 && !g.till[1].v) this.m.got = true; this.tray2 = g.till[1].v; // 剛從刨冰店的托盤拿起來
+    if (this.cur && this.cur.can && !this.cur.can(g)) this.cur = null; if (!this.cur) { this.cur = this.list.find(t => !this.done.has(t.id) && g.open(t.lock) && (!t.can || t.can(g))) || null; this.m = {}; this.calm = 0; if (!this.cur) return; } this.calm += dt;
+    const n = this.cur.id === 'ice' ? 1 : this.m.shop ?? -1; if (n >= 0 && g.purse && !this.m.got && this.trays[n] > 0 && !g.till[n].v) this.m.got = true; this.trays = g.till.map(t => t.v); // 剛從這家店的托盤拿起來
     const r = this.cur.step(this, this.m); if (r !== DONE) { this.now = r || null; return; }
-    this.done.add(this.cur.id); this.save(); if (this.cur.id !== 'left') { this.x.hint(this.cur.name + ' 學會了！'); this.x.happy(); } this.cur = null; this.rest = 1.6;
+    this.done.add(this.cur.id); this.save(); this.x.hint(this.cur.name + ' 學會了！'); this.x.happy(); this.cur = null; this.rest = 1.6;
   }
+
+  /** 架上賣得掉的東西 */
+  wares() { return this.game.shelf.list.filter(s => !s.it.used && !s.it.money && orderOf(s.it.m)); }
+  /** 正在教貨架、還沒有客人要拿時：下一位客人剛好要架上的東西，才不會等很久 */
+  wish(shop) { if (!this.cur || this.cur.id !== 'shelf' || this.m.shop != null || this.game.customers.some(c => c.pick)) return undefined; const s = this.wares().find(s => (s.it.m.bottom === 'bowl' ? 1 : 0) === shop); return s ? orderOf(s.it.m) : undefined; }
 
   /* ---------- 給每一項用的小工具 ---------- */
   get W() { return this.game.world; } get hold() { return this.game.hold; }
