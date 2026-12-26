@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="冰淇淋店">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--l:env(safe-area-inset-left);--r:env(safe-area-inset-right);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
+:root{--sk:156px;--sb:calc(26px + var(--b));--l:env(safe-area-inset-left);--r:env(safe-area-inset-right);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#e6d2ab;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#22324a}
 body{position:fixed;inset:0}
@@ -23,13 +23,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #cash{left:calc(14px + var(--l));top:calc(12px + var(--t));padding:7px 16px 9px;border-radius:18px;font-size:23px;font-variant-numeric:tabular-nums}
 #cash.up{animation:pop .45s}@keyframes pop{40%{transform:scale(1.18)}}
 #sens{right:calc(14px + var(--r));top:calc(12px + var(--t));padding:8px 13px 10px;border-radius:16px;font-size:14px;cursor:pointer}
-#bgm{right:calc(116px + var(--r));top:calc(12px + var(--t));width:40px;height:37px;padding:0 0 3px;border-radius:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}#bgm svg{width:23px;height:23px;display:block}#bgm line{display:none}#bgm.off path{opacity:.4}#bgm.off line{display:block}
+#bgm{right:calc(116px + var(--r));top:calc(12px + var(--t));width:40px;height:37px;padding:0 0 3px;border-radius:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}#bgm svg{width:23px;height:23px;display:block}#bgm line{display:none}#invite{right:calc(14px + var(--r));top:calc(62px + var(--t));padding:8px 13px 10px;border-radius:16px;font-size:14px;cursor:pointer}#invite[hidden]{display:none}#bgm.off path{opacity:.4}#bgm.off line{display:block}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;pointer-events:none;--c:#fff}
 #cross:before,#cross:after{content:"";position:absolute;background:var(--c);border-radius:2px;box-shadow:0 0 3px #0008;transition:background .12s}
 #cross:before{left:10px;top:0;width:2.5px;height:22px}#cross:after{top:10px;left:0;height:2.5px;width:22px}
 #cross.on{--c:#ffd23e}
-#stick{position:absolute;left:calc(22px + var(--l));bottom:calc(26px + var(--b));width:124px;height:124px;border-radius:50%;background:#fff4;border:3px solid #fffc;box-shadow:0 2px 8px #0002}
-#nub{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#3d74a5;box-shadow:inset 0 -4px 0 #0002,inset 0 3px 0 #fff9,0 2px 6px #0004}
+#stick{position:absolute;left:calc(22px + var(--l));bottom:var(--sb);width:var(--sk);height:var(--sk);border-radius:50%;background:#fff4;border:3px solid #fffc;box-shadow:0 2px 8px #0002}
+#dash{left:calc(22px + var(--l) + (var(--sk) - 72px)/2);bottom:calc(var(--sb) + var(--sk) + 14px);width:72px;height:72px;padding:0 0 3px;border-radius:50%;font-size:16px;cursor:pointer;opacity:.9}#dash.down{transform:scale(.93)}#dash.wait{opacity:.55}
+#pad{position:absolute;left:0;bottom:0;width:50%;height:max(40%,calc(var(--sb) + var(--sk) + 6px))}#stick,#dash{transition:translate .18s ease-out}#stick.on,#dash.on{transition:none}
+#nub{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px;border-radius:50%;background:#3d74a5;box-shadow:inset 0 -4px 0 #0002,inset 0 3px 0 #fff9,0 2px 6px #0004}
 .btn{right:calc(20px + var(--r));width:96px;height:96px;border-radius:50%;font-size:17px;line-height:1.2;padding:6px;cursor:pointer;transition:transform .08s,background .15s,opacity .15s}
 .btn.down{transform:scale(.93)}
 #act{bottom:calc(134px + var(--b));opacity:.85}#act.on{background:#f2c453;opacity:1}
@@ -51,17 +53,20 @@ body.intro>*:not(canvas):not(#intro):not(#load){visibility:hidden!important}#int
 #load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(#0000 calc(100% - 34%),#3d74a5 0),#e6d2ab;text-align:center;padding:24px;transition:opacity .5s}
 #load h1{margin:0;font-size:34px}#load p{margin:0;padding:12px 20px;font-weight:600;font-size:16px;line-height:1.7;max-width:22em}#bar{width:210px;height:14px;border-radius:9px;background:#fff;border:3px solid #fff;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#3d74a5;border-radius:9px;transition:width .25s}
 #load.off{opacity:0;pointer-events:none}#load.bad #bar{display:none}#retry{display:none;position:static;padding:10px 22px 12px;border-radius:16px;font-size:17px;cursor:pointer}#load.bad #retry{display:block}
-@media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
-@media (hover:hover) and (pointer:fine){#act::after,#smash::after{content:'E';position:absolute;left:-6px;top:-6px;min-width:26px;height:26px;line-height:26px;border-radius:9px;background:#23446a;color:#fff;font-size:14px;text-align:center;pointer-events:none}#smash::after{content:'F'}}
+@media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}:root{--sk:140px;--sb:calc(12px + var(--b))}#nub{width:62px;height:62px;margin:-31px}#dash{width:62px;height:62px;font-size:15px;left:calc(22px + var(--l) + (var(--sk) - 62px)/2);bottom:calc(var(--sb) + var(--sk) + 9px)}}
+@media (hover:hover) and (pointer:fine){#act::after,#smash::after,#dash::after{content:'E';position:absolute;left:-6px;top:-6px;min-width:26px;height:26px;line-height:26px;border-radius:9px;background:#23446a;color:#fff;font-size:14px;text-align:center;pointer-events:none}#smash::after{content:'F'}#dash::after{content:'Shift';left:-14px;padding:0 7px;font-size:12px}#invite::after,#mates::after{content:'Esc';margin-left:7px;padding:2px 6px;border-radius:7px;background:#23446a;color:#fff;font-size:12px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./batch.js":"./batch.js?v=269883aa","./bonk.js":"./bonk.js?v=269883aa","./coins.js":"./coins.js?v=269883aa","./coop.js":"./coop.js?v=269883aa","./debug.js":"./debug.js?v=269883aa","./dishes.js":"./dishes.js?v=269883aa","./dress.js":"./dress.js?v=269883aa","./furniture.js":"./furniture.js?v=269883aa","./game.js":"./game.js?v=269883aa","./guide.js":"./guide.js?v=269883aa","./hair.js":"./hair.js?v=269883aa","./hands.js":"./hands.js?v=269883aa","./hurt.js":"./hurt.js?v=269883aa","./intro.js":"./intro.js?v=269883aa","./kit.js":"./kit.js?v=269883aa","./lobby.js":"./lobby.js?v=269883aa","./locks.js":"./locks.js?v=269883aa","./lounge.js":"./lounge.js?v=269883aa","./mates.js":"./mates.js?v=269883aa","./mop.js":"./mop.js?v=269883aa","./music.js":"./music.js?v=269883aa","./net.js":"./net.js?v=269883aa","./npc.js":"./npc.js?v=269883aa","./progress.js":"./progress.js?v=269883aa","./props.js":"./props.js?v=269883aa","./qr.js":"./qr.js?v=269883aa","./rope.js":"./rope.js?v=269883aa","./rough.js":"./rough.js?v=269883aa","./sdf.js":"./sdf.js?v=269883aa","./shelf.js":"./shelf.js?v=269883aa","./slip.js":"./slip.js?v=269883aa","./swipe.js":"./swipe.js?v=269883aa","./throw.js":"./throw.js?v=269883aa","./toppings.js":"./toppings.js?v=269883aa","./tubs.js":"./tubs.js?v=269883aa","./wallet.js":"./wallet.js?v=269883aa","./world.js":"./world.js?v=269883aa"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./batch.js":"./batch.js?v=de677d0d","./bonk.js":"./bonk.js?v=de677d0d","./coins.js":"./coins.js?v=de677d0d","./coop.js":"./coop.js?v=de677d0d","./debug.js":"./debug.js?v=de677d0d","./dishes.js":"./dishes.js?v=de677d0d","./dress.js":"./dress.js?v=de677d0d","./furniture.js":"./furniture.js?v=de677d0d","./game.js":"./game.js?v=de677d0d","./guide.js":"./guide.js?v=de677d0d","./hair.js":"./hair.js?v=de677d0d","./hands.js":"./hands.js?v=de677d0d","./hurt.js":"./hurt.js?v=de677d0d","./intro.js":"./intro.js?v=de677d0d","./kit.js":"./kit.js?v=de677d0d","./lobby.js":"./lobby.js?v=de677d0d","./locks.js":"./locks.js?v=de677d0d","./lounge.js":"./lounge.js?v=de677d0d","./mates.js":"./mates.js?v=de677d0d","./mop.js":"./mop.js?v=de677d0d","./music.js":"./music.js?v=de677d0d","./net.js":"./net.js?v=de677d0d","./npc.js":"./npc.js?v=de677d0d","./progress.js":"./progress.js?v=de677d0d","./props.js":"./props.js?v=de677d0d","./qr.js":"./qr.js?v=de677d0d","./rope.js":"./rope.js?v=de677d0d","./rough.js":"./rough.js?v=de677d0d","./sdf.js":"./sdf.js?v=de677d0d","./shelf.js":"./shelf.js?v=de677d0d","./slip.js":"./slip.js?v=de677d0d","./swipe.js":"./swipe.js?v=de677d0d","./throw.js":"./throw.js?v=de677d0d","./toppings.js":"./toppings.js?v=de677d0d","./tubs.js":"./tubs.js?v=de677d0d","./wallet.js":"./wallet.js?v=de677d0d","./world.js":"./world.js?v=de677d0d"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
 <button id="sens" class="clay">靈敏度 中</button>
 <button id="bgm" class="clay" aria-label="音樂"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 4.2 20 2v13.2a3.4 2.8 0 1 1-2.4-2.7V7.1l-6.2 1.3v9.3A3.4 2.8 0 1 1 9 15z"/><line x1="3" y1="3" x2="21" y2="21" stroke="#ad4e3b" stroke-width="3" stroke-linecap="round"/></svg></button>
+<button id="invite" class="clay" hidden>邀請</button>
 <div id="cross"></div><div id="tip"></div>
+<div id="pad"></div>
 <div id="stick"><div id="nub"></div></div>
+<button id="dash" class="clay">衝刺</button>
 <button id="act" class="clay btn">互動</button>
 <button id="smash" class="clay btn"><i></i>砸</button>
 <div id="step" role="status"></div><button id="skip" tabindex="-1">略過教學</button><div id="way"></div>
@@ -70,12 +75,12 @@ body.intro>*:not(canvas):not(#intro):not(#load){visibility:hidden!important}#int
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='269883aa';
+window.VER='de677d0d';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=269883aa" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=de677d0d" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ import { Bank } from './wallet.js';
 import { MAX, credit, got, load, phone } from './progress.js';
 import { TOPS } from './toppings.js';
 import { ROOM, TOP } from './world.js';
+import { DOOR } from './lounge.js';
 
 const CARRY = ['taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave'];
 const FLAG = { act: 1, spoon: 2, on: 4, blend: 8, wash: 16 }, BOX = ['cone', 'cup', 'bowl', 'spoon', 'shake'], FL = ['choc', 'milk', 'straw'], ALL = Object.keys(TOPS), LIMIT = { items: 200, grains: 20000, soft: 6000 };
@@ -26,10 +27,11 @@ const NO = { gone: '東西已經不在了', full: '手上已經有東西', safe:
 const mod = a => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }, mix = (a, b, k) => a + (b - a) * k, r4 = v => Math.round(v * 1e4) / 1e4, arr = v => [r4(v.x), r4(v.y), r4(v.z)];
 /** 兩筆身體資料之間 */
 function blendBody(a, b, k) {
-  if (!b) return a; if (Math.hypot(b.x - a.x, b.z - a.z) > 1.5) return b; const o = { ...b, x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), yaw: a.yaw + mod(b.yaw - a.yaw) * k, pitch: mix(a.pitch, b.pitch, k), bx: mix(a.bx, b.bx, k), bz: mix(a.bz, b.bz, k), charge: mix(a.charge, b.charge, k) };
+  if (!b) return a; if (Math.hypot(b.x - a.x, b.z - a.z) > 2.8) return b; /* 衝刺時兩份快照可以差很遠，還是要順順地過去 */ const o = { ...b, x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), yaw: a.yaw + mod(b.yaw - a.yaw) * k, pitch: mix(a.pitch, b.pitch, k), bx: mix(a.bx, b.bx, k), bz: mix(a.bz, b.bz, k), charge: mix(a.charge, b.charge, k) };
   for (const s of ['R', 'L']) { const A = a[s], B = b[s], d = A.q[0] * B.q[0] + A.q[1] * B.q[1] + A.q[2] * B.q[2] + A.q[3] * B.q[3] < 0 ? -1 : 1, q = B.q.map((v, i) => mix(A.q[i] * d, v, k)), l = Math.hypot(...q) || 1; o[s] = { p: B.p.map((v, i) => mix(A.p[i], v, k)), q: q.map(v => v / l), pose: B.pose }; } return o;
 }
 
+const DASH = { cap: 2, rate: 2.6 }; // 訪客衝刺的額度：最多累積公尺、每秒補幾公尺
 export class Coop {
   constructor(K, N, room) {
     Object.assign(this, { K, N, room, id: room.id, boss: room.isHost, live: false, at: new Map(), view: new Map(), pk: new Map(), using: null, busy: {}, raw: new Map(), tl: new Map(), sum: null, sendT: 0, flushT: 0, slowT: 0, seq: 0, hitN: 0, t0: performance.now(), wrong: 0, knocked: new Map(), pace: new Map(), pool: new Map(), top: K.game.cash, rich: new Map(), earned: 0 }); const { game } = K;
@@ -132,7 +134,7 @@ export class Coop {
   on_bye({ id }) { const c = this.npc(id); if (c) c.dead = true; }
   on_use(b) { this.busy = b; }
   on_prop(d) { const f = this.K.W.furniture[d.i]; if (f) f.want = d; }
-  on_fix({ x, z }) { this.K.P.x = x; this.K.P.z = z; this.K.game.kick = null; }
+  on_fix({ x, z }) { this.K.game.dash = null; this.K.P.x = x; this.K.P.z = z; this.K.game.kick = null; }
   /* 錢幣 */
   on_spill({ id, u, v, p, d }) { this.K.spill(v, V(...p), V(...d), { id, u }); }
   on_rest(l) { for (const [u, x, y, z, ...q] of l) { const c = this.K.coins.find(c => c.u === u); if (!c || c.pick) continue; this.K.W.phys.removeBody(c.b); c.from = c.g.position.clone(); c.to = V(x, y, z); c.k = 0; c.q = new this.K.THREE.Quaternion(...q); } }
@@ -252,7 +254,7 @@ export class Coop {
   /** 訪客的位置：太快或跑進櫃檯裡就拉回來 */
   input(b, id) {
     if (!this.live) return; const o = this.raw.get(id), now = performance.now(), { CFG, W } = this.K; let T = this.tl.get(id); const t = T && T.base != null ? T.base + ((b.seq - T.seq & 65535) << 16 >> 16) * 4 : b.seq * 4; if (T && t <= T.base) return;
-    if (o && !this.trust) { const p = this.pace.get(id) || { n: 1, t: now }, kicked = now - (this.knocked.get(id) || -1e9) < 900; p.n = Math.min(1.7, p.n + (now - p.t) / 1000 * CFG.walk * 1.5); p.t = now; this.pace.set(id, p); const l = Math.hypot(b.x - o.x, b.z - o.z), q = V(b.x, 0, b.z); W.push(q, .25); const wall = Math.hypot(q.x - b.x, q.z - b.z) > .08 || b.x < ROOM.x0 + .2 || b.x > ROOM.x1 - .2 || b.z < ROOM.z0 + .2 || b.z > ROOM.z1 - .2; if (l > p.n + (kicked ? .6 : 0) || wall) { if (now - (this.fixT || 0) > 250) { this.fixT = now; this.fixes = (this.fixes || 0) + 1; this.room.send('fix', { x: r4(o.x), z: r4(o.z) }, id); } b.x = o.x; b.z = o.z; } else p.n = Math.max(0, p.n - l); }
+    if (o && !this.trust) { const p = this.pace.get(id) || { n: 1, d: DASH.cap, t: now }, kicked = now - (this.knocked.get(id) || -1e9) < 900; p.n = Math.min(1.7, p.n + (now - p.t) / 1000 * CFG.walk * 1.5); p.d = Math.min(DASH.cap, p.d + (now - p.t) / 1000 * DASH.rate); /* 衝刺另外算，補得慢，不能一直衝 */ p.t = now; this.pace.set(id, p); const l = Math.hypot(b.x - o.x, b.z - o.z), q = V(b.x, 0, b.z); W.push(q, .25); const wall = Math.hypot(q.x - b.x, q.z - b.z) > .08 || b.x < ROOM.x0 + .2 || b.x > ROOM.x1 - .2 || b.z < ROOM.z0 + .2 || b.z > ROOM.z1 - .2; if (l > p.n + p.d + (kicked ? .6 : 0) || wall) { if (now - (this.fixT || 0) > 250) { this.fixT = now; this.fixes = (this.fixes || 0) + 1; this.room.send('fix', { x: r4(o.x), z: r4(o.z) }, id); } b.x = o.x; b.z = o.z; } else { const w = Math.min(l, Math.max(p.n, 0)); p.n -= w; p.d = Math.max(0, p.d - (l - w)); } }
     this.raw.set(id, b); if (!T) this.tl.set(id, T = new this.N.Timeline({ delay: 95, min: 65, max: 260 })); T.base = t; T.seq = b.seq; T.push({ ...b, t }, now);
   }
   /** 某人進來或重新連上：整間店的狀態一次給他 */
@@ -316,9 +318,24 @@ export class Coop {
     const g = this.K.game; let h = 0, p = 0; for (const [id, at] of this.at) if (at === 'h' + this.id) h = id; else if (at === 'p' + this.id) p = id; if (g.act || g.charge >= 0 || (!this.recheck && h === (g.hold ? g.hold.id || -1 : 0) && p === (g.purse ? g.purse.id || -1 : 0))) { this.wrong = 0; return; } if ((this.wrong += dt) < (this.recheck ? .05 : .7) || this.asking) return;
     this.asking = true; this.healed = (this.healed || 0) + 1; const n = this.ops; const set = r => { this.asking = false; this.wrong = 0; if (r.no || g.act || n !== this.ops) return; this.recheck = false; this.K.abort(); for (const [id, at] of [...this.at]) if (this.mine(at)) this.kill(id); if (g.hold) { g.hold.dispose(); g.hold = null; } this.K.clearPurse(); if (r.h) { this.view.set(r.h[0], this.unpack(r.h[1], r.h[0])); this.put(r.h[0], 'h' + this.id, true); } if (r.p) { this.view.set(r.p[0], { id: r.p[0], cash: r.p[1] }); this.put(r.p[0], 'p' + this.id); } if (this.boss) this.uncoin(this.K.coins.filter(c => c.got === 1).map(c => c.u)); }; const r = this.boss ? this.do_hands({}, 1) : this.room.ask('hands', {}); r.then ? r.then(set) : set(r);
   }
+  /** 變成多人之前收拾店裡：多人用預設的擺設，單人才有的東西（搬過的桌椅、貨架、道具、地上會害人滑倒的）先收起來。
+   *  自己的擺設留在 game.stash，存檔照樣寫它，回到單人時還在 */
+  tidy() {
+    const { K } = this, g = K.game, F = g.furn, S = g.slip, P = K.P; if (g.act) K.abort(); g.charge = -1; if (!g.stash) g.stash = { shelf: g.shelf.data(), furn: F.save() };
+    for (const c of g.customers) if (c.state === 'slip' && c.after) S.up(c); S.pools = [];
+    const off = f => f.held || f.to || f.fly || F.pose(f).some((v, i) => Math.abs(v - f.home[i]) > .02), up = g.customers.filter(c => c.seat && ['sit', 'eat', 'stand'].includes(c.state) && off(c.seat)); for (const c of up) { c.pos.set(c.front.x, 0, c.front.z); c.leaveSeat(); } F.load(null); for (const c of up) if (c.state === 'stand' || !c.findSeat()) c.go(c.exit(), 'leave'); F.reroute();
+    g.shelf.clear(); for (const c of g.customers) if (['toshelf', 'pick', 'browse'].includes(c.state)) g.shelf.redo(c);
+    g.props.reset(); if (P.z > ROOM.z1 - .3) { P.set(DOOR.x, 0, ROOM.z1 - .45); g.kick = null; g.vx = g.vz = 0; }
+  }
+  /** 單人玩到一半開房：手上、客人手上、飛在半空的東西都記進帳本，之後加入的人才看得到、拿得到 */
+  adopt() {
+    const g = this.K.game, L = this.L, reg = (at, v) => { if (v.soft) v.soft.soft.freeze(); const { id } = L.add(at); v.id = id; this.at.set(id, at); this.view.set(id, v); };
+    if (g.hold) reg('h1', g.hold); if (g.purse) { const { id } = L.add('p1'); g.purse.id = id; this.at.set(id, 'p1'); this.view.set(id, { id, cash: g.purse.value }); }
+    for (const c of g.customers) if (c.carry && !c.dead) reg('c' + c.id, c.carry); for (const f of g.flying) if (!f.id) f.id = L.add('air').id;
+  }
   /** 房主開始營業：所有人一起進店 */
   open() {
-    const g = this.K.game; this.live = true; this.bank.set(1, g.cash, phone()); this.top = this.bank.top; this.on_rich({ l: this.bank.list() }); if (!g.all && this.top > g.cash) g.locks.reset(this.top); /* 重新整理前已經開放的，這一局繼續開著 */
+    const g = this.K.game; this.tidy(); this.adopt(); this.live = true; this.bank.set(1, g.cash, phone()); this.top = this.bank.top; this.on_rich({ l: this.bank.list() }); if (!g.all && this.top > g.cash) g.locks.reset(this.top); /* 重新整理前已經開放的，這一局繼續開著 */
     for (const p of this.room.others) if (p.on) this.welcome(p.id);
   }
 }
