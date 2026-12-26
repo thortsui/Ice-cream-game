@@ -1407,5 +1407,32 @@
   "note": "貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/special.py），再減面、擺成自然站姿。黑皮衣、金鏈子、手臂原創刺青（龍鱗、波浪、花，畫在材質 skin_tattoo 的貼圖）。預設是兇臉，faces 有 hurt（被打痛）、angry（要動手）。骨架與客人相同。",
   "lod": "thug_lod.glb",
   "lodTris": 1767
+ },
+ "prop_gun": {
+  "file": "prop_gun.glb",
+  "source": "gun_fantasy/gun_fantasy_water_pump",
+  "label": "抽壓式大水槍",
+  "size": [
+   0.125,
+   0.289,
+   0.673
+  ],
+  "rotY": 0,
+  "tris": 2241,
+  "joints": [],
+  "note": "水槍；油漆槍用同一個模型換色。槍口朝 +Z，握把在原點後下方。"
+ },
+ "prop_ext": {
+  "file": "prop_ext.glb",
+  "source": "wear_tool/wt_extinguisher",
+  "label": "滅火器",
+  "size": [
+   0.219,
+   0.542,
+   0.184
+  ],
+  "rotY": 0,
+  "tris": 3227,
+  "note": "把手在上方朝 +X，軟管在 -X。標籤只有線條，沒有文字。"
  }
 }

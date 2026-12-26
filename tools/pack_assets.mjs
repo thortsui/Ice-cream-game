@@ -103,6 +103,9 @@ const LIST={
   bit_mungbean:{own:1,label:'綠豆',notex:1,note:BIT},
   bit_boba:{own:1,label:'粉圓',notex:1,note:BIT},
   bit_grassjelly:{own:1,label:'仙草',notex:1,note:BIT},
+  // 員工休息室的道具（開始玩之後才在背景下載）；番茄、香蕉皮、奶油派、球棒由 props.js 用程式捏
+  prop_gun:{src:'gun_fantasy/gun_fantasy_water_pump',label:'抽壓式大水槍',ratio:.5,err:.006,notex:1,note:'水槍；油漆槍用同一個模型換色。槍口朝 +Z，握把在原點後下方。'},
+  prop_ext:{src:'wear_tool/wt_extinguisher',label:'滅火器',ratio:.45,err:.006,notex:1,note:'把手在上方朝 +X，軟管在 -X。標籤只有線條，沒有文字。'},
   bit_tangyuan:{own:1,label:'湯圓',notex:1,note:BIT+'白色；粉紅湯圓用 instanceColor 染色。'},
 };
 const V=(a)=>new T.Vector3(...a),BONES=['hips','spine','chest','neck','head','shoulder','upperArm','lowerArm','hand','upperLeg','lowerLeg','foot'];
@@ -253,6 +256,7 @@ for(const [key,o] of Object.entries(LIST).flatMap(([k,o])=>o.lod?[[k,o],[k+'_lod
     for(const p of r.listMeshes().flatMap(m=>m.listPrimitives())){const P=p.getAttribute('POSITION'),j=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0');for(let i=0;i<P.getCount();i++){const a=j.getElement(i,[]),b=w.getElement(i,[]);if(a.some((x,k)=>x===hi&&b[k]>.9)){c.add(new T.Vector3().fromArray(P.getElement(i,[])).applyMatrix4(M));n++}}}
     const L=world(h).invert().multiply(new T.Matrix4().makeTranslation(c.divideScalar(n))),t=new T.Vector3(),q=new T.Quaternion(),z=new T.Vector3();L.decompose(t,q,z);h.addChild(d.createNode('hand_'+s).setTranslation(t.toArray()).setRotation(q.toArray()))}
   // 縮放並把原點移到底部中心：外面包一層節點，骨架才不會壞
+  if(o.notex){for(const m of r.listMaterials())m.setBaseColorTexture(null).setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null);for(const p of r.listMeshes().flatMap(m=>m.listPrimitives()))p.setAttribute('TEXCOORD_0',null)} // 只留頂點色
   const b=bounds(d),s=o.scale||[1,1,1],sc=r.getDefaultScene()||r.listScenes()[0],pivot=d.createNode('pivot').setScale(s);
   const cx=o.person?wpos(B.hips).x:(b.lo[0]+b.hi[0])/2,cz=o.person?wpos(B.hips).z:(b.lo[2]+b.hi[2])/2;
   pivot.setTranslation(o.of?pivots[o.of]:pivots[key]=[-cx*s[0],-b.lo[1]*s[1],-cz*s[2]]); // 遠景版和近景版站在完全相同的位置

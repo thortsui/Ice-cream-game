@@ -24,8 +24,9 @@ class Sign {
 }
 /** 所有要解鎖的東西。open 是已經打開的；到門檻後一個接一個播解鎖動畫 */
 export class Locks {
-  constructor(world, scene) { this.W = world; this.scene = scene; this.open = new Set(); this.wait = []; this.now = null; this.L = {}; for (const id in LOCKS) { const z = world.locks[id]; if (z) this.L[id] = { id, z, at: LOCKS[id].at, dark: false }; } }
-  has(id) { return !LOCKS[id] || this.open.has(id); }
+  /** T：解鎖表；道具架用自己的一份（props.js） */
+  constructor(world, scene, T = LOCKS) { this.T = T; this.W = world; this.scene = scene; this.open = new Set(); this.wait = []; this.now = null; this.L = {}; for (const id in T) { const z = world.locks[id]; if (z) this.L[id] = { id, z, at: T[id].at, dark: false }; } }
+  has(id) { return !this.T[id] || this.open.has(id); }
   /** 塗黑或恢復原本的材質 */
   paint(l, dark) {
     if (l.dark === dark) return; l.dark = dark; if (dark && !l.sil) l.sil = silMat();

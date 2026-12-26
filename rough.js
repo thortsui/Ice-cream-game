@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { V, rnd, rr, clamp, damp, ease, mat, mesh, rbox, models, loadExtra, sfx } from './kit.js';
 import { Customer, price, ik, wp } from './npc.js';
 import { BAR, ROOM, makeMoney } from './world.js';
+import { DOOR } from './lounge.js';
 import { DISHES } from './dishes.js';
 
 /* ---------- 可調整的數值 ---------- */
@@ -107,7 +108,7 @@ export class Thug extends Customer {
   /** 出拳距離：中間隔著櫃檯時手伸得比較遠 */
   range(p) { const q = this.pos; for (let i = 1; i < 10; i++) if (this.game.world.onDesk(q.x + (p.x - q.x) * i / 10, q.z + (p.z - q.z) * i / 10)) return R.over; return R.reach; }
   /** 追到哪裡：玩家靠在正面櫃檯後時，站在排隊的空隙隔著櫃檯打；其他情況從出口繞進來 */
-  goal(p) { if (Math.abs(p.x) < BAR.ix && p.z < BAR.iz + .55 && p.z > BAR.oz && this.pos.z < BAR.oz) { const x = [p.x, -1.72, -.58, .58, 1.72].sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x)).find((x, i) => i === 4 || !this.game.customers.some(c => c !== this && Math.hypot(c.pos.x - x, c.pos.z - BAR.oz + .42) < .5)); return V(x, 0, BAR.oz - .38); } return V(p.x, 0, p.z); }
+  goal(p) { if (p.z > ROOM.z1 - .3) p = { x: DOOR.x, z: ROOM.z1 - .75 }; /* 玩家躲在員工休息室：在門口等 */ if (Math.abs(p.x) < BAR.ix && p.z < BAR.iz + .55 && p.z > BAR.oz && this.pos.z < BAR.oz) { const x = [p.x, -1.72, -.58, .58, 1.72].sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x)).find((x, i) => i === 4 || !this.game.customers.some(c => c !== this && Math.hypot(c.pos.x - x, c.pos.z - BAR.oz + .42) < .5)); return V(x, 0, BAR.oz - .38); } return V(p.x, 0, p.z); }
   hunt() { this.go([], 'hunt', R.speed); this.look = this.still = this.lost = 0; this.to = null; this.was.copy(this.pos); }
   think(dt, cam) {
     const foe = this.game.nearest(this.pos), p = foe.pos, S = this.state, near = flat(p, this.pos); this.cd = Math.max(0, this.cd - dt); if (['menace', 'hunt', 'glare', 'punch', 'reel'].includes(S) || this.fright > 0 && S === 'prowl') { const o = this.fright, n = c => c < R.scare ? -1 : Math.floor((c - R.scare) / R.each); this.fright += dt; if (n(this.fright) > n(o)) this.spook(); } // 站著、追人時都會繼續嚇跑客人
