@@ -161,7 +161,7 @@ export class RoughSquad {
   /** 正在店裡鬧事的黑道 */
   get boss() { return this.game.customers.find(c => c.rough === 'thug' && !c.fleeing && !c.out); }
   update(dt) {
-    const g = this.game; if (!g.guest && this.open && g.spawning && (this.wait -= dt) <= 0 && this.count('thug') < R.max.thug && g.customers.length < g.crowd()) { this.wait = rr(...R.thug); this.seen.all++; this.seen.thug++; this.call('thug'); }
+    const g = this.game; if (g.teach.quiet) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning && (this.wait -= dt) <= 0 && this.count('thug') < R.max.thug && g.customers.length < g.crowd()) { this.wait = rr(...R.thug); this.seen.all++; this.seen.thug++; this.call('thug'); }
     if (g.music) g.music.tense(!!this.boss); this.wads = this.wads.filter(w => this.fly(w, dt));
   }
   /** 這位客人會丟多少錢：不超過一份完美餐點 */
