@@ -1,0 +1,7 @@
+// 外觀沒變的證明：同一個亂數、同一段流程，把畫布存成 PNG，兩個版本逐像素比
+// 用法：ROOT=舊版 node tests/perfpix.mjs 存 A資料夾；node tests/perfpix.mjs 存 B資料夾；python -X utf8 tests/perfpix.py A B
+import fs from 'fs'; import { start } from './play.mjs'; import { COUNT, LIB, SCENE } from './perfscan.mjs';
+const SEED = `(${COUNT})();(${() => { let r = 9, u = 5; Math.random = () => /generateUUID/.test(new Error().stack) ? (u = u * 48271 % 2147483647) / 2147483647 : (r = r * 16807 % 2147483647) / 2147483647; }})();`; // 蓋店時的亂數也固定；編號另用一條，載入先後不影響
+const D = process.argv[3]; fs.mkdirSync(D, { recursive: true });
+for (const s of (process.argv[4] || 'open,full,ice,thug,paint,shelf').split(',')) { const g = await start({ seed: 5, init: SEED, begin: { all: true, rough: s === 'thug' } }); await g.p.waitForTimeout(1500); await g.ev(() => { let r = 9; Math.random = () => (r = r * 16807 % 2147483647) / 2147483647; }); await g.ev(LIB); await g.ev(SCENE[s].f); const V = [...SCENE[s].v, ...(s === 'open' ? ['ice', 'shelf', 'hall'] : [])];
+  const save = async n => fs.writeFileSync(`${D}/${s}_${n}.png`, Buffer.from((await g.ev(() => { __game.render(); return __game.renderer().domElement.toDataURL('image/png'); })).split(',')[1], 'base64')); for (const v of V) { await g.ev(v => PX.view(v), v); await save(v); } if (s === 'open') { await g.ev(() => { __game.game.all = false; __game.start({ cash: 0, tut: true }); PX.view('corner'); }); await save('全上鎖'); await g.ev(() => PX.view('ice')); await save('刨冰店上鎖'); } console.log(s, g.errors.slice(0, 2)); await g.close(); }
