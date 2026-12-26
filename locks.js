@@ -44,12 +44,12 @@ export class Locks {
 }
 /** 教學箭頭：浮在目標上方；目標在畫面外時，畫面邊緣的箭頭指出方向 */
 export class Guide {
-  constructor(scene) { const m = models.arrow_guide; this.g = new THREE.Group(); if (m) this.g.add(m.scene.clone()); else { const c = mat('clay', 0xf08a3c), h = mesh(new THREE.ConeGeometry(.1, .14, 20).rotateX(Math.PI), c, 0, .07, 0, false); this.g.add(h, mesh(new THREE.CylinderGeometry(.045, .045, .15, 16), c, 0, .21, 0, false)); } this.g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 5; } }); this.g.visible = false; scene.add(this.g); this.p = V(); this.k = 0; this.edge = document.getElementById('way'); this.txt = document.getElementById('step'); }
-  /** to：{pos, text} 或 null */
+  constructor(scene, skip) { const m = models.arrow_guide; this.g = new THREE.Group(); if (m) this.g.add(m.scene.clone()); else { const c = mat('clay', 0xf08a3c), h = mesh(new THREE.ConeGeometry(.1, .14, 20).rotateX(Math.PI), c, 0, .07, 0, false); this.g.add(h, mesh(new THREE.CylinderGeometry(.045, .045, .15, 16), c, 0, .21, 0, false)); } this.g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 5; } }); this.g.visible = false; scene.add(this.g); this.p = V(); this.k = 0; this.edge = document.getElementById('way'); this.txt = document.getElementById('step'); this.skip = document.getElementById('skip'); this.skip.addEventListener('pointerdown', e => e.stopPropagation()); this.skip.addEventListener('click', () => { this.skip.blur(); skip(); }); }
+  /** to：{pos, text, skip} 或 null；沒有 pos 就只顯示短句，skip 會多一顆「略過教學」 */
   update(dt, to, cam, time) {
-    const show = !!to; this.k = damp(this.k, show ? 1 : 0, 10, dt); this.g.visible = this.k > .02 && (show || this.k > .1); if (show) { if (!this.on) this.p.copy(to.pos); else this.p.lerp(to.pos, 1 - Math.exp(-7 * dt)); } this.on = show;
+    const say = !!to, show = say && !!to.pos; this.k = damp(this.k, show ? 1 : 0, 10, dt); this.g.visible = this.k > .02 && (show || this.k > .1); if (show) { if (!this.on) this.p.copy(to.pos); else this.p.lerp(to.pos, 1 - Math.exp(-7 * dt)); } this.on = show;
     this.g.position.copy(this.p).y += .03 + Math.abs(Math.sin(time * 3.2)) * .07; const d = Math.hypot(cam.position.x - this.p.x, cam.position.z - this.p.z); this.g.rotation.y = Math.atan2(cam.position.x - this.p.x, cam.position.z - this.p.z); this.g.scale.setScalar(Math.max(.001, this.k * clamp(.45 + d * .22, .5, 1.3)));
-    const t = show ? to.text : ''; if (this.txt.textContent !== t && t) this.txt.textContent = t; this.txt.classList.toggle('on', show);
+    const t = say ? to.text : ''; if (this.txt.textContent !== t && t) { this.txt.textContent = t; this.txt.classList.remove('new'); void this.txt.offsetWidth; this.txt.classList.add('new'); } this.txt.classList.toggle('on', say); this.skip.classList.toggle('on', say && !!to.skip);
     let side = ''; if (show) { const v = to.pos.clone().applyMatrix4(cam.matrixWorldInverse), a = Math.atan2(v.x, -v.z), h = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) * .92; side = Math.abs(a) > h ? a > 0 ? 'r' : 'l' : ''; } this.edge.className = side;
   }
 }

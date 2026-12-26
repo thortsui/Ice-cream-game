@@ -37,7 +37,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #smash i{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffd23e var(--p,0%),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 87%,#000 88%);mask:radial-gradient(closest-side,#0000 87%,#000 88%)}
 #tip{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);padding:8px 15px;border-radius:14px;background:#22324ae0;color:#fff;font-size:16px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .22s;pointer-events:none}
 #tip.on{opacity:1}
-#step{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);padding:9px 18px 11px;border-radius:18px;background:#f2c453;color:#22324a;font-size:17px;font-weight:700;white-space:nowrap;box-shadow:inset 0 -4px 0 #0002,0 3px 8px #0003;opacity:0;transition:opacity .25s;pointer-events:none}
+#step{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);padding:9px 18px 11px;border-radius:18px;background:#f2c453;color:#22324a;font-size:clamp(16px,4.9vw,24px);line-height:1.3;font-weight:700;width:max-content;max-width:calc(100vw - 24px - var(--l) - var(--r));text-align:center;text-wrap:balance;box-shadow:inset 0 -4px 0 #0002,0 3px 8px #0003;opacity:0;transition:opacity .25s;pointer-events:none}#step.new{animation:say .3s}@keyframes say{0%{transform:translateX(-50%) scale(.9)}60%{transform:translateX(-50%) scale(1.05)}}
+#skip{position:absolute;right:calc(14px + var(--r));top:calc(122px + var(--t));padding:7px 13px 8px;border:0;border-radius:14px;background:#22324ab0;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:none}#skip.on{display:block}
 #step.on{opacity:1}
 #way{position:absolute;top:50%;width:46px;height:58px;margin-top:-29px;pointer-events:none;display:none;background:#ad4e3b;filter:drop-shadow(0 2px 3px #0006)}
 #way.l,#way.r{display:block;animation:way .8s infinite}#way.l{left:calc(12px + var(--l));clip-path:polygon(0 50%,62% 0,62% 28%,100% 28%,100% 72%,62% 72%,62% 100%)}#way.r{right:calc(12px + var(--r));clip-path:polygon(100% 50%,38% 0,38% 28%,0 28%,0 72%,38% 72%,38% 100%)}
@@ -53,7 +54,7 @@ body.intro>*:not(canvas):not(#intro):not(#load){visibility:hidden!important}#int
 @media (max-height:460px){.btn{width:82px;height:82px;font-size:15px}#act{bottom:calc(112px + var(--b))}#smash{bottom:calc(16px + var(--b))}#stick{bottom:calc(16px + var(--b))}}
 @media (hover:hover) and (pointer:fine){#act::after,#smash::after{content:'E';position:absolute;left:-6px;top:-6px;min-width:26px;height:26px;line-height:26px;border-radius:9px;background:#23446a;color:#fff;font-size:14px;text-align:center;pointer-events:none}#smash::after{content:'F'}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./batch.js":"./batch.js?v=ad887f2c","./bonk.js":"./bonk.js?v=ad887f2c","./coins.js":"./coins.js?v=ad887f2c","./coop.js":"./coop.js?v=ad887f2c","./debug.js":"./debug.js?v=ad887f2c","./dishes.js":"./dishes.js?v=ad887f2c","./dress.js":"./dress.js?v=ad887f2c","./furniture.js":"./furniture.js?v=ad887f2c","./game.js":"./game.js?v=ad887f2c","./guide.js":"./guide.js?v=ad887f2c","./hair.js":"./hair.js?v=ad887f2c","./hands.js":"./hands.js?v=ad887f2c","./hurt.js":"./hurt.js?v=ad887f2c","./intro.js":"./intro.js?v=ad887f2c","./kit.js":"./kit.js?v=ad887f2c","./lobby.js":"./lobby.js?v=ad887f2c","./locks.js":"./locks.js?v=ad887f2c","./lounge.js":"./lounge.js?v=ad887f2c","./mates.js":"./mates.js?v=ad887f2c","./mop.js":"./mop.js?v=ad887f2c","./music.js":"./music.js?v=ad887f2c","./net.js":"./net.js?v=ad887f2c","./npc.js":"./npc.js?v=ad887f2c","./progress.js":"./progress.js?v=ad887f2c","./props.js":"./props.js?v=ad887f2c","./qr.js":"./qr.js?v=ad887f2c","./rope.js":"./rope.js?v=ad887f2c","./rough.js":"./rough.js?v=ad887f2c","./sdf.js":"./sdf.js?v=ad887f2c","./shelf.js":"./shelf.js?v=ad887f2c","./slip.js":"./slip.js?v=ad887f2c","./swipe.js":"./swipe.js?v=ad887f2c","./throw.js":"./throw.js?v=ad887f2c","./toppings.js":"./toppings.js?v=ad887f2c","./tubs.js":"./tubs.js?v=ad887f2c","./wallet.js":"./wallet.js?v=ad887f2c","./world.js":"./world.js?v=ad887f2c"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","./batch.js":"./batch.js?v=269883aa","./bonk.js":"./bonk.js?v=269883aa","./coins.js":"./coins.js?v=269883aa","./coop.js":"./coop.js?v=269883aa","./debug.js":"./debug.js?v=269883aa","./dishes.js":"./dishes.js?v=269883aa","./dress.js":"./dress.js?v=269883aa","./furniture.js":"./furniture.js?v=269883aa","./game.js":"./game.js?v=269883aa","./guide.js":"./guide.js?v=269883aa","./hair.js":"./hair.js?v=269883aa","./hands.js":"./hands.js?v=269883aa","./hurt.js":"./hurt.js?v=269883aa","./intro.js":"./intro.js?v=269883aa","./kit.js":"./kit.js?v=269883aa","./lobby.js":"./lobby.js?v=269883aa","./locks.js":"./locks.js?v=269883aa","./lounge.js":"./lounge.js?v=269883aa","./mates.js":"./mates.js?v=269883aa","./mop.js":"./mop.js?v=269883aa","./music.js":"./music.js?v=269883aa","./net.js":"./net.js?v=269883aa","./npc.js":"./npc.js?v=269883aa","./progress.js":"./progress.js?v=269883aa","./props.js":"./props.js?v=269883aa","./qr.js":"./qr.js?v=269883aa","./rope.js":"./rope.js?v=269883aa","./rough.js":"./rough.js?v=269883aa","./sdf.js":"./sdf.js?v=269883aa","./shelf.js":"./shelf.js?v=269883aa","./slip.js":"./slip.js?v=269883aa","./swipe.js":"./swipe.js?v=269883aa","./throw.js":"./throw.js?v=269883aa","./toppings.js":"./toppings.js?v=269883aa","./tubs.js":"./tubs.js?v=269883aa","./wallet.js":"./wallet.js?v=269883aa","./world.js":"./world.js?v=269883aa"}}</script>
 </head>
 <body>
 <div id="cash" class="clay">$0</div>
@@ -63,18 +64,18 @@ body.intro>*:not(canvas):not(#intro):not(#load){visibility:hidden!important}#int
 <div id="stick"><div id="nub"></div></div>
 <button id="act" class="clay btn">互動</button>
 <button id="smash" class="clay btn"><i></i>砸</button>
-<div id="step"></div><div id="way"></div>
+<div id="step" role="status"></div><button id="skip" tabindex="-1">略過教學</button><div id="way"></div>
 <div id="menu" class="off"><h1>黏土冰淇淋店</h1>
 <div id="first"><button id="go" class="clay main">開始遊戲</button><button id="team" hidden class="clay">多人模式</button><p id="saved"></p><button id="again" class="plain">重新開始</button></div>
 <div id="sure"><p>確定要重新開始嗎？<br>賺到的錢和解鎖都會清掉。</p><button id="yes" class="plain">確定重新開始</button><button id="no" class="clay main">取消</button></div></div>
 <div id="load"><h1>黏土冰淇淋店</h1><p id="msg">正在捏黏土…</p><div id="bar"><i></i></div><button id="retry" class="clay" onclick="location.reload()">重新載入</button></div>
 <script>
-window.VER='ad887f2c';
+window.VER='269883aa';
 window.loadFail=function(m){var l=document.getElementById('load');if(l.classList.contains('off'))return;l.classList.add('bad');document.getElementById('msg').textContent=m};
 window.loadTimer=setTimeout(function(){loadFail('載入太久了。請確認網路連線正常，再重新載入。')},45000);
 document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dblclick',function(e){e.preventDefault()});
 ['gesturestart','gesturechange','touchmove'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 </script>
-<script type="module" src="game.js?v=ad887f2c" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
+<script type="module" src="game.js?v=269883aa" onerror="loadFail('下載 3D 引擎失敗。請確認網路連線正常，再重新載入。')"></script>
 </body>
 </html>
