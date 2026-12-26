@@ -62,10 +62,15 @@
 | `assets/models/` | 3D 模型與清單 `manifest.json` |
 | `tools/` | 產生與打包模型的腳本；`node tools/icon/make_icons.mjs` 產生主畫面圖示的全部尺寸 |
 | `manifest.webmanifest`、`assets/icons/` | 加入主畫面用的設定與圖示 |
+| `debug.js` | 診斷畫面，網址加 `?debug=1` 才會載入 |
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/order.mjs`（配料順序）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/order.mjs`（配料順序）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+
+**改過任何 `.js` 之後、上版之前，要執行 `node tools/version.mjs`**：替所有程式檔換上新的版本參數，手機才不會新舊檔混用。
+
+**手機上畫面怪怪的時候**：網址最後加 `?debug=1`，畫面上方會顯示每秒格數、每格時間、手的抖動，按「複製」可以把文字貼出來。
 
 ## 模型來源
 
@@ -106,3 +111,10 @@
   - 加入手機主畫面時有專屬圖示：巧克力、牛奶、草莓三球甜筒，加彩虹米與草莓果醬；名稱顯示「冰淇淋店」。
   - 從圖示打開是全螢幕，直向橫向都可以；載入畫面不變。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，圖示與設定檔都讀得到。
+- **2026-12-26（手部抖動）**：
+  - 修正手在轉視角和做動作時抖動：手臂改成直接掛在鏡頭上，手指滑動的不均勻不會再傳到手和冰淇淋；手上的東西和手在同一格更新。
+  - 打奶昔時鏡頭不再震動；挖冰、灑配料的動作改成平滑曲線；走路時手的晃動縮小。
+  - 手機鎖 30 格（例如省電模式）時，不會再一直降低解析度。
+  - 程式檔加上版本參數，更新後手機不會新舊檔混用；網址加 `?debug=1` 可以看診斷資料。
+  - 新增 `tests/pixels.mjs`、`tests/debug.mjs`、`tools/version.mjs`。
+  - 連結確認：待確認（尚未上版）。
