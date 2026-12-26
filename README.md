@@ -117,4 +117,4 @@
   - 手機鎖 30 格（例如省電模式）時，不會再一直降低解析度。
   - 程式檔加上版本參數，更新後手機不會新舊檔混用；網址加 `?debug=1` 可以看診斷資料。
   - 新增 `tests/pixels.mjs`、`tests/debug.mjs`、`tools/version.mjs`。
-  - 連結確認：待確認（尚未上版）。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
