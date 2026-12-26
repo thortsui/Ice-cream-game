@@ -186,7 +186,7 @@ export class Customer {
   }
   /** 多人的訪客：照房主的快照擺位置和狀態 */
   sync(s, dt) {
-    this.pos.set(s.x, s.y, s.z); this.yaw = this.g.rotation.y = s.yaw; this.speed = s.speed; this.ph += s.speed * dt * 6.4 / (this.h / 1.5); this.t = s.age; this.eaten = Math.max(this.eaten, s.eaten); const S = s.state; if (S === this.state) return; const old = this.state; this.state = S; if (['wait', 'toshelf', 'pick', 'browse'].includes(S)) { this.bubble.want = 1; if (S === 'wait' && old === 'enter') sfx.bell(); } else if (S !== 'taste') this.bubble.want = 0; if (S === 'angry') sfx.angry(); if (S === 'fall' || S === 'slip') this.boom = false; if (S === 'slip') { this.w.hit = .5; sfx.oof(); } if (S === 'stagger' || S === 'fall') this.wasHit = true; if (S === 'pay') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07);
+    this.pos.set(s.x, s.y, s.z); this.yaw = this.g.rotation.y = s.yaw; this.speed = s.speed; this.ph += s.speed * dt * 6.4 / (this.h / 1.5); this.t = s.age; this.eaten = Math.max(this.eaten, s.eaten); const S = s.state; if (S === this.state) return; const old = this.state; this.state = S; if (['wait', 'toshelf', 'pick', 'browse'].includes(S)) { this.bubble.want = 1; if (S === 'wait' && old === 'enter') sfx.bell(); } else if (S !== 'taste') this.bubble.want = 0; if (S === 'angry') sfx.angry(); if (S === 'fall' || S === 'slip') this.boom = false; if (S === 'slip') { this.w.hit = .5; sfx.oof(); } if (S === 'stagger' || S === 'fall') this.wasHit = true; if (S === 'pick') this.reachAt.set(ROOM.x0 + .3, 1, this.pos.z); if (S === 'pay') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07);
   }
   /** 被丟到的樣子；真正的反應由房主決定 */
   flinch() { this.w.hit = 1; this.bubble.want = 0; sfx.oof(); }

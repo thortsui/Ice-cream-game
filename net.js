@@ -228,7 +228,7 @@ export const touch = (mine, theirs) => !mine && theirs ? 'steal' : mine && !thei
  *  所有轉手都是「它現在真的還在 from，才搬到 to」，先到先贏；JS 一次只做一件事，所以不會同時成立兩個 */
 export class Ledger {
   constructor({ clock = now, near = () => true, safe = PLAY.robSafe } = {}) { Object.assign(this, { clock, near, safe, items: new Map(), spot: new Map(), next: 1, robbed: new Map(), log: [] }); }
-  static solo(p) { return /^[hcp]\d+$/.test(p); } // 一次只能放一件的地方
+  static solo(p) { return /^[hcps]\d+$/.test(p); } // 一次只能放一件的地方
   /** 憑空做出一件（拿甜筒、徒手挖球…）；那隻手已經有東西就失敗 */
   add(at, data = null) { if (Ledger.solo(at) && this.spot.has(at)) return null; const it = { id: this.next++, rev: 0, at, data }; this.items.set(it.id, it); if (Ledger.solo(at)) this.spot.set(at, it.id); return it; }
   in(at) { const i = this.spot.get(at); return i ? this.items.get(i) : null; }
