@@ -12,7 +12,7 @@ import { MONEY, pieces, makePiece, moneyPile, layTray, Twinkle } from './coins.j
 import { LOCKS, RATE, rate, charge, load, save, wipe } from './progress.js';
 import { Locks, Guide } from './locks.js';
 import { Teach } from './guide.js';
-import { hurt, stain, darken } from './hurt.js';
+import { hurt, stain, darken, unstain } from './hurt.js';
 import { Swipe } from './swipe.js';
 import { RoughSquad, ROUGH, summon } from './rough.js';
 import { Music } from './music.js';
@@ -172,6 +172,8 @@ const fx = {
   /** big：打中人時噴得更遠、顆粒更大 */
   burst(p, n, color, k, count, big = 1) { for (let i = 0; i < count && this.drops.length < DROPS; i++) { const v = V(rr(-1, 1), rr(-.6, 1), rr(-1, 1)).addScaledVector(n, 1.1).normalize().multiplyScalar(rr(1, 3.4) * (.6 + k) * (1 + (big - 1) * .5)); this.drops.push({ p: p.clone().addScaledVector(n, .02), v, r: rr(.006, .02) * (.7 + k * .7) * big, c: new THREE.Color(color), t: 0 }); } },
   /** 衝擊環：固定 6 個輪流用，不夠就重用最舊的 */
+  /** 全部拿掉 */
+  wipe() { this.sp = []; this.drops = []; for (const r of this.rings.splice(0)) { r.m.visible = false; this.pool.push(r); } },
   ring(p, n, k) { let r = this.pool.pop(); if (!r) r = this.rings.shift(); r.t = 0; r.k = k; r.m.position.copy(p).addScaledVector(n, .03); r.m.quaternion.setFromUnitVectors(FWD, n); r.m.visible = true; this.rings.push(r); },
   update(dt) {
     const cnt = [0, 0, 0, 0], Q = new THREE.Quaternion(), S = V(), P = V(), M = this.M, dn = V();
@@ -550,8 +552,15 @@ let ratio = 1, redraw = true, fov0 = 62; function size() { redraw = true; const 
 /* ================= 解鎖、教學、存檔、開始畫面 ================= */
 /** 存檔；測試用的全解鎖模式不存 */
 function keep() { const s = game.stash; /* 多人時店裡是預設擺設，存檔照樣寫自己的 */ if (!game.guest && !game.all && !game.menu) save(game.cash, game.tut, s ? s.shelf : game.shelf.data(), s ? s.furn : game.furn.save()); }
+/** 重新開始：上一局留下的全部清掉，地上、手上、檯面都不留東西和錢 */
+function clean() {
+  abort(); for (const c of game.customers) { c.gone = true; c.dispose(); } game.customers = []; if (game.hold) { game.hold.dispose(); game.hold = null; } clearPurse();
+  for (const f of game.flying) { f.h.dispose(); scene.remove(f.g); } game.flying = []; for (const o of game.loose) { scene.remove(o.g); W.phys.removeBody(o.b); } game.loose = []; for (const c of coins) { scene.remove(c.g); if (!c.to) W.phys.removeBody(c.b); } coins.length = 0; for (const w of game.tweens) scene.remove(w.m); game.tweens = [];
+  game.till.forEach((t, i) => { t.v = 0; game.redoTray(null, i); }); W.sink.money = 0; W.sink.items.clear(); fx.wipe(); crumbs.wipe(); FL.length = 0; game.slip.pools = []; game.slip.fading = []; W.shaver.left = 1; W.shaver.fresh = false; W.trash.want = W.machine.want = W.machine.lift = 0; unstain();
+  P.set(0, 0, -.35); CP.copy(P); game.yaw = game.sy = 0; game.pitch = game.sp = -.2; game.vx = game.vz = game.pace = game.shk = game.stop = game.dashQ = game.dashT = 0; game.kick = game.dash = null; game.dashAt = -9; game.spawnT = game.spawnI = 1.5; tip.t = 0; $('tip').classList.remove('on');
+}
 /** 用存檔（或空的）開始：設定總額、解鎖和教學 */
-function start(s, total) { game.rough.reset(); game.furn.load(s && s.furn); game.cash = game.shown = s ? s.cash : 0; game.tut = s ? s.tut : false; $('cash').textContent = '$' + game.cash; game.locks.reset(total ?? game.cash, game.all); game.props.reset(); game.bonk.reset(); game.mopper.reset(); game.shelf.load(s && s.shelf); game.teach.load(); for (const l of Object.values(game.locks.L)) if (l.sign) renderer.initTexture(l.sign.t); }
+function start(s, total) { if (!s && !game.co) clean(); game.rough.reset(); game.furn.load(s && s.furn); game.cash = game.shown = s ? s.cash : 0; game.tut = s ? s.tut : false; $('cash').textContent = '$' + game.cash; game.locks.reset(total ?? game.cash, game.all); game.props.reset(); game.bonk.reset(); game.mopper.reset(); game.shelf.load(s && s.shelf); game.teach.load(); for (const l of Object.values(game.locks.L)) if (l.sign) renderer.initTexture(l.sign.t); }
 /** 某樣東西剛解鎖 */
 function opened(id, pos, size) { hint(LOCKS[id].name + ' 解鎖了！', 2); sfx.unlock(); buzz(40); for (const c of [0xffd23e, 0xff8fb0, 0x9fe0c8]) fx.burst(pos.clone(), UP, c, .5 * Math.min(2, size), 12); if (id === 'ice') game.spawnI = 2; }
 /** 教學：每一格都從目前的狀態決定下一步，做錯或丟掉都會回到正確的步驟 */
