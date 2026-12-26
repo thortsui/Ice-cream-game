@@ -24,6 +24,8 @@ export function bang(colors, stars = 6) {
 }
 /** 畫面邊緣變黑一下 */
 export function darken(ms = HURT.dark) { const e = document.createElement('b'); e.style.animationDuration = ms + 'ms'; layer().append(e); setTimeout(() => e.remove(), ms); }
+/** 載入畫面還蓋著時，先用幾乎看不見的濃度畫一次：瀏覽器第一次畫這些漸層和陰影要準備 0.1 秒以上，不能等到真的被打才做 */
+export function primeHurt(ms = 500) { const B = layer(), n = flashed; B.style.opacity = .004; stain([0xf6f2e6, 0xf08a9a]); flashed = -1e9; bang([0xfff0c0]); darken(); flashed = n; setTimeout(() => { B.replaceChildren(); B.style.opacity = ''; }, ms); }
 let safe = -1e9;
 /** 自己往 dir（只看水平）退 dist 公尺；走路的碰撞照算，所以不會穿牆或穿櫃檯 */
 export function push(game, dir, dist = HURT.knock) { const k = V(dir.x, 0, dir.z); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); game.kick = k.setLength(dist / HURT.tau); game.shk = Math.min(.05, game.shk + HURT.shake); }
