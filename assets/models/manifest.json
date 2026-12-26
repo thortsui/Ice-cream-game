@@ -855,5 +855,267 @@
    0.04
   ],
   "note": "玻璃半透明，看得到果醬。innerRadius 是底與罐口半徑，中段（高 .03～.11）是 innerRadiusMid；果醬填到約 .12 最好看。label 是標籤面中心，朝 +Z。"
+ },
+ "ice_shaver": {
+  "file": "ice_shaver.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "台式刨冰機",
+  "size": [
+   0.34,
+   0.848,
+   0.446
+  ],
+  "rotY": 0,
+  "tris": 10613,
+  "nodes": [
+   "wheel",
+   "ice_block",
+   "press",
+   "ice_out",
+   "bowl_anchor"
+  ],
+  "iceHeight": 0.142,
+  "clearance": 0.3075,
+  "note": "wheel 繞 X 轉。ice_block 原點在底面：scale.y 縮小就是用掉，同時把 press.position.y 設成 .4695＋.142×scale.y，壓盤會貼著冰面下降（scale.y 最小約 .1）。碗的原點放 bowl_anchor，冰從 ice_out 往下掉，兩者相距 clearance。冰塊半透明。"
+ },
+ "bowl": {
+  "file": "bowl.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "刨冰紙碗",
+  "size": [
+   0.197,
+   0.121,
+   0.197
+  ],
+  "rotY": 0,
+  "tris": 1840,
+  "nodes": [
+   "inner_bottom",
+   "inner_top"
+  ],
+  "innerRadius": [
+   0.0555,
+   0.0927
+  ],
+  "nestStep": 0.02,
+  "note": "nestStep 是互相套疊時每個往上移的距離（模型公尺）。寬口、薄荷色波浪帶，和直條紙杯區分。"
+ },
+ "rack_bowl": {
+  "file": "rack_bowl.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "紙碗架",
+  "size": [
+   0.248,
+   0.124,
+   0.248
+  ],
+  "rotY": 0,
+  "tris": 2224,
+  "nodes": [
+   "slot"
+  ],
+  "note": "slot 是最下面那個紙碗的原點，往上用 nestStep 套疊。"
+ },
+ "topping_tin": {
+  "file": "topping_tin.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "方形調理鐵盒",
+  "size": [
+   0.22,
+   0.12,
+   0.223
+  ],
+  "rotY": 0,
+  "tris": 1140,
+  "nodes": [
+   "inner_bottom",
+   "inner_top",
+   "label"
+  ],
+  "inner": [
+   0.196,
+   0.196
+  ],
+  "pitch": 0.22,
+  "labelSize": [
+   0.126,
+   0.048
+  ],
+  "note": "inner 是內部寬×深（圓角約 .019）。並排間隔 pitch＝.22。label 是標籤面中心，朝 +Z。"
+ },
+ "ladle_small": {
+  "file": "ladle_small.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "配料小湯勺",
+  "size": [
+   0.068,
+   0.039,
+   0.237
+  ],
+  "rotY": 0,
+  "tris": 1888,
+  "nodes": [
+   "grip",
+   "bowl"
+  ],
+  "bowlRadius": 0.031,
+  "note": "平放：勺面朝上，勺頭朝 +Z，握柄朝 -Z，和 spoon 同方向。bowl 在勺面凹底。"
+ },
+ "register_b": {
+  "file": "register_b.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "薄荷綠復古收銀機",
+  "size": [
+   0.428,
+   0.469,
+   0.404
+  ],
+  "rotY": 0,
+  "tris": 6711,
+  "nodes": [
+   "drawer"
+  ],
+  "drawerOpen": 0.17,
+  "note": "drawer 是節點不是骨頭，預設關上；drawer.position.z＝drawerOpen 就打開，內有四格。"
+ },
+ "sign_ice": {
+  "file": "sign_ice.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "「冰」小招牌",
+  "size": [
+   0.3,
+   0.418,
+   0.076
+  ],
+  "rotY": 0,
+  "tris": 2392,
+  "nodes": [],
+  "note": "背面 z=0 是平的，可貼牆；底部木座可立在檯面。正面朝 +Z。"
+ },
+ "arrow_guide": {
+  "file": "arrow_guide.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "教學箭頭",
+  "size": [
+   0.217,
+   0.294,
+   0.06
+  ],
+  "rotY": 0,
+  "tris": 248,
+  "nodes": [],
+  "note": "尖端在原點、往下指，可直接放到目標上方再上下浮動。"
+ },
+ "bit_taro": {
+  "file": "bit_taro.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "芋頭塊",
+  "size": [
+   0.018,
+   0.014,
+   0.016
+  ],
+  "rotY": 0,
+  "tris": 44,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_longan": {
+  "file": "bit_longan.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "桂圓乾",
+  "size": [
+   0.017,
+   0.009,
+   0.017
+  ],
+  "rotY": 0,
+  "tris": 90,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_nata": {
+  "file": "bit_nata.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "椰果",
+  "size": [
+   0.013,
+   0.011,
+   0.012
+  ],
+  "rotY": 0,
+  "tris": 44,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_redbean": {
+  "file": "bit_redbean.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "紅豆",
+  "size": [
+   0.01,
+   0.007,
+   0.007
+  ],
+  "rotY": 0,
+  "tris": 80,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_mungbean": {
+  "file": "bit_mungbean.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "綠豆",
+  "size": [
+   0.006,
+   0.005,
+   0.004
+  ],
+  "rotY": 0,
+  "tris": 56,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_boba": {
+  "file": "bit_boba.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "粉圓",
+  "size": [
+   0.009,
+   0.009,
+   0.009
+  ],
+  "rotY": 0,
+  "tris": 90,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_grassjelly": {
+  "file": "bit_grassjelly.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "仙草",
+  "size": [
+   0.019,
+   0.009,
+   0.016
+  ],
+  "rotY": 0,
+  "tris": 44,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。"
+ },
+ "bit_tangyuan": {
+  "file": "bit_tangyuan.glb",
+  "source": "tools/models/icecream_shop.py",
+  "label": "湯圓",
+  "size": [
+   0.017,
+   0.015,
+   0.016
+  ],
+  "rotY": 0,
+  "tris": 100,
+  "nodes": [],
+  "note": "真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。白色；粉紅湯圓用 instanceColor 染色。"
  }
 }

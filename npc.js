@@ -2,31 +2,39 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { models, mat, mesh, rbox, V, rnd, clamp, damp, ease, sfx, FLAVOR, mixColor } from './kit.js';
-import { TOPS, TOP_KEYS, Heap } from './toppings.js';
-import { BAR, SPOT, TOP, ROOM, makeCone, makeCup, makeShakeCup, makeBall, makeSwirl, CONE, CUP, SHAKE, mute } from './world.js';
+import { TOPS, TOP_KEYS, ICE_KEYS, Heap } from './toppings.js';
+import { charge } from './progress.js';
+import { BAR, SPOT, TOP, ROOM, ICE, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeBall, makeSwirl, CONE, CUP, BOWL, SHAKE, mute } from './world.js';
 
 /* ---------- 點單機率（容易調整）：奶昔 20%，其他按原比例縮成 80% ---------- */
 export const ORDER = { cone: .6, shake: .2, mix: 1 / 3, one: .42, soft: .26, two: .22, three: .10, sameTwo: 1 / 3, top: .3 };
-const FL = ['choc', 'milk', 'straw'];
-/** 約三成的客人會指定一種配料（奶昔也會） */
-export function makeOrder() { const o = plainOrder(); if (rnd() < ORDER.top) o.top = TOP_KEYS[Math.floor(rnd() * TOP_KEYS.length)]; return o; }
-function plainOrder() {
-  const i = Math.floor(rnd() * 3), a = FL[i], other = () => FL[(i + 1 + Math.floor(rnd() * 2)) % 3];
-  if (rnd() < ORDER.shake) return { type: 'shake', items: rnd() < ORDER.mix ? [a, other()] : [a] };
+/** 刨冰加幾種配料的機率：1、2、3 種 */
+export const ICE_ORDER = [.35, .4, .25];
+const ALL = () => true;
+/** 約三成的客人會指定一種配料（奶昔也會）。open(id) 回答某樣東西解鎖了沒，客人只點已經解鎖的 */
+export function makeOrder(open = ALL) { const o = plainOrder(open); if (rnd() < ORDER.top && open('tops')) o.top = TOP_KEYS[Math.floor(rnd() * TOP_KEYS.length)]; return o; }
+/** 刨冰：一碗，加 1～3 種不同的配料 */
+export function makeIce() { const r = rnd(), n = r < ICE_ORDER[0] ? 1 : r < ICE_ORDER[0] + ICE_ORDER[1] ? 2 : 3, l = ICE_KEYS.slice(), tops = []; while (tops.length < n) tops.push(l.splice(Math.floor(rnd() * l.length), 1)[0]); return { type: 'bowl', items: ['ice'], tops }; }
+/** 客人指定的配料（一種或好幾種） */
+export const wants = o => o.tops || (o.top ? [o.top] : []);
+function plainOrder(open) {
+  const FL = ['choc', 'milk', 'straw'].filter(f => f === 'milk' || open(f)), N = FL.length; if (N < 2 && !open('soft')) return { type: 'cone', items: ['milk'] }; // 開場固定是牛奶甜筒
+  const i = Math.floor(rnd() * N), a = FL[i], other = () => N < 2 ? a : FL[(i + 1 + Math.floor(rnd() * (N - 1))) % N];
+  if (rnd() < ORDER.shake && open('shake')) return { type: 'shake', items: rnd() < ORDER.mix ? [a, other()] : [a] };
   const type = rnd() < ORDER.cone ? 'cone' : 'cup', k = rnd(); let items;
-  if (k < ORDER.one) items = [a]; else if (k < ORDER.one + ORDER.soft) items = ['soft'];
+  if (k < ORDER.one) items = [a]; else if (k < ORDER.one + ORDER.soft) items = open('soft') ? ['soft'] : [a];
   else if (k < ORDER.one + ORDER.soft + ORDER.two) items = [a, rnd() < ORDER.sameTwo ? a : other()];
   else { const r = FL.filter(f => f !== a); if (rnd() < .5) r.reverse(); items = [a, ...r]; }
   return { type, items };
 }
 /* ---------- 正確度與付款（容易調整） ---------- */
-export const SCORE = { flavor: 65, box: 25, extra: 8, size: 10, rMin: .05, rMax: .135, softMin: 70, junk: 8, shakeMin: 1, topMiss: 15, topPay: 20 };
+export const SCORE = { iceMin: .3, flavor: 65, box: 25, extra: 8, size: 10, rMin: .05, rMax: .135, softMin: 70, junk: 8, shakeMin: 1, topMiss: 15, topPay: 20 };
 /** made：{bottom:'cone'|'cup'|'spoon'|'shake'|null, extras, items:[{f,r,count}], blended, units, junk}，items 由下往上。
  *  extras 是多疊的甜筒、紙杯、湯匙和加上去的錢（每次算一件）；湯匙當底一定算容器錯誤。
  *  bottom 是由下往上的第一個容器；徒手捧冰球、上面才疊容器時也一樣。 */
-export function score(order, made) { const a = base(order, made); return Math.max(0, a - (order.top && !hasTop(order, made) ? SCORE.topMiss : 0)); }
+export function score(order, made) { const a = base(order, made); return Math.max(0, a - SCORE.topMiss * (wants(order).length - topHits(order, made))); }
 /** 指定的配料有加到就算對；同時加了別種、加太多、沒點卻加都不扣分 */
-export const hasTop = (order, made) => !!(order.top && made.tops && made.tops[order.top]);
+export const topHits = (order, made) => wants(order).filter(k => made.tops && made.tops[k]).length;
 function base(order, made) {
   const S = SCORE, shakeO = order.type === 'shake', shakeM = made.bottom === 'shake';
   if (shakeO || shakeM) {
@@ -35,10 +43,12 @@ function base(order, made) {
     return Math.round(fl + (shakeO && shakeM ? S.box : 0) + (real && made.units >= S.shakeMin ? S.size : 0));
   }
   const n = Math.max(order.items.length, made.items.length), hit = order.items.filter((f, i) => made.items[i] && made.items[i].f === f).length;
-  const ok = made.items.filter(m => m.f === 'soft' ? m.count >= S.softMin : m.r >= S.rMin - 1e-6 && m.r <= S.rMax + 1e-6).length;
+  const ok = made.items.filter(m => m.f === 'ice' ? m.u >= S.iceMin : m.f === 'soft' ? m.count >= S.softMin : m.r >= S.rMin - 1e-6 && m.r <= S.rMax + 1e-6).length;
   return Math.round(S.flavor * hit / n + (made.bottom === order.type ? Math.max(0, S.box - S.extra * made.extras) : 0) + (made.items.length ? S.size * ok / made.items.length : 0));
 }
-export const pay = (n, a, top) => Math.max(5, Math.round((45 + 40 * n) * Math.pow(a / 100, 1.4) / 5) * 5) + (top ? SCORE.topPay : 0);
+export const pay = (n, a, top = 0) => Math.max(5, Math.round((45 + 40 * n) * Math.pow(a / 100, 1.4) / 5) * 5) + SCORE.topPay * top;
+/** 目前的售價：原價乘上解鎖階段的倍率；配料加價和扣分同比例 */
+export const price = (order, made, a, total) => charge(pay(order.items.length, a, 0), total) + charge(SCORE.topPay * topHits(order, made), total);
 export const verdict = a => a >= 95 ? '完美！' : a >= 70 ? '好吃！' : a >= 45 ? '還行吧…' : '這不是我要的…';
 export function cash(v) { const o = []; for (const c of [100, 50, 10, 5]) while (v >= c) { o.push(c); v -= c; } return o; }
 
@@ -49,15 +59,18 @@ class Bubble {
   order(o) {
     const g = this.inner = new THREE.Group(), r = .062; let y;
     if (o.type === 'shake') { g.add(makeShakeCup()); cupG ||= new THREE.CylinderGeometry(SHAKE.r1 - .002, SHAKE.r0, SHAKE.y1 - SHAKE.y0 - .03, 26); const c = mesh(cupG, this.cm = new THREE.MeshStandardMaterial({ color: mixColor(o.items.map(f => [f, 1])), roughness: .4 }), 0, (SHAKE.y1 + SHAKE.y0 - .03) / 2, 0); const st = mesh(strawG, mat('clay', 0x8ba09b), .02, SHAKE.h + .02, 0); st.rotation.z = -.2; g.add(c, st); o.items.forEach((f, i) => { const b = makeBall(f); b.scale.setScalar(.036); b.position.set((i - (o.items.length - 1) / 2) * .075 - .012, SHAKE.h + .012, .03); g.add(b); }); y = SHAKE.h + .1; }
-    else { const C = o.type === 'cone' ? CONE : CUP; g.add(o.type === 'cone' ? makeCone() : makeCup()); y = C.h; o.items.forEach((f, i) => { if (f === 'soft') { const s = makeSwirl(); s.scale.setScalar(.155 / s.userData.h); s.position.y = y - .004; g.add(s); y += .15; } else { const b = makeBall(f); b.scale.setScalar(r); b.position.y = y + (i ? r * .72 : r * .45); g.add(b); y = b.position.y + r; } }); }
+    else { const C = o.type === 'cone' ? CONE : o.type === 'bowl' ? BOWL : CUP; g.add(o.type === 'cone' ? makeCone() : o.type === 'bowl' ? makeBowl() : makeCup()); y = C.h; o.items.forEach((f, i) => { if (f === 'ice') { const s = makeSnow(); s.scale.set(BOWL.r * .98, BOWL.r * 1.05, BOWL.r * .98); s.position.y = y - .008; g.add(s); y += BOWL.r * 1.05; } else if (f === 'soft') { const s = makeSwirl(); s.scale.setScalar(.155 / s.userData.h); s.position.y = y - .004; g.add(s); y += .15; } else { const b = makeBall(f); b.scale.setScalar(r); b.position.y = y + (i ? r * .72 : r * .45); g.add(b); y = b.position.y + r; } }); }
+    this.heaps = []; if (o.tops) o.tops.forEach((k, i) => { // 刨冰：每種配料各一小堆，放在雪堆正面
+      const n = o.tops.length, a = n < 2 ? 0 : (i / (n - 1) - .5) * 1.75, h = new Heap({ r: .036 }, { size: 1.25, shadow: false }); h.add(k, Math.round(TOPS[k].pinch * 1.3)); const e = .62, d = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); h.g.position.copy(d).multiplyScalar(BOWL.r * .97).y += BOWL.h - .008; h.g.quaternion.setFromUnitVectors(V(0, 1, 0), d); g.add(h.g); this.heaps.push(h); });
     if (o.top) { // 配料：放大顆粒灑在最上面，下面再寫名稱
-      const sh = o.type === 'shake', soft = o.items[o.items.length - 1] === 'soft', hp = new Heap(sh || soft ? { r: sh ? .045 : .034 } : { ball: true, r }, { size: 1.5, shadow: false }); hp.add(o.top, o.top === 'jam' ? 5 : Math.round(TOPS[o.top].pinch * (sh || soft ? 1.6 : 2.2))); hp.g.position.y = sh ? SHAKE.h - .005 : soft ? y - .035 : y - r; g.add(hp.g); this.heap = hp; y += .02;
-      const c = document.createElement('canvas'); c.width = 320; c.height = 80; const q = c.getContext('2d'); q.fillStyle = '#5e4a3a'; q.font = 'bold 60px "Noto Sans TC","Microsoft JhengHei",sans-serif'; q.textAlign = 'center'; q.fillText('＋' + TOPS[o.top].name, 150, 60); const t = this.lt = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.label = new THREE.Mesh(nameG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.set(0, -.2, .036); this.box.add(p); }
-    const room = o.top ? .35 : .42, k = Math.min(1.35, room / y); g.scale.setScalar(k); g.position.set(0, -y * k / 2 + (o.top ? .045 : 0), .1); g.traverse(m => { m.castShadow = false; }); this.box.add(g);
+      const sh = o.type === 'shake', soft = o.items[o.items.length - 1] === 'soft', hp = new Heap(sh || soft ? { r: sh ? .045 : .034 } : { ball: true, r }, { size: 1.5, shadow: false }); hp.add(o.top, o.top === 'jam' ? 5 : Math.round(TOPS[o.top].pinch * (sh || soft ? 1.6 : 2.2))); hp.g.position.y = sh ? SHAKE.h - .005 : soft ? y - .035 : y - r; g.add(hp.g); this.heaps.push(hp); y += .02; }
+    const tl = wants(o); if (tl.length) {
+      const s = tl.length > 1 ? tl.map(k => TOPS[k].name).join(' ') : '＋' + TOPS[tl[0]].name, c = document.createElement('canvas'); c.width = 320; c.height = 80; const q = c.getContext('2d'); q.fillStyle = '#5e4a3a'; let fz = 60; do q.font = `bold ${fz}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; while (q.measureText(s).width > 312 && --fz > 20); q.textAlign = 'center'; q.fillText(s, tl.length > 1 ? 160 : 150, 60); const t = this.lt = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.label = new THREE.Mesh(nameG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.set(0, -.2, .036); this.box.add(p); }
+    const room = tl.length ? .35 : .42, k = Math.min(1.35, room / y); g.scale.setScalar(k); g.position.set(0, -y * k / 2 + (tl.length ? .045 : 0), .1); g.traverse(m => { m.castShadow = false; }); this.box.add(g);
   }
   say(text, color) { if (this.inner) this.inner.visible = false; if (this.label) this.label.visible = false; const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d'); g.font = `bold ${text.length > 5 ? 66 : 104}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = color; g.fillText(text, 256, 125); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.txt = new THREE.Mesh(wordG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.z = .038; this.box.children[0].scale.set(1.4, .46, 1); this.box.children[1].position.y = -.16; this.box.add(p); this.s = .4; }
   update(dt, x, y, z, cam) { this.s = damp(this.s, this.want, 9, dt); this.g.visible = this.s > .01; this.g.scale.setScalar(Math.max(.001, this.s)); this.g.position.set(x, y, z); this.g.rotation.y = Math.atan2(cam.x - x, cam.z - z); if (this.inner) this.inner.rotation.y = Math.sin(performance.now() * .0012) * .3; }
-  dispose() { this.scene.remove(this.g); if (this.heap) this.heap.dispose(); if (this.cm) this.cm.dispose(); if (this.lt) { this.lt.dispose(); this.label.material.dispose(); } if (this.txt) { this.txt.material.map.dispose(); this.txt.material.dispose(); } }
+  dispose() { this.scene.remove(this.g); for (const h of this.heaps || []) h.dispose(); if (this.cm) this.cm.dispose(); if (this.lt) { this.lt.dispose(); this.label.material.dispose(); } if (this.txt) { this.txt.material.map.dispose(); this.txt.material.dispose(); } }
 }
 let angG; function angerMark() { const g = new THREE.Group(), m = mat('clay', 0xc8493c); angG ||= new THREE.TorusGeometry(.05, .014, 8, 12, Math.PI / 2); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, t = mesh(angG, m, Math.cos(a + .785) * .1, Math.sin(a + .785) * .1, 0, false); t.rotation.z = a + Math.PI; g.add(t); } return g; }
 
@@ -77,13 +90,18 @@ function fallback(i) { // 模型載入失敗時的簡單黏土人
 
 /** 三個等候位置（x）與離櫃檯的距離；付錢時站在托盤外側 */
 export const SLOTS = [0, -1.15, 1.15], WAIT_Z = BAR.oz - .46;
-const waitAt = s => V(SLOTS[s], 0, WAIT_Z), payAt = n => V(BAR.ox + .42, 0, SPOT.tray[1] + (n % 2 ? .62 : 0));
+/** 兩間店各自的排隊位置、付錢位置。0＝冰淇淋、1＝刨冰（在 L 型櫃檯正面外側） */
+export const SHOPS = [
+  { wait: SLOTS.map(x => [x, WAIT_Z]), pay: [[BAR.ox + .42, SPOT.tray[1]], [BAR.ox + .42, SPOT.tray[1] + .62]], tray: 'tray' },
+  { wait: [6.75, 5.85, 7.65].map(x => [x, ICE.oz - .46]), pay: [[SPOT.tray2[0] + .1, ICE.oz - .46], [SPOT.tray2[0] + .85, ICE.oz - .46]], tray: 'tray2' },
+];
+const pt = a => V(a[0], 0, a[1]);
 /** 付完錢坐下來吃的機率、吃多久（秒）、店內總人數上限 */
 export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
 export class Customer {
-  constructor(game, slot, order) {
-    this.game = game; this.slot = slot; this.order = order || makeOrder(); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
+  constructor(game, slot, order, shop = 0) {
+    this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce() : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
     const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; let i; do i = Math.floor(rnd() * N); while (i === lastKind || game.customers.some(c => c.kind === i)); this.kind = lastKind = i;
     const M = models[ks[i]]; if (ks[i] === 'cust_05' && !M.muted) { M.muted = true; mute(M.scene, .6); } this.body = M ? clone(M.scene) : fallback(i);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
@@ -93,7 +111,7 @@ export class Customer {
     this.side = B.handR.children.some(c => c.isBone) ? 'L' : 'R'; // 沒提東西的那隻手拿冰淇淋
     this.head = new THREE.Mesh(headG); this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, this.h * .42, 4, 12)); for (const p of [this.head, this.torso]) { p.visible = false; p.userData.npc = this; game.scene.add(p); }
     this.bubble = new Bubble(game.scene); this.bubble.order(this.order); this.anger = angerMark(); game.scene.add(this.anger);
-    this.w = { hold: 0, reach: 0, dodge: 0, hit: 0, rage: 0, fall: 0, sit: 0, bite: 0 }; this.reachAt = V(); this.carry = null; g.position.set(0, 0, ROOM.z0 - 1.1); this.path = [V(0, 0, ROOM.z0 + .5), ...game.world.path(V(0, 0, ROOM.z0 + .5), waitAt(slot))]; this.maxSpeed = 1.5; this.eaten = 0; this.pushed = V(); this.dodgeT = 0;
+    this.w = { hold: 0, reach: 0, dodge: 0, hit: 0, rage: 0, fall: 0, sit: 0, bite: 0 }; this.reachAt = V(); this.carry = null; g.position.set(0, 0, ROOM.z0 - 1.1); this.path = [V(0, 0, ROOM.z0 + .5), ...game.world.path(V(0, 0, ROOM.z0 + .5), pt(this.S.wait[slot]))]; this.maxSpeed = 1.5; this.eaten = 0; this.pushed = V(); this.dodgeT = 0;
   }
   get pos() { return this.g.position; }
   get queued() { return this.state === 'enter' || this.state === 'wait'; }
@@ -124,8 +142,8 @@ export class Customer {
       if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); away(this.game.player.x, this.game.player.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
     } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
     { const v = this.vel, k = ['sit', 'eat', 'stand', 'fall'].includes(S) ? v.set(0, 0, 0) && 1 : 9, a = Math.exp(-k * dt), g = (1 - a) / k; p.x += want.x * dt + (v.x - want.x) * g; p.z += want.z * dt + (v.z - want.z) * g; v.sub(want).multiplyScalar(a).add(want); if (sp && v.lengthSq() > .04) face = Math.atan2(v.x, v.z); } // 起步、轉彎、停下都是漸變
-    if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; const m = this.game.customers.filter(c => c !== this && (c.state === 'topay' || c.state === 'pay')).length, l = this.game.world.path(p, payAt(m)); this.go(l, 'topay'); }
-    if (S === 'pay') { this.reachAt.copy(this.game.world.tray.pos).setY(TOP + .07); if (this.t > .75 && !this.paid) { this.paid = true; this.game.putMoney(this.amount, wp(this.B['hand' + this.free])); } if (this.t > 1.5 && !(rnd() < STAY.sit && this.findSeat())) this.go(this.exit(), 'leave'); }
+    if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; const m = this.game.customers.filter(c => c !== this && c.shop === this.shop && (c.state === 'topay' || c.state === 'pay')).length, l = this.game.world.path(p, pt(this.S.pay[m % 2])); this.go(l, 'topay'); }
+    if (S === 'pay') { this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07); if (this.t > .75 && !this.paid) { this.paid = true; this.game.putMoney(this.amount, wp(this.B['hand' + this.free]), this.shop); } if (this.t > 1.5 && !(rnd() < STAY.sit && this.findSeat())) this.go(this.exit(), 'leave'); }
     if (S === 'toseat' && (this.seat.up < .9 || this.seat.g.position.distanceTo(V(this.seatAt.x, this.seat.hh, this.seatAt.z)) > .15)) { this.leaveSeat(); if (!this.findSeat()) this.go(this.exit(), 'leave'); }
     if (S === 'sit') { const k = ease(this.t / .8); p.lerpVectors(this.front, this.seatAt, k); W.sit = k; if (this.t > .8) { this.state = 'eat'; this.t = 0; this.stay = STAY.min + rnd() * (STAY.max - STAY.min); } }
     if (S === 'eat') { W.sit = 1; p.copy(this.seatAt); const k = Math.min(1, this.t / this.stay), c = this.t % 2.6; w0 = c > 1.2 && c < 2.2 ? 1 : 0; if (this.carry && k > this.eaten + .02) { this.eaten = k; this.carry.consume(k); } if (this.seat.up < .9 || this.seat.b.position.distanceTo(V(this.seatAt.x, this.seat.hh, this.seatAt.z)) > .14) { this.hit(V(this.seat.b.velocity.x + .01, 0, this.seat.b.velocity.z), .3, true); } else if (this.t > this.stay) { this.state = 'stand'; this.t = 0; } }

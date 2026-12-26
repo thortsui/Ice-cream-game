@@ -283,3 +283,172 @@ def topping_jam():
     g=G(base,rim,cord,glass,tag(.112,.054).at(0,-.1015,.078))
     for s in(-1,1):g.add(tube([(s*.020,-.0893,.1450),(s*.030,-.0985,.124),(s*.040,-.1050,.099)],.0016,6,'#b99a72','plastic',3),ball(.0036,STEEL,'plastic',8,sc=(1,.6,1)).at(s*.040,-.1083,.097))
     return g,dict(origin=O,ao=.5,wob=.05)
+
+# ========== 刨冰店 ==========
+# 刨冰機：放碗與出冰口中心 y=IY；冰塊、壓盤、手輪是分件
+IY=-.045
+@M('ice_shaver','台式刨冰機')
+def ice_shaver():
+    g=G(loft([(0,.150,.186),(.010,.160,.196),(.032,.160,.196),(.046,.148,.184),(.052,.130,.164)],32,MINT2,'plastic',1,3.4).at(0,.005,0))
+    for x in(-1,1):
+        for y in(-1,1):g.add(cyl(.020,.012,n=12,col=DARK,mat='rubber').at(x*.110,.005+y*.145,-.008))
+    g.add(cyl(.112,.010,n=36,col=STEEL,mat='metal').at(0,IY,.048),torus(.108,.0050,STEEL,'metal',32,6).at(0,IY,.059)) # 接水圓盤
+    for r in(.035,.065):g.add(torus(r,.0022,'#8f9496','metal',24,4).at(0,IY,.0585))
+    g.add(loft([(.045,.082,.058,0,.135),(.10,.062,.046,0,.138),(.36,.056,.042,0,.138),(.52,.054,.042,0,.138),(.655,.058,.048,0,.132),(.690,.052,.042,0,.132),(.705,.022,.020,0,.132)],24,MINT,'plastic',2,2.8)) # 立柱
+    g.add(box(.050,.010,.22,.004,CREAM,'plastic').at(0,.092,.12))
+    # 圓形刨台：奶油色圓盤包金屬邊，下面接出冰漏斗
+    g.add(lathe([(0,.405),(.070,.405),(.118,.418),(.128,.428),(.130,.446),(.124,.456),(0,.456)],40,CREAM,'plastic').at(0,IY,0),torus(.129,.0055,STEEL,'metal',40,8).at(0,IY,.437),cyl(.108,.007,n=36,col='#d3d8da',mat='metal').at(0,IY,.4545))
+    g.add(box(.090,.110,.044,.012,MINT,'plastic').at(0,.075,.408))
+    g.add(lathe([(0,.404),(.052,.402),(.0365,.378),(.0365,.366),(.040,.366),(.040,.378),(.060,.400),(.062,.410)],28,STEEL,'metal').at(0,IY,0))
+    # 上臂：圓潤的橫梁，前端有奶油色圓牌寫「冰」
+    g.add(loft([(-.128,.025,.025),(-.122,.046,.046),(-.105,.057,.056),(-.05,.060,.058),(.06,.060,.058),(.14,.056,.054),(.176,.042,.040),(.184,.018,.018)],28,MINT,'plastic',1,2.3).rot(-90,0,0).at(0,0,.692))
+    g.add(cyl(.041,.012,n=30,bev=.004,col=CREAM,mat='plastic').rot(90,0,0).at(0,-.118,.692),torus(.0405,.0032,STEEL,'metal',30,8).rot(90,0,0).at(0,-.127,.692))
+    g.add(num('冰',.052,.004,'#a8504a').rot(90,0,0).at(0,-.131,.692))
+    g.add(cyl(.027,.016,.023,22,.004,STEEL,'metal').at(0,IY,.744),cyl(.024,.010,n=22,col=STEEL,mat='metal').at(0,IY,.628))
+    g.add(cyl(.024,.014,n=20,bev=.004,col=STEEL,mat='metal').rot(0,90,0).at(.050,.138,.56),cyl(.010,.080,n=14,col=STEEL,mat='metal').rot(0,90,0).at(.060,.138,.56)) # 手輪軸
+    return g,dict(origin=(0,0,-.008),ao=.6,wob=.3)
+@M('ice_shaver__wheel','刨冰機手輪')
+def ice_wheel(): # 軸心在原點，繞 X 轉
+    g=G(torus(.108,.0085,MINT2,'plastic',32,8),cyl(.021,.026,n=20,bev=.005,col=STEEL,mat='metal').at(0,0,-.013))
+    for i in range(5):
+        a=TAU*i/5;g.add(tube([(.016*cos(a),.016*sin(a),0),(.060*cos(a+.10),.060*sin(a+.10),0),(.104*cos(a),.104*sin(a),0)],[.0072,.0055,.0068],8,MINT2,'plastic',3))
+    g.add(cyl(.0055,.020,n=10,col=STEEL,mat='metal').at(.108,0,.004),loft([(.020,.009,.009),(.026,.0135,.0135),(.045,.0145,.0145),(.066,.012,.012),(.072,.007,.007)],16,WOOD,'wood',2).at(.108,0,0))
+    return g.rot(0,90,0),dict(origin=O,ground=False,ao=.4,wob=.1)
+@M('ice_shaver__ice','方冰')
+def ice_block(): # 原點在底面中央，往下縮就是用掉
+    g=G(box(.142,.142,.142,.012,'#d3eaf0','glass',2),box(.078,.078,.090,.026,'#ffffff','glass',2).at(0,0,.024))
+    return g,dict(origin=O,ground=False,ao=.1,wob=.35)
+@M('ice_shaver__press','壓冰盤與螺桿')
+def ice_press(): # 原點在壓盤底面
+    g=G(cyl(.058,.010,n=30,col=STEEL,mat='metal'),cyl(.024,.012,.016,20,.003,STEEL,'metal').at(0,0,.009),cyl(.0115,.205,n=16,col=STEEL,mat='metal').at(0,0,.010))
+    for i in range(9):g.add(torus(.0117,.0019,'#9da3a5','metal',12,4).at(0,0,.120+i*.0085))
+    g.add(ball(.017,'#b5655a','plastic',14).at(0,0,.219));return g,dict(origin=O,ground=False,ao=.3,wob=0)
+
+# 紙碗：和紙杯同一套奶油紙＋粉棕，換成寬口、薄荷色波浪帶
+def bowlR(z):return .0588+.0342*z/.108
+@M('bowl','刨冰紙碗')
+def bowl():
+    n=40;C='#efe8da';t=.0028
+    b=lathe([(0,.0075),(.0545,.0075),(.0560,.0005),(.0585,0),(bowlR(.004),.004),(bowlR(.060),.060),(bowlR(.117),.117),(bowlR(.117)-t,.117),(bowlR(.060)-t,.060),(bowlR(.013)-t,.013),(.0555,.0100),(0,.0100)],n,C,'paper')
+    g=G(b,torus(bowlR(.117)-.0006,.0030,'#f4eee2','paper',n,8).at(0,0,.1175))
+    def band(lo,hi,c,k=3):
+        V=[];F=[]
+        for j in range(k+1):
+            for i in range(n):a=TAU*i/n;z=lo(a)+(hi(a)-lo(a))*j/k;r=bowlR(z)+.0005;V.append((r*cos(a),r*sin(a),z))
+        for j in range(k):
+            for i in range(n):a,b=j*n+i,j*n+(i+1)%n;F.append((a,b,b+n,a+n))
+        return Part(V,F,c,'paper')
+    w=lambda a:.0075*cos(a*5)
+    g.add(band(lambda a:.020,lambda a:.056+w(a),MINT),band(lambda a:.063+w(a),lambda a:.069+w(a),'#c9a79c',1),band(lambda a:.094,lambda a:.099,MINT2,1))
+    return g,dict(origin=O,ao=.6,wob=0)
+@M('rack_bowl','紙碗架')
+def rack_bowl():
+    g=G(cyl(.124,.020,n=40,bev=.005,col=WOOD,mat='wood'),cyl(.076,.005,n=32,col=CREAM,mat='plastic').at(0,0,.019),torus(.1165,.0032,STEEL,'metal',40,8).at(0,0,.100))
+    for i in range(3):
+        a=TAU*i/3+pi/2;g.add(cyl(.0048,.100,n=10,col=STEEL,mat='metal').at(.1165*cos(a),.1165*sin(a),.015),ball(.0078,MINT2,'plastic',10).at(.1165*cos(a),.1165*sin(a),.116))
+    return g,dict(origin=O,ao=.5,wob=0)
+
+def shell(L,col,mat): # 一圈圈相同點數的輪廓接成殼，頭尾封住
+    m=len(L[0]);V=[p for q in L for p in q];F=[]
+    for j in range(len(L)-1):
+        for i in range(m):a,b=j*m+i,j*m+(i+1)%m;F.append((a,b,b+m,a+m))
+    c=(len(L)-1)*m;return Part(V,F+[tuple(range(m))[::-1],tuple(range(c,c+m))],col,mat)
+@M('topping_tin','方形調理鐵盒')
+def topping_tin():
+    r=lambda z,s,q:[(x,y,z) for x,y in rrect2(s,s,q,5)];H=.12
+    g=G(shell([r(0,.196,.018),r(.004,.204,.022),r(.030,.206,.022),r(H-.012,.210,.022),r(H-.009,.2185,.024),r(H-.004,.2200,.024),r(H,.2175,.023),r(H,.2060,.020),r(H-.005,.2015,.019),r(.030,.1985,.019),r(.014,.196,.019),r(.008,.184,.014)],'#c3c8ca','metal'))
+    g.add(tag(.140,.062).at(0,-.1045,.056))
+    for x in(-.063,.063):g.add(ball(.0034,STEEL,'plastic',8,sc=(1,.6,1)).at(x,-.1112,.056))
+    return g,dict(origin=O,ao=.5,wob=0)
+@M('ladle_small','配料小湯勺')
+def ladle_small(): # 慣例同湯匙：勺面朝上、勺頭朝 -Y、柄直
+    R=.031;D=.027;t=.0022;P=[(R*sin(a),-D*cos(a)) for a in[pi/2*i/7 for i in range(8)]]
+    b=lathe([(0,-D-t)]+[(x+t*sin(pi/2*i/7),z-t*cos(pi/2*i/7)) for i,(x,z) in enumerate(P)][1:]+P[::-1][:-1]+[(0,-D)],26,STEEL,'metal').grad('#8b9194','#d3d8d9')
+    g=G(b,torus(R+.0011,.0019,'#dfe3e4','metal',26,6)).at(0,-.078,.030)
+    g.add(tube([(0,-.0455,.030),(0,-.030,.030),(0,.02,.030),(0,.040,.030)],[.0075,.0050,.0048,.0060],10,STEEL,'metal',3,flat=.75))
+    g.add(loft([(0,.0068,.0062),(.008,.0092,.0082),(.040,.0098,.0088),(.070,.0088,.0080),(.082,.0060,.0056)],16,MINT2,'plastic',2).rot(-90,0,0).at(0,.030,.030),torus(.0085,.0017,STEEL,'metal',16,6).rot(90,0,0).at(0,.036,.030),torus(.0065,.0016,STEEL,'metal',14,6).rot(0,90,0).at(0,.117,.030))
+    return g,dict(origin=O,ao=.35,wob=.1)
+
+# 第二台收銀機：薄荷綠琺瑯、奶油按鍵，抽屜是分件（往 -Y 拉出）
+@M('register_b','薄荷綠復古收銀機')
+def register_b():
+    W,D=.42,.38;side=lambda P,w,c,b=.006,m='plastic':upright(prism(P,w,b,c,m)).rot(0,0,90)
+    g=G(box(W,D,.018,.006,MINT2,'plastic'),box(W,D,.020,.007,MINT2,'plastic').at(0,0,.108),box(W,.016,.110,.005,MINT2,'plastic').at(0,D/2-.008,.009))
+    for x in(-1,1):
+        g.add(box(.018,D,.110,.006,MINT2,'plastic').at(x*(W/2-.009),0,.009))
+        for y in(-1,1):g.add(cyl(.016,.010,n=12,col=DARK,mat='rubber').at(x*.17,y*.15,-.007))
+    # 機身：側面輪廓往左右拉伸，前面是斜的按鍵面
+    B=side([(-.165,.124),(.170,.124),(.170,.300),(.150,.318),(.020,.318),(-.004,.300),(-.150,.182),(-.165,.165)],.37,MINT,.010);lo,hi=B.box_();B.at(-(lo[0]+hi[0])/2,0,0);g.add(B)
+    a=math.degrees(math.atan2(.118,.146));u=(cos(math.radians(a)),math.sin(math.radians(a)))
+    on=lambda p,x,k,h:p.rot(a,0,0).at(x,-.150+u[0]*k-u[1]*h,.182+u[1]*k+u[0]*h)
+    g.add(on(box(.315,.158,.006,.003,CREAM,'plastic'),0,.096,.0085))
+    for i in range(6):
+        for j in range(4):
+            c='#b5655a' if i==5 and j<2 else '#7f9fae' if i==5 else '#f6f0e2' if i<4 else MINT2
+            g.add(on(cyl(.0145,.013,.0120,12,.003,c,'plastic'),-.125+i*.05,.040+j*.037,.0135))
+    # 顯示窗：拱形奶油外框，黑底三格數字牌
+    n=14;P=[(-.150,0),(.150,0)]+[(.150*cos(pi*i/n),.085+.045*sin(pi*i/n)) for i in range(n+1)]
+    g.add(upright(prism(P,.100,.010,CREAM,'plastic')).at(0,.145,.306),upright(prism(rrect2(.215,.066,.010,4),.008,.002,DARK,'plastic')).at(0,.047,.360))
+    for i in range(3):g.add(upright(prism(rrect2(.054,.050,.005,3),.005,.001,'#f6f0e2','plastic')).at(-.064+i*.064,.040,.360),num('$00'[i],.044,.003,'#5b5a5c').rot(90,0,0).at(-.064+i*.064,.034,.360))
+    g.add(ball(.016,STEEL,'metal',14).at(0,.095,.446),box(.36,.012,.007,.003,STEEL,'metal').at(0,-.166,.130))
+    g.add(cyl(.026,.016,n=20,bev=.004,col=STEEL,mat='metal').rot(0,90,0).at(.180,.06,.235),tube([(.194,.06,.235),(.204,.045,.262),(.204,.020,.300)],.0055,8,STEEL,'metal'),ball(.0135,'#b5655a','plastic',12).at(.204,.017,.306))
+    return g,dict(origin=(0,0,-.007),ao=.55,wob=.15)
+@M('register_b__drawer','收銀機抽屜')
+def register_drawer(): # 原點在關上時的機身中心、抽屜底面
+    w,d,h=.376,.335,.070;c='#d8c9aa';g=G(lowbox(w,d,.008,.003,c,'wood').at(0,.005,0))
+    for x in(-1,1):g.add(lowbox(.008,d,h,.003,c,'wood').at(x*(w/2-.004),.005,0))
+    g.add(lowbox(w,.008,h,.003,c,'wood').at(0,.005+d/2-.004,0),lowbox(w,.007,.050,.002,c,'wood').at(0,-.020,.006))
+    for i in range(3):g.add(lowbox(.006,d-.02,.050,.002,c,'wood').at(-.094+i*.094,.005,.006))
+    g.add(lowbox(.380,.020,.086,.007,CREAM,'plastic').at(0,-.180,-.004),cyl(.013,.006,n=16,col=STEEL,mat='metal').rot(90,0,0).at(0,-.189,.060))
+    g.add(tube([(-.045,-.188,.028),(-.042,-.206,.026),(.042,-.206,.026),(.045,-.188,.028)],.0055,8,STEEL,'metal'))
+    return g,dict(origin=O,ground=False,ao=.5,wob=.1)
+
+@M('sign_ice','刨冰小招牌')
+def sign_ice(): # 背面 y=0 是平的，可貼牆；底下木座可立在檯面
+    g=G(upright(prism(rrect2(.300,.300,.045,6),.026,.006,MINT,'plastic')).at(0,-.013,.185),upright(prism(rrect2(.262,.262,.032,6),.008,.002,'#f6f0e2','plastic')).at(0,-.0375,.185))
+    n=24;P=[(-.131+.262*i/n,-.075+.012*math.sin(TAU*3*i/n)) for i in range(n+1)][::-1];q=[(x,y) for x,y in rrect2(.262,.262,.032,6) if y<-.092]
+    q.sort(key=lambda p:atan2(p[1]+.05,p[0]));g.add(upright(prism(q+P,.004,.001,'#8fb7c4','plastic')).at(0,-.0450,.185))
+    g.add(num('冰',.190,.012,'#b5483f').rot(90,0,0).at(0,-.049,.203))
+    # 頂端一球刨冰：雪白冰山淋糖漿
+    g.add(lathe([(0,0),(.074,0),(.080,.010),(.066,.034),(.041,.060),(.019,.078),(0,.084)],26,'#fbfaf5','clay').sc((1,.34,1)).noise(.05).at(0,-.026,.328))
+    def drip(V):a=np.arctan2(V[:,1],V[:,0]);q=np.clip((np.hypot(V[:,0],V[:,1])-.045)/.02,0,1);return np.c_[V[:,:2],V[:,2]-q*.013*(.5+.5*np.cos(a*6))]
+    g.add(lathe([(0,.030),(.060,.032),(.0705,.034),(.0690,.040),(.0445,.064),(.0225,.083),(0,.090)],36,'#8f4f2c','gloss').bend(drip).sc((1,.37,1)).at(0,-.026,.328))
+    g.add(box(.230,.075,.036,.010,WOOD,'wood').at(0,-.0375,0))
+    lo,hi=g.box_();return g.at(0,-hi[1],0),dict(origin=O,ao=.4,wob=.1)
+@M('arrow_guide','教學箭頭')
+def arrow_guide(): # 尖端在原點，往下指
+    P=[(0,0),(.115,.125),(.050,.125),(.050,.300),(-.050,.300),(-.050,.125),(-.115,.125)];n=len(P);Q=[]
+    for i in range(n): # 圓角
+        p=np.array(P[i]);a=np.array(P[i-1])-p;b=np.array(P[(i+1)%n])-p;k=.016;a=p+a/np.linalg.norm(a)*k;b=p+b/np.linalg.norm(b)*k
+        for t in(0,.5,1):Q.append(tuple((1-t)**2*a+2*t*(1-t)*p+t*t*b))
+    g=upright(prism(Q,.060,.012,'#ffc400','clay'));lo,_=g.box_();return g.at(0,0,-lo[2]),dict(origin=O,ao=.15,wob=0)
+
+# 單顆配料：原點在中心、真實尺寸，給 instancing 用
+B0=dict(origin=O,ground=False,ao=.12,wob=0)
+def egg(a,b,c,col,n=8,m=6,mat='gloss',f=None):
+    V=[(0,0,-c)];F=[]
+    for j in range(1,m):
+        for i in range(n):t=pi*j/m;p=TAU*i/n;V.append((a*sin(t)*cos(p),b*sin(t)*sin(p),-c*cos(t)))
+    V.append((0,0,c));e=len(V)-1
+    for i in range(n):
+        k=(i+1)%n;F.append((0,1+k,1+i));F.append((e,1+(m-2)*n+i,1+(m-2)*n+k))
+        for j in range(m-2):q=1+j*n;F.append((q+i,q+k,q+n+k,q+n+i))
+    if f:V=[f(*v) for v in V]
+    return Part(V,F,col,mat)
+def cube(w,d,h,col,mat,r,dx=0):return lowbox(w,d,h,r,col,mat).at(0,0,-h/2).bend(lambda V:np.c_[V[:,0]+dx*V[:,2],V[:,1]*(1+dx*V[:,0]/w*.8),V[:,2]])
+@M('bit_taro','芋頭塊')
+def bit_taro():return cube(.0165,.0150,.0140,'#b79acb','clay',.0022,.16),B0
+@M('bit_longan','桂圓乾')
+def bit_longan():return egg(.0085,.0075,.0048,'#6e3a1c',9,6,'gloss',lambda x,y,z:(x*(1+.13*sin(y*900+1)),y*(1+.14*sin(x*800)),z*(1+.2*cos(x*600))-.9*max(0,z)*max(0,1-(x*x+y*y)/.00004)*1.1)),B0
+@M('bit_nata','椰果')
+def bit_nata():return cube(.0130,.0115,.0105,'#f3f8f4','gloss',.0012),B0
+@M('bit_redbean','紅豆')
+def bit_redbean():return egg(.0052,.0037,.0036,'#7c2224',8,6,'gloss',lambda x,y,z:(x,y-.0007*(1-(x/.0052)**2),z)),B0
+@M('bit_mungbean','綠豆')
+def bit_mungbean():return egg(.0032,.0024,.0024,'#8f9d3f',7,5),B0
+@M('bit_boba','粉圓')
+def bit_boba():return egg(.0047,.0047,.0045,'#3a1d12',9,6),B0
+@M('bit_grassjelly','仙草')
+def bit_grassjelly():return cube(.0185,.0150,.0095,'#22261f','gloss',.0014,.10),B0
+@M('bit_tangyuan','湯圓')
+def bit_tangyuan():return egg(.0085,.0085,.0074,'#fbf1ea',10,6,'clay'),B0

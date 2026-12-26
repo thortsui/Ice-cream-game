@@ -16,6 +16,7 @@ const draco=(await imp('draco3dgltf')).default,{MeshoptSimplifier,MeshoptEncoder
 MeshoptSimplifier.useExperimentalFeatures=true;await MeshoptSimplifier.ready;await MeshoptEncoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule(),'meshopt.encoder':MeshoptEncoder});
 
+const BIT='真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。';
 const PERSON={person:1,target:6900,note:''},FACE='貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。';
 // drop(材質, 下界, 上界, 面數)：回傳 true 就拆掉這個零件。dropBones：拆掉掛在這些骨頭上的東西（手上的道具、地墊）。
 const LIST={
@@ -67,6 +68,24 @@ const LIST={
   rack_cone:{own:1,label:'甜筒架',nodes:{slot:[0,.0465,0],slot_2:[-.125,.0465,0],slot_3:[.125,.0465,0]},note:'slot 是甜筒尖端（cone 的原點）位置。'},
   rack_cup:{own:1,label:'紙杯架',nodes:{slot:[0,.024,0]},note:'slot 是最下面那個紙杯的原點，往上用 nestStep 套疊。'},
   rack_spoon:{own:1,label:'湯匙罐',nodes:{slot:[0,.148,-.018,-90,180,0]},note:'slot 含旋轉：把 spoon 掛到這個節點下（位置、旋轉歸零）就會匙頭朝上插著。'},
+  // ---- 刨冰店 ----
+  ice_shaver:{own:1,label:'台式刨冰機',ratio:.65,alpha:.42,parts:{wheel:['ice_shaver__wheel',[.108,.568,-.138]],ice_block:['ice_shaver__ice',[0,.4695,.045]],press:['ice_shaver__press',[0,.6115,.045]]},nodes:{ice_out:[0,.374,.045],bowl_anchor:[0,.0665,.045]},extra:{iceHeight:.142,clearance:.3075},
+    note:'wheel 繞 X 轉。ice_block 原點在底面：scale.y 縮小就是用掉，同時把 press.position.y 設成 .4695＋.142×scale.y，壓盤會貼著冰面下降（scale.y 最小約 .1）。碗的原點放 bowl_anchor，冰從 ice_out 往下掉，兩者相距 clearance。冰塊半透明。'},
+  bowl:{own:1,label:'刨冰紙碗',nodes:{inner_bottom:[0,.010,0],inner_top:[0,.116,0]},extra:{innerRadius:[.0555,.0927],nestStep:.02},note:'nestStep 是互相套疊時每個往上移的距離（模型公尺）。寬口、薄荷色波浪帶，和直條紙杯區分。'},
+  rack_bowl:{own:1,label:'紙碗架',nodes:{slot:[0,.024,0]},note:'slot 是最下面那個紙碗的原點，往上用 nestStep 套疊。'},
+  topping_tin:{own:1,label:'方形調理鐵盒',nodes:{inner_bottom:[0,.008,0],inner_top:[0,.112,0],label:[0,.056,.1113]},extra:{inner:[.196,.196],pitch:.22,labelSize:[.126,.048]},note:'inner 是內部寬×深（圓角約 .019）。並排間隔 pitch＝.22。label 是標籤面中心，朝 +Z。'},
+  ladle_small:{own:1,label:'配料小湯勺',nodes:{grip:[0,.0300,-.070],bowl:[0,.0030,.078]},extra:{bowlRadius:.031},note:'平放：勺面朝上，勺頭朝 +Z，握柄朝 -Z，和 spoon 同方向。bowl 在勺面凹底。'},
+  register_b:{own:1,label:'薄荷綠復古收銀機',ratio:.62,err:.0024,parts:{drawer:['register_b__drawer',[0,.034,0]]},extra:{drawerOpen:.17},note:'drawer 是節點不是骨頭，預設關上；drawer.position.z＝drawerOpen 就打開，內有四格。'},
+  sign_ice:{own:1,label:'「冰」小招牌',note:'背面 z=0 是平的，可貼牆；底部木座可立在檯面。正面朝 +Z。'},
+  arrow_guide:{own:1,label:'教學箭頭',notex:1,note:'尖端在原點、往下指，可直接放到目標上方再上下浮動。'},
+  bit_taro:{own:1,label:'芋頭塊',notex:1,note:BIT},
+  bit_longan:{own:1,label:'桂圓乾',notex:1,note:BIT},
+  bit_nata:{own:1,label:'椰果',notex:1,note:BIT},
+  bit_redbean:{own:1,label:'紅豆',notex:1,note:BIT},
+  bit_mungbean:{own:1,label:'綠豆',notex:1,note:BIT},
+  bit_boba:{own:1,label:'粉圓',notex:1,note:BIT},
+  bit_grassjelly:{own:1,label:'仙草',notex:1,note:BIT},
+  bit_tangyuan:{own:1,label:'湯圓',notex:1,note:BIT+'白色；粉紅湯圓用 instanceColor 染色。'},
 };
 const V=(a)=>new T.Vector3(...a),BONES=['hips','spine','chest','neck','head','shoulder','upperArm','lowerArm','hand','upperLeg','lowerLeg','foot'];
 
@@ -127,6 +146,8 @@ async function packOwn(key,o){ // 自製模型：原點、比例在建模時就�
   if(o.alpha)for(const m of r.listMaterials())if(m.getAlphaMode()==='BLEND'){const c=m.getBaseColorFactor();c[3]=o.alpha;m.setBaseColorFactor(c)}
   const B=r.listBuffers();for(const a of r.listAccessors())a.setBuffer(B[0]);B.slice(1).forEach(b=>b.dispose());
   const b=bounds(d);
+  if(o.notex){for(const m of r.listMaterials())m.setBaseColorTexture(null).setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setEmissiveTexture(null);for(const p of r.listMeshes().flatMap(m=>m.listPrimitives()))for(const k of ['TEXCOORD_0','TANGENT'])p.setAttribute(k,null)} // 只留頂點色
+  if(o.ratio){await d.transform(F.prune({keepLeaves:true}),F.weld());simplify(d,o.ratio,o.err||.0015)}
   await d.transform(F.dedup({keepUniqueNames:false}),F.prune({keepLeaves:true}),F.weld(),F.textureCompress({encoder:sharp,targetFormat:'webp',quality:80,resize:[o.tex||256,o.tex||256]}),F.meshopt({encoder:MeshoptEncoder,level:'medium',quantizeTexcoord:12}));
   const buf=await io.writeBinary(d);fs.writeFileSync(`${OUT}/${key}.tmp`,buf);fs.renameSync(`${OUT}/${key}.tmp`,`${OUT}/${key}.glb`);total+=buf.length;
   const tris=r.listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+p.getIndices().getCount()/3,0);

@@ -9,7 +9,7 @@ export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfff3d6 }, straw: { name: '草莓', color: 0xff5f8d }, soft: { name: '霜淇淋', color: 0xfbf5ea } };
+export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfff3d6 }, straw: { name: '草莓', color: 0xff5f8d }, soft: { name: '霜淇淋', color: 0xfbf5ea }, ice: { name: '刨冰', color: 0xe9f5fb } };
 
 /* ---------- 程式產生的紋理 ---------- */
 const S = 256;
@@ -77,6 +77,7 @@ export const sfx = {
   register() { hiss('bandpass', 700, 300, .12, .4); tone('sine', 1568, 1568, .5, .22, .1); tone('sine', 2093, 2093, .6, .16, .18); sfx.coin(); },
   bell() { tone('sine', 1320, 1310, .5, .12); tone('sine', 1760, 1750, .6, .08, .12); }, happy() { [523, 659, 784].forEach((f, i) => tone('triangle', f, f, .16, .16, i * .08)); }, meh() { tone('triangle', 330, 240, .3, .16); },
   blend() { hiss('bandpass', 420, 520, .13, .3, 5); tone('sawtooth', 150, 156, .12, .06); }, glug() { hiss('lowpass', 500, 260, .12, .25, 4); }, plop() { tone('sine', 260, 90, .13, .35); hiss('lowpass', 900, 200, .12, .3); },
+  unlock() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .24, .2, i * .09)); tone('sine', 2093, 2100, .5, .1, .36); hiss('highpass', 3000, 6000, .5, .1, 1, .3); }, shave() { hiss('highpass', 2600, 1700, .12, .2, 1.5); hiss('bandpass', 700, 520, .12, .16, 5); }, step() { tone('sine', 880, 990, .12, .12); },
   angry() { tone('sawtooth', 190, 120, .22, .1); tone('sawtooth', 170, 90, .28, .1, .18); }, oof() { tone('triangle', 420, 170, .24, .22); },
 };
 export const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
