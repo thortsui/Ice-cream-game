@@ -6,7 +6,7 @@ export async function start(o = {}) {
   const send = (type, l) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: l }), g = {
     ...t, ev: (f, a) => p.evaluate(f, a), state: () => p.evaluate(() => __game.state()), fast: s => p.evaluate(s => __game.fast(s), s), cpu: rate => cdp.send('Emulation.setCPUThrottlingRate', { rate }), hint: () => p.evaluate(() => __game.hint()),
     async box(sel) { const b = await p.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; },
-    async down(id, x, y) { pts.set(id, { x, y, id }); await send('touchStart', [...pts.values()]); }, async move(id, x, y) { pts.set(id, { x, y, id }); await send('touchMove', [...pts.values()]); }, async up(id) { pts.delete(id); await send('touchEnd', [...pts.values()]); },
+    async down(id, x, y) { pts.set(id, { x, y, id }); await send('touchStart', [...pts.values()]); }, async move(id, x, y) { pts.set(id, { x, y, id }); await send('touchMove', [...pts.values()]); }, async up(id) { const o = pts.get(id); pts.delete(id); await send('touchEnd', pts.size ? [o] : []); },
     async at(x, z, tx, ty, tz) { await p.evaluate(a => { __game.at(...a); __game.fast(.05); }, [x, z, tx, ty, tz]); },
     async idle(max = 8) { await p.evaluate(m => { let n = 0; do __game.fast(.05); while (__game.state().act && (n += .05) < m); __game.fast(.05); }, max); },
     async press(sel, sec = .05, drag) { const [x, y] = await g.box(sel); await g.down(9, x, y); if (drag) await drag(x, y, 9); await g.fast(sec); await g.up(9); },

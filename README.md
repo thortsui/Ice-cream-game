@@ -57,7 +57,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 ## 模型來源
 
@@ -79,3 +79,10 @@
   - 大叔、爺爺跌倒或後仰時，褲腰不再從上衣穿出來。
   - 湯匙重做：柄直、匙面深凹；架上、手上、冰上、奶昔杯裡、地上都看得到凹面朝上。左手灑配料時湯匙從左邊伸過去。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
+- **2026-12-26（改善走路抖動）**：
+  - 走路時畫面起伏由 12 毫米減為 4 毫米，頻率減半，起步與停下漸變。
+  - 轉視角時，手和冰淇淋不再左右甩開；視角仍直接跟著手指，沒有加平滑。
+  - 沿貨架、L 型櫃檯走不再左右晃；碰到桌椅、客人時順著滑過去。
+  - 疊高的冰、客人走路與轉彎、滾動的桌椅、影子邊緣都改得更平順，幀率不穩時也一樣。
+  - 新增 `tests/jitter.mjs` 抖動測試；修正測試工具「放開第二指」送錯手指的問題。
+  - 連結確認：待確認（還沒上線）。

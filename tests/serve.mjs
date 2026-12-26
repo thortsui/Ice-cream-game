@@ -1,7 +1,7 @@
 // 測試共用：啟動本機靜態伺服器與 Chrome（用電腦已安裝的 Chrome）
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { execSync } from 'child_process';
 const req = createRequire(execSync('npm root -g').toString().trim() + '/x.js'); export const { chromium } = req('playwright');
-export const ROOT = path.resolve(import.meta.dirname, '..');
+export const ROOT = process.env.ROOT || path.resolve(import.meta.dirname, '..');
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png' };
 export function serve() { return new Promise(r => { const s = http.createServer((q, a) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { a.writeHead(404); a.end(); } else { a.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); a.end(d); } }); }).listen(0, () => r({ url: `http://localhost:${s.address().port}/`, close: () => s.close() })); }); }
 export async function open(o = {}) {

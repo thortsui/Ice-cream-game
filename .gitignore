@@ -7,3 +7,6 @@ __pycache__/
 Thumbs.db
 .env
 .claude/settings.local.json
+
+# 測試截圖
+/*.png

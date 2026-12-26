@@ -82,7 +82,7 @@ export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 let lastKind = -1;
 export class Customer {
   constructor(game, slot, order) {
-    this.game = game; this.slot = slot; this.order = order || makeOrder(); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0;
+    this.game = game; this.slot = slot; this.order = order || makeOrder(); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
     const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; let i; do i = Math.floor(rnd() * N); while (i === lastKind || game.customers.some(c => c.kind === i)); this.kind = lastKind = i;
     const M = models[ks[i]]; this.body = M ? clone(M.scene) : fallback(i); if (ks[i] === 'cust_05') mute(this.body, .6);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
@@ -117,12 +117,12 @@ export class Customer {
   annoy() { this.dodge(.7); this.w.hit = .35; this.w.rage = 1; sfx.oof(); }
   dodge(k) { if (this.state === 'fall' || this.state === 'stagger') return; this.dodgeT = .5 + k * .9; this.dodgeK = k; }
   update(dt, cam) {
-    const S = this.state, p = this.pos, W = this.w; this.t += dt; let sp = 0, face = null, w0 = 0; const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
+    const S = this.state, p = this.pos, W = this.w; this.t += dt; let sp = 0, face = null, w0 = 0; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
     if (['enter', 'topay', 'toseat', 'leave', 'storm'].includes(S)) {
-      const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length();
-      if (L < .12) { this.path.shift(); if (!this.path.length) this.arrive(); }
-      else { d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); away(this.game.player.x, this.game.player.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); p.addScaledVector(d, sp * dt); face = Math.atan2(d.x, d.z); }
+      const out = S === 'leave' || S === 'storm', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
+      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); away(this.game.player.x, this.game.player.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
     } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
+    { const v = this.vel, k = ['sit', 'eat', 'stand', 'fall'].includes(S) ? v.set(0, 0, 0) && 1 : 9, a = Math.exp(-k * dt), g = (1 - a) / k; p.x += want.x * dt + (v.x - want.x) * g; p.z += want.z * dt + (v.z - want.z) * g; v.sub(want).multiplyScalar(a).add(want); if (sp && v.lengthSq() > .04) face = Math.atan2(v.x, v.z); } // 起步、轉彎、停下都是漸變
     if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; const m = this.game.customers.filter(c => c !== this && (c.state === 'topay' || c.state === 'pay')).length, l = this.game.world.path(p, payAt(m)); this.go(l, 'topay'); }
     if (S === 'pay') { this.reachAt.copy(this.game.world.tray.pos).setY(TOP + .07); if (this.t > .75 && !this.paid) { this.paid = true; this.game.putMoney(this.amount, wp(this.B['hand' + this.free])); } if (this.t > 1.5 && !(rnd() < STAY.sit && this.findSeat())) this.go(this.exit(), 'leave'); }
     if (S === 'toseat' && (this.seat.up < .9 || this.seat.g.position.distanceTo(V(this.seatAt.x, this.seat.hh, this.seatAt.z)) > .15)) { this.leaveSeat(); if (!this.findSeat()) this.go(this.exit(), 'leave'); }
@@ -141,7 +141,7 @@ export class Customer {
   }
   get free() { return this.side === 'R' ? 'L' : 'R'; }
   pose(cam) {
-    const B = this.B, W = this.w, D = this.dim, t = performance.now() * .001 + this.kind, mv = clamp(this.speed / .9, 0, 1), f = W.fall; for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); }
+    const B = this.B, W = this.w, D = this.dim, t = this.game.time + this.kind, mv = clamp(this.speed / .9, 0, 1), f = W.fall; for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); }
     this.tilt.rotation.x = -f * 1.42; this.tilt.position.set(0, f * .13, f * this.h * .35); B.hips.position.y += Math.abs(Math.sin(this.ph)) * .022 * mv + Math.sin(t * 1.8) * .003 - .025 * mv; const st0 = W.sit, hy = this.dim.hip; B.hips.position.y += st0 * (.36 + .085 - hy) ;
     const rot = (b, x, y = 0, z = 0) => b.quaternion.premultiply(q1.setFromEuler(new THREE.Euler(x, y, z))); rot(B.spine, .04 * mv + W.rage * .12 - W.hit * .28 * (1 - f) - W.dodge * .2 + W.reach * .22, Math.sin(this.ph) * .06 * mv); rot(B.spine, W.bite * .1); rot(B.chest, W.rage * .05 - W.hit * .15 * (1 - f) - W.dodge * .1, 0, Math.sin(t * .9) * .012);
     const ly = ((Math.atan2(cam.x - this.pos.x, cam.z - this.pos.z) - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI, look = Math.abs(ly) < 1.7 && f < .1 && this.state !== 'leave' ? clamp(ly, -.75, .75) : 0; rot(B.head, W.dodge * .3 - W.hit * .35 + W.rage * .05 + (this.happy && this.state === 'taste' ? Math.sin(this.t * 9) * .09 : 0), look * .7 + (this.state === 'angry' ? W.rage * Math.sin(this.t * 13) * .1 : 0));
