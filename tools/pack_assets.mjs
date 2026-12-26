@@ -17,7 +17,7 @@ MeshoptSimplifier.useExperimentalFeatures=true;await MeshoptSimplifier.ready;awa
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule(),'meshopt.encoder':MeshoptEncoder});
 
 const BIT='真實尺寸，原點在中心，無貼圖只有頂點色，給 InstancedMesh 用。';
-const PERSON={person:1,target:6900,note:''},FACE='貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/people_face.py），再減面、擺成自然站姿。';
+const PERSON={person:1,target:6900,lod:1780,note:''},FACE=k=>`貼圖臉版：用素材庫 2026-12-26 的 kit 與分類檔加 _FT26 重建（tools/models/${k==='staff'?'staff':'people_face'}.py），再減面、擺成自然站姿。`;
 // drop(材質, 下界, 上界, 面數)：回傳 true 就拆掉這個零件。dropBones：拆掉掛在這些骨頭上的東西（手上的道具、地墊）。
 const LIST={
   register:{src:'state_shop/state_shop_register_open',label:'黃銅收銀機',ratio:.6,close:{drawer:[0,0,-.17]},
@@ -40,7 +40,7 @@ const LIST={
   deco_pilea:{src:'flower/flower_pot_pilea',label:'笑臉陶盆鏡面草',ratio:.6,note:'放桌上的小盆栽。'},
   deco_shelf:{src:'storage/storage_shelf_wall',label:'牆上層板',ratio:.9,drop:(m,lo,hi)=>hi[2]<-.07||hi[0]-lo[0]>.8,note:'拆掉原本的牆板，直接貼牆；書和小物顏色偏鮮豔。'},
   deco_cone:{src:'food_sweet/fs_gelato_cone',label:'雙球冰淇淋模型',ratio:.7,note:'高彩度，可放大當招牌擺飾；當環境物件會搶過真的冰淇淋，請少量使用。'},
-  cust_01:{...PERSON,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',part:{fur:1.5,skin:1},dropBones:/^bag/},
+  cust_01:{...PERSON,src:'people_modern/people_modern_denim_vitiligo',raw:'people/people_modern_denim_vitiligo',label:'丹寧裙捲髮女士',lodPart:{fur:2.6,skin:1.7},part:{fur:1.5,skin:1},dropBones:/^bag/},
   cust_02:{...PERSON,src:'people_modern/people_modern_trash_uncle',raw:'people/people_modern_trash_uncle',label:'白汗衫大叔',tuck:[.548,.16],part:{fur:2},dropBones:/^bag/},
   cust_03:{...PERSON,src:'people_modern/people_modern_grocery_mom',raw:'people/people_modern_grocery_mom',label:'黃外套媽媽',dropBones:/^grc/},
   cust_04:{...PERSON,src:'people_modern/people_modern_sign_language',raw:'people/people_modern_sign_language',label:'綠外套青年',dropBones:/^$/},
@@ -48,6 +48,8 @@ const LIST={
   cust_06:{...PERSON,src:'people_elder/people_elder_netbag',raw:'people/people_elder_netbag',label:'吊帶褲爺爺',tuck:[.655,.14],part:{fur:1.5},dropBones:/^(leek|prop|net)/},
   cust_07:{...PERSON,src:'people_kid/people_kid_exam38',raw:'people/people_kid_exam38',label:'白上衣國中男生',tuck:[.65,.12],hem:.65,dropBones:/^prop/},
   cust_08:{...PERSON,src:'people_kid/people_kid_newglasses',raw:'people/people_kid_newglasses',label:'紅眼鏡女孩',tuck:[.448,.12],hem:.448,dropBones:/^(prop|stage)/},
+  staff:{...PERSON,target:4480,src:'people_modern/people_modern_staff',raw:'people/people_modern_staff',label:'冰淇淋店店員',lod:1480,part:{skin:1.3,clay:.95,tint:.8},err:1,clean:1,dropBones:/^$/,rename2:{paper:'tint'},hands:1,faces:['hurt','happy'],
+    note:'多人模式的別人。圍裙與船形帽是材質 tint（白底），把複製出來的 tint.color 設成玩家顏色即可，其他材質不受影響。骨架與客人相同，直接套 npc.js 的 pose／ik。hand_R、hand_L 是手掌中心的空節點，靜止時 Y 朝上、+Z 朝前。換表情：把 skin 材質的 map 換成 faces 裡的圖（flipY=false、SRGBColorSpace）。'},
   // ---- 自製（own）：parts＝另外的獨立節點 {節點名:[原始檔,位置]}，nodes＝空節點 {名稱:[x,y,z] 或 [x,y,z,rx,ry,rz 角度]}，座標是 Y 朝上、正面 +Z ----
   shake_machine:{own:1,label:'復古奶昔機',parts:{spindle:['shake_machine__spindle',[0,.008,.075]]},nodes:{cup_anchor:[0,.072,.075]},note:'spindle 繞 Y 軸轉。奶昔杯的原點放到 cup_anchor，攪拌棒會剛好伸進杯裡。'},
   shake_cup:{own:1,label:'玻璃金屬奶昔杯',nodes:{inner_bottom:[0,.0255,0],inner_top:[0,.226,0]},alpha:.26,extra:{innerRadius:[.043,.0575]},note:'杯身玻璃半透明，看得到內容物；innerRadius 是內部底與頂的半徑。'},
@@ -127,13 +129,13 @@ function bounds(d){const lo=[9e9,9e9,9e9],hi=[-9e9,-9e9,-9e9],v=new T.Vector3(),
 
 // 減面：把法線、頂點色和貼圖座標一起算進誤差。貼圖臉（材質 skin）五官畫在貼圖上，座標不歪就不會糊，所以不必鎖住整顆頭。
 // 客人給 target（總面數）：頭上的小零件（眼鏡、助聽器、鼻子、耳朵）近看最明顯，分到比較多面，衣服分少一點；part 可逐件指定各材質的比重。
-function simplify(d,ratio,error,skin,target,part={}){
+function simplify(d,ratio,error,skin,target,part={},far){
   const L=d.getRoot().listMeshes().flatMap(m=>m.listPrimitives()),J=skin&&target?skin.listJoints().findIndex(j=>j.getName()==='head'):-1;
   const T0=L.map(p=>p.getIndices().getCount()/3),hw=L.map(p=>{const n=p.getAttribute('POSITION').getCount(),h=new Uint8Array(n);if(J<0||/^fur/.test(p.getMaterial().getName()))return h;const a=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0');for(let i=0;i<n;i++){const b=a.getElement(i,[]),c=w.getElement(i,[]);if(b.some((x,k)=>x===J&&c[k]>.5))h[i]=1}return h});
   const f=L.map((p,k)=>part[p.getMaterial().getName()]??(/^skin/.test(p.getMaterial().getName())?1.3:hw[k].reduce((x,y)=>x+y,0)>hw[k].length*.3?1.9:/^fur/.test(p.getMaterial().getName())?1:.75));
   const run=(p,k,r)=>{const P=p.getAttribute('POSITION'),N=p.getAttribute('NORMAL'),C=p.getAttribute('COLOR_0'),U=J>=0&&/^skin/.test(p.getMaterial().getName())?p.getAttribute('TEXCOORD_0'):null,n=P.getCount(),q=U?8:6,pos=new Float32Array(n*3),at=new Float32Array(n*q),I=new Uint32Array(p.getIndices().getArray());
     for(let i=0;i<n;i++){pos.set(P.getElement(i,[]),i*3);const h=hw[k][i]?2.5:1;if(N)at.set(N.getElement(i,[]).map(v=>v*h),i*q);if(C)at.set(C.getElement(i,[]).slice(0,3),i*q+3);if(U)at.set(U.getElement(i,[]).map(v=>v*h),i*q+6)}
-    return MeshoptSimplifier.simplifyWithAttributes(I,pos,3,at,q,[.4,.4,.4,1,1,1,1,1].slice(0,q),null,Math.max(3,Math.floor(I.length*r/3)*3),error,[])[0]};
+    return MeshoptSimplifier.simplifyWithAttributes(I,pos,3,at,q,(far?[.12,.12,.12,.8,.8,.8,.6,.6]:[.4,.4,.4,1,1,1,1,1]).slice(0,q),null,Math.max(3,Math.floor(I.length*r/3)*3),error,far?['Prune']:[])[0]};
   let R=T0.map(()=>ratio),out;const sum=o=>o.reduce((a,b)=>a+b.length/3,0);
   if(target){const all=T0.reduce((a,b)=>a+b,0);let k=target/all;for(let i=0;i<8;i++){R=f.map(x=>Math.min(1,x*k));out=L.map((p,j)=>run(p,j,R[j]));const s=sum(out);if(s<=target&&s>target*.985)break;k*=target/s}}else out=L.map((p,j)=>run(p,j,R[j]));
   L.forEach((p,j)=>{if(out[j].length)p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(out[j])).setBuffer(d.getRoot().listBuffers()[0]));F.compactPrimitive(p)})}
@@ -154,10 +156,42 @@ async function packOwn(key,o){ // 自製模型：原點、比例在建模時就�
   man[key]={file:key+'.glb',source:'tools/models/icecream_shop.py',label:o.label,size:b.hi.map((h,i)=>+(h-b.lo[i]).toFixed(3)),rotY:0,tris,nodes:[...Object.keys(o.parts||{}),...Object.keys(o.nodes||{})],...o.extra,note:o.note||''};done.push(key);
   console.log(key.padEnd(18),(buf.length/1024).toFixed(0)+'KB',tris+'面',man[key].size.join('×'),r.listMaterials().length+'材質');
 }
+// 遠景版（同骨架）：拿掉布紋與凹凸，把底圖平均色乘進頂點色，臉以外的不透明材質合成一個 body；臉的貼圖縮成 256
+async function flat(d,keep){const joins=[],r=d.getRoot(),body=d.createMaterial('body').setRoughnessFactor(.85).setMetallicFactor(0),avg=new Map(),lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,acc=(t,a)=>d.createAccessor().setType(t).setArray(a).setBuffer(r.listBuffers()[0]);
+  for(const m of r.listMaterials()){m.setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null);const t=m.getBaseColorTexture();if(!t||/^face/.test(t.getName()))continue;const b=await sharp(t.getImage()).removeAlpha().raw().toBuffer(),q=[0,0,0];for(let i=0;i<b.length;i++)q[i%3]+=lin(b[i]/255);avg.set(m,q.map(x=>x*3/b.length));m.setBaseColorTexture(null)}
+  for(const M of r.listMeshes()){const J=[];for(const p of M.listPrimitives()){const m=p.getMaterial(),k=avg.get(m)||[1,1,1],n=p.getAttribute('POSITION').getCount(),e=[];if(!m.getBaseColorTexture())p.setAttribute('TEXCOORD_0',null);p.setAttribute('TANGENT',null);
+      const get=(s,C,w,f=x=>x)=>{const a=p.getAttribute(s),o=new C(n*w);for(let i=0;i<n;i++)o.set(f(a.getElement(i,e)).slice(0,w),i*w);return o},fc=m.getBaseColorFactor();
+      p.setAttribute('COLOR_0',acc('VEC3',get('COLOR_0',Float32Array,3,v=>v.slice(0,3).map((x,i)=>x*k[i]*fc[i]))));p.setAttribute('POSITION',acc('VEC3',get('POSITION',Float32Array,3)));p.setAttribute('NORMAL',acc('VEC3',get('NORMAL',Float32Array,3)));p.setAttribute('JOINTS_0',acc('VEC4',get('JOINTS_0',Uint8Array,4)));p.setAttribute('WEIGHTS_0',acc('VEC4',get('WEIGHTS_0',Float32Array,4)));m.setBaseColorFactor([1,1,1,fc[3]]);
+      if(!m.getBaseColorTexture()&&m.getAlphaMode()==='OPAQUE'&&!keep.includes(m.getName())){J.push(p)}}
+    joins.push(()=>{const K=J.filter(p=>p.getIndices().getCount());for(const p of K)p.setMaterial(body);if(K.length>1){const j=F.joinPrimitives(K);for(const p of K){M.removePrimitive(p);p.dispose()}M.addPrimitive(j)}})}return()=>joins.forEach(f=>f())}
+// 遠景版減面前：同位置（臉還要同貼圖座標）的點併成一個，法線和顏色取平均，才減得下去
+function weldPos(d){for(const p of d.getRoot().listMeshes().flatMap(m=>m.listPrimitives())){const n=p.getAttribute('POSITION').getCount(),I=p.getIndices().getArray(),P=p.getAttribute('POSITION'),U=p.getAttribute('TEXCOORD_0'),N=p.getAttribute('NORMAL'),C=p.getAttribute('COLOR_0'),M=new Map(),to=new Uint32Array(n),S=[];
+  for(let i=0;i<n;i++){const k=P.getElement(i,[]).map(v=>Math.round(v*2e4)).join()+(U?'|'+U.getElement(i,[]).map(v=>Math.round(v*2e3)).join():'');let j=M.get(k);if(j===undefined){M.set(k,j=i);S[i]=[0,0,0,0,0,0,0]}to[i]=j;const q=S[j],a=N.getElement(i,[]),b=C.getElement(i,[]);for(let t=0;t<3;t++){q[t]+=a[t];q[3+t]+=b[t]}q[6]++}
+  for(const j of M.values()){const q=S[j],l=Math.hypot(q[0],q[1],q[2])||1;N.setElement(j,[q[0]/l,q[1]/l,q[2]/l]);C.setElement(j,[q[3]/q[6],q[4]/q[6],q[5]/q[6]])}
+  const o=[];for(let i=0;i<I.length;i+=3){const a=to[I[i]],b=to[I[i+1]],c=to[I[i+2]];if(a!==b&&b!==c&&a!==c)o.push(a,b,c)}p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(d.getRoot().listBuffers()[0]));F.compactPrimitive(p)}}
+// 刪掉從任何角度都看不到的面（頭髮底下的頭皮、衣服裡的身體），把面數留給看得到的地方。站姿、抬手邁步兩種姿勢都算，再多留一圈鄰居
+function seen(d,B,skin){const W=320,L=d.getRoot().listMeshes().flatMap(m=>m.listPrimitives()),ib=skin.getInverseBindMatrices(),old=Object.values(B).map(b=>[b,b.getRotation()]),keep=L.map(p=>new Uint8Array(p.getIndices().getCount()/3)),poses=[()=>{},()=>{for(const s of ['L','R']){const x=s==='L'?1:-1;aim(B['upperArm.'+s],B['lowerArm.'+s],V([x*.8,.1,.7]));aim(B['lowerArm.'+s],B['hand.'+s],V([x*.3,.3,1]));aim(B['upperLeg.'+s],B['lowerLeg.'+s],V([x*.1,-1,x*.45]))}},()=>{for(const s of ['L','R']){const x=s==='L'?1:-1;aim(B['upperArm.'+s],B['lowerArm.'+s],V([x*.7,.9,-.2]));aim(B['upperLeg.'+s],B['lowerLeg.'+s],V([x*.25,-1,-x*.45]))}}];
+  for(const f of poses){f();const J=skin.listJoints().map((j,i)=>world(j).multiply(new T.Matrix4().fromArray(ib.getElement(i,[])))),X=[],v=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
+    for(const p of L){const P=p.getAttribute('POSITION'),j=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0'),o=new Float32Array(P.getCount()*3);for(let i=0;i<P.getCount();i++){v.fromArray(P.getElement(i,[]));const J4=j.getElement(i,[]),W4=w.getElement(i,[]);b.set(0,0,0);let sm=0;for(let k=0;k<4;k++)if(W4[k]){b.addScaledVector(a.copy(v).applyMatrix4(J[J4[k]]),W4[k]);sm+=W4[k]}b.divideScalar(sm);b.toArray(o,i*3)}X.push(o)}
+    for(const e of [-.9,-.35,.1,.55,1.2])for(let t=0;t<10;t++){const h=t*.6283+e,F=V([Math.sin(h)*Math.cos(e),Math.sin(e),Math.cos(h)*Math.cos(e)]),R=V([Math.cos(h),0,-Math.sin(h)]),U=F.clone().cross(R),Z=new Float32Array(W*W).fill(-1e9),id=new Int32Array(W*W).fill(-1);let base=0;
+      L.forEach((p,q)=>{const I=p.getIndices().getArray(),o=X[q],n=o.length/3,S=new Float32Array(n*3);for(let i=0;i<n;i++){const x=o[i*3],y=o[i*3+1]-.8,z=o[i*3+2];S[i*3]=(x*R.x+z*R.z)*W/2.2+W/2;S[i*3+1]=(x*U.x+y*U.y+z*U.z)*W/2.2+W/2;S[i*3+2]=x*F.x+y*F.y+z*F.z}
+        for(let i=0;i<I.length;i+=3){const A=I[i]*3,C=I[i+1]*3,D=I[i+2]*3,ax=S[A],ay=S[A+1],bx=S[C],by=S[C+1],cx=S[D],cy=S[D+1],ar=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(ar<=1e-9)continue;let hit=0;const set=(x,y,z)=>{const g=y*W+x;if(z>Z[g]){Z[g]=z;id[g]=base+i/3}};
+          for(let y=Math.max(0,Math.ceil(Math.min(ay,by,cy)));y<=Math.min(W-1,Math.max(ay,by,cy));y++)for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)));x<=Math.min(W-1,Math.max(ax,bx,cx));x++){const u=((bx-x)*(cy-y)-(cx-x)*(by-y))/ar,w=((cx-x)*(ay-y)-(ax-x)*(cy-y))/ar,k=1-u-w;if(u<0||w<0||k<0)continue;hit=1;set(x,y,u*S[A+2]+w*S[C+2]+k*S[D+2])}
+          if(!hit){const x=Math.round((ax+bx+cx)/3),y=Math.round((ay+by+cy)/3);if(x>=0&&y>=0&&x<W&&y<W)set(x,y,(S[A+2]+S[C+2]+S[D+2])/3+.004)}}
+        base+=I.length/3});
+      for(const g of id)if(g>=0){let q=0,k=g;while(k>=keep[q].length)k-=keep[q++].length;keep[q][k]=1}}
+    for(const [b0,q] of old)b0.setRotation(q)}
+  L.forEach((p,q)=>{const I=p.getIndices().getArray(),P=p.getAttribute('POSITION'),K=keep[q],key=i=>P.getElement(i,[]).map(v=>Math.round(v*2e4)).join(),S=new Set(),o=[];for(let i=0;i<I.length;i+=3)if(K[i/3])for(let k=0;k<3;k++)S.add(key(I[i+k]));for(let i=0;i<I.length;i+=3)if(K[i/3]||S.has(key(I[i]))||S.has(key(I[i+1]))||S.has(key(I[i+2])))o.push(I[i],I[i+1],I[i+2]);
+    p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(d.getRoot().listBuffers()[0]));if(o.length)F.compactPrimitive(p)})}
+// 布紋、黏土紋的座標：減面後依面的朝向重新攤平（和素材庫一樣是方塊投影，每 tile 公尺重複一次）
+function boxUV(d,tile=.65){const B0=d.getRoot().listBuffers()[0];for(const p of d.getRoot().listMeshes().flatMap(m=>m.listPrimitives())){const t=p.getMaterial().getBaseColorTexture();if(!t||/^face/.test(t.getName()))continue;const I=p.getIndices().getArray(),P=p.getAttribute('POSITION'),M=new Map(),src=[],uv=[],o=[],a=V([0,0,0]),b=a.clone(),c=a.clone();
+  for(let i=0;i<I.length;i+=3){a.fromArray(P.getElement(I[i],[]));b.fromArray(P.getElement(I[i+1],[]));c.fromArray(P.getElement(I[i+2],[]));const n=b.clone().sub(a).cross(c.clone().sub(a)),x=Math.abs(n.x),y=Math.abs(n.y),z=Math.abs(n.z),k=x>y&&x>z?0:y>z?1:2;[a,b,c].forEach((v,j)=>{const key=I[i+j]*3+k;let q=M.get(key);if(q===undefined){M.set(key,q=src.length);src.push(I[i+j]);uv.push(...(k===0?[v.z,v.y]:k===1?[v.x,v.z]:[v.x,v.y]).map(x=>x/tile))}o.push(q)})}
+  for(const s of p.listSemantics()){if(s==='TEXCOORD_0')continue;const A=p.getAttribute(s),w=A.getElementSize(),r=new Float32Array(src.length*w);src.forEach((i,j)=>r.set(A.getElement(i,[]),j*w));const arr=s==='JOINTS_0'?new Uint8Array(r):r;p.setAttribute(s,d.createAccessor().setType(A.getType()).setArray(arr).setBuffer(B0))}
+  p.setAttribute('TEXCOORD_0',d.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(B0));p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(o)).setBuffer(B0))}}
 const only=process.argv.slice(2),mf=OUT+'/manifest.json',done=[],man=only.length&&fs.existsSync(mf)?JSON.parse(fs.readFileSync(mf)):{};
-fs.mkdirSync(OUT,{recursive:true});let total=0;
-for(const [key,o] of Object.entries(LIST)){
-  if(only.length&&!only.includes(key))continue;
+fs.mkdirSync(OUT,{recursive:true});let total=0;const pivots={};
+for(const [key,o] of Object.entries(LIST).flatMap(([k,o])=>o.lod?[[k,o],[k+'_lod',{...o,of:k,target:o.lod}]]:[[k,o]])){
+  if(only.length&&!only.includes(o.of||key))continue;
   if(o.own){await packOwn(key,o);continue}
   const {Logger}=await imp('@gltf-transform/core'),d=await io.read(o.raw?`${RAW}/${o.raw}.glb`:`${LIB}/${o.src}.glb`),r=d.getRoot();d.setLogger(new Logger(Logger.Verbosity.ERROR));
   r.listExtensionsUsed().filter(e=>/draco/i.test(e.extensionName)).forEach(e=>e.dispose());
@@ -170,21 +204,32 @@ for(const [key,o] of Object.entries(LIST)){
   for(const [a,b] of Object.entries(o.rename||{}))B[a].setName(b);
   await d.transform(F.prune({keepLeaves:true}),F.weld());
   const count=()=>r.listMeshes().flatMap(m=>m.listPrimitives()).reduce((a,p)=>a+p.getIndices().getCount()/3,0);
-  simplify(d,o.ratio,o.person?.15:.004,skin,o.target,o.part);await d.transform(F.prune({keepLeaves:true}));
+  for(const m of r.listMaterials())if(o.rename2?.[m.getName()])m.setName(o.rename2[m.getName()]);
+  if(o.of||o.clean)seen(d,B,skin);
+  if(o.clean&&!o.of){for(const p of r.listMeshes().flatMap(m=>m.listPrimitives()))if(!/^face/.test(p.getMaterial().getBaseColorTexture()?.getName()))p.setAttribute('TEXCOORD_0',null);weldPos(d)}
+  const join=o.of?await flat(d,['tint']):null;if(join)weldPos(d); // 先分材質減面，再合併
+  simplify(d,o.ratio,o.of?1:o.err||(o.person?.15:.004),skin,o.target,o.of?{skin:1.6,tint:.9,...o.lodPart}:o.part,!!(o.of||o.clean));if(join)join();if(o.clean&&!o.of)boxUV(d);await d.transform(F.prune({keepLeaves:true}));
+  if(o.hands)for(const s of ['L','R']){ // 手掌中心的空節點
+    const h=B['hand.'+s],c=new T.Vector3(),J=skin.listJoints(),ib=skin.getInverseBindMatrices(),hi=J.indexOf(h),M=world(h).multiply(new T.Matrix4().fromArray(ib.getElement(hi,[])));let n=0;
+    for(const p of r.listMeshes().flatMap(m=>m.listPrimitives())){const P=p.getAttribute('POSITION'),j=p.getAttribute('JOINTS_0'),w=p.getAttribute('WEIGHTS_0');for(let i=0;i<P.getCount();i++){const a=j.getElement(i,[]),b=w.getElement(i,[]);if(a.some((x,k)=>x===hi&&b[k]>.9)){c.add(new T.Vector3().fromArray(P.getElement(i,[])).applyMatrix4(M));n++}}}
+    const L=world(h).invert().multiply(new T.Matrix4().makeTranslation(c.divideScalar(n))),t=new T.Vector3(),q=new T.Quaternion(),z=new T.Vector3();L.decompose(t,q,z);h.addChild(d.createNode('hand_'+s).setTranslation(t.toArray()).setRotation(q.toArray()))}
   // 縮放並把原點移到底部中心：外面包一層節點，骨架才不會壞
   const b=bounds(d),s=o.scale||[1,1,1],sc=r.getDefaultScene()||r.listScenes()[0],pivot=d.createNode('pivot').setScale(s);
   const cx=o.person?wpos(B.hips).x:(b.lo[0]+b.hi[0])/2,cz=o.person?wpos(B.hips).z:(b.lo[2]+b.hi[2])/2;
-  pivot.setTranslation([-cx*s[0],-b.lo[1]*s[1],-cz*s[2]]);
+  pivot.setTranslation(o.of?pivots[o.of]:pivots[key]=[-cx*s[0],-b.lo[1]*s[1],-cz*s[2]]); // 遠景版和近景版站在完全相同的位置
   for(const c of sc.listChildren()){sc.removeChild(c);pivot.addChild(c)}sc.addChild(pivot);
   for(const [n,t] of Object.entries(o.nodes||{}))pivot.addChild(d.createNode(n).setTranslation(t));
-  await d.transform(F.prune({keepLeaves:true}),...(o.person?[F.textureCompress({encoder:sharp,targetFormat:'webp',quality:92,pattern:/^face/}),F.textureCompress({encoder:sharp,targetFormat:'webp',quality:80,pattern:/^(?!face)/})]:[F.textureCompress({encoder:sharp,targetFormat:'webp',quality:82})]),F.meshopt({encoder:MeshoptEncoder,level:'medium',quantizeTexcoord:12}));
+  await d.transform(F.prune({keepLeaves:true}),...(o.person?[F.textureCompress({encoder:sharp,targetFormat:'webp',quality:92,pattern:/^face/,...(o.of?{resize:[256,256]}:{})}),F.textureCompress({encoder:sharp,targetFormat:'webp',quality:80,pattern:/^(?!face)/})]:[F.textureCompress({encoder:sharp,targetFormat:'webp',quality:82})]),F.meshopt({encoder:MeshoptEncoder,level:'medium',quantizeTexcoord:12}));
   const buf=await io.writeBinary(d);fs.writeFileSync(`${OUT}/${key}.glb`,buf);total+=buf.length;
   const tris=count();
+  if(o.of){man[o.of].lod=key+'.glb';man[o.of].lodTris=tris;console.log(key.padEnd(14),(buf.length/1024|0)+'KB',tris+'面',r.listMaterials().map(m=>m.getName()).join());continue} // 不另開 key，免得遊戲把遠景版當成另一位客人
   const e={file:key+'.glb',source:o.src,label:o.label,size:b.hi.map((h,i)=>+((h-b.lo[i])*s[i]).toFixed(3)),rotY:o.rotY||0,tris};
   if(o.person){e.bones={};for(const n of BONES)for(const k of B[n]?[n]:[n+'.L',n+'.R'])if(B[k])e.bones[k.replace('.','')]=k}
   else if(skin)e.joints=skin.listJoints().map(j=>j.getName());
+  if(o.hands)e.nodes=['hand_L','hand_R'];
+  if(o.faces){e.faces={};for(const f of o.faces){const b=await sharp(`${RAW}/people/${key}_face_${f}.webp`).webp({quality:92}).toBuffer();fs.writeFileSync(`${OUT}/${key}_face_${f}.webp`,b);total+=b.length;e.faces[f]=`${key}_face_${f}.webp`}}
   if(o.nodes)e.nodes=[...Object.values(o.rename||{}),...Object.keys(o.nodes)];
-  e.note=(o.raw?FACE:'')+(o.note||'');man[key]=e;done.push(key);
+  e.note=(o.raw?FACE(key):'')+(o.note||'');man[key]=e;done.push(key);
   console.log(key.padEnd(14),(buf.length/1024|0)+'KB',tris+'面',e.size.join('×'),r.listMaterials().length+'材質');
 }
 // 寫入前重讀一次，只更新這次做的 key，避免蓋掉別人剛改的；先寫暫存檔再改名
