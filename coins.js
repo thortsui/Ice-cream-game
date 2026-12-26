@@ -19,7 +19,7 @@ export function pieces(v) {
 /** 金屬感、自己帶一點亮，再加一道慢慢掃過去的反光。同一種錢共用一份材質 */
 function shiny(m, metal) {
   if (lit.has(m)) return m; lit.add(m); m.metalness = metal ? .72 : .15; m.roughness = metal ? .27 : .42; m.envMapIntensity = MONEY.shine; m.onBeforeCompile = s => {
-    s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=mat3(modelMatrix)*transformed;/* 相對於錢自己：用店裡的位置算的話，拿著走路會一直閃 */');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uT;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nfloat gl=smoothstep(.93,1.,sin(dot(vW,vec3(11.,7.,8.))-uT*2.6));totalEmissiveRadiance+=diffuseColor.rgb*(${MONEY.glow.toFixed(2)}+gl*.75);`);
   }; m.customProgramCacheKey = () => 'money'; m.needsUpdate = true; return m;
 }
