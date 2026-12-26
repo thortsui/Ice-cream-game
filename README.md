@@ -227,4 +227,4 @@
   - 自助貨架、搬桌椅、滑倒、員工休息室道具在多人模式先停用（休息室門關著），自己店裡擺好的不會不見；下一版再接同步。
   - 新增 `net.js`、`qr.js`、`lobby.js`、`coop.js`、`mates.js`、`hurt.js`、`wallet.js`、`tests/net.mjs`、`tests/team.mjs`、`tests/coop.mjs`、`tests/coopfuzz.mjs`、`tests/coopreal.mjs`、`tests/hurt.mjs`、`tests/wallet.mjs`、`docs/多人連線設計.md`。
   - 只做了快速檢查，真的手機還沒測。
-  - 連結確認：上線後補。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版；用兩個瀏覽器在正式網址開房、加入、開始營業都正常。
