@@ -150,6 +150,7 @@ export class Teach {
   tips() {
     const g = this.game, t = g.target; if (g.guest && g.co && !this.hi) { this.hi = true; const s = load(); if (!s || !s.tut) { this.say('照客人的泡泡做冰淇淋', null, { once: 'join1', sec: 3.5 }); this.say('對準東西，按「互動」', null, { once: 'join2', sec: 3.5 }); this.say('收到的錢，放進收銀機', null, { once: 'join3', sec: 3.5 }); } }
     if (!this.cur && t && t.label && /^搬/.test(t.label) && t.d <= t.reach && !(t.run && t.run.no)) this.say(`按「互動」可以${t.label}`, null, { once: 'furn' }); if (g.lug) this.say('按「互動」放下，按「砸」丟出去', null, { once: 'lug', sec: 4 });
+    if (!this.done.has('say_dash')) { if (g.dashAt > 0) { this.done.add('say_dash'); this.save(); } else if (!this.cur && !g.act && !this.msg.length && g.pace > 1 && (this.far = (this.far || 0) + this.dt) > 1) this.say('按「衝刺」，往前衝一段', '按 Shift，往前衝一段', { once: 'dash', sec: 4 }); } // 學會做冰之後，走一小段路才提；自己先會用就不提
   }
   /** 現在畫面上要顯示的：{ pos, text, skip }；沒有就是 null */
   get show() { const g = this.game; if (g.menu || g.all || g.halt || this.hush) return null; const m = g.tut && this.msg[0], r = m || (g.tut && g.prop && (this.cur || {}).id !== 'prop_' + g.prop.k ? null : this.now); return r && { id: r.id, pos: r.pos, text: this.kb ? r.kb || keyed(r.text) : r.text, skip: !m }; }

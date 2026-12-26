@@ -12,7 +12,7 @@ export const KIND = {
   ice: { pitch: 1, vol: 1, low: 1, stars: 7 }, item: { pitch: 1.3, vol: .75, low: .5, stars: 4 }, money: { pitch: 1.2, vol: .8, low: .6, stars: 5 },
   tomato: { pitch: 1.08, vol: .9, low: .9, stars: 6 }, pie: { pitch: .92, vol: .95, low: 1.1, stars: 6 }, paint: { pitch: 1.35, vol: .5, low: .4, stars: 3, spray: true },
   bat: { pitch: 1.12, vol: 1.1, low: 1.2, stars: 10, crack: 1 }, fist: { pitch: .8, vol: 1.1, low: 1.4, stars: 8, slap: 1 }, wad: { pitch: 1.1, vol: .8, low: .7, stars: 5 },
-  chair: { pitch: .9, vol: 1.1, low: 1.3, stars: 9, wood: 2 }, table: { pitch: .7, vol: 1.2, low: 1.7, stars: 12, wood: 3 },
+  mop: { pitch: 1.05, vol: .95, low: 1, stars: 6, wood: 1 }, chair: { pitch: .9, vol: 1.1, low: 1.3, stars: 9, wood: 2 }, table: { pitch: .7, vol: 1.2, low: 1.7, stars: 12, wood: 3 },
   gun: { pitch: 1.2, vol: .4, low: .3, stars: 0, spray: true }, ext: { pitch: .95, vol: .35, low: .4, stars: 0, spray: true },
 };
 /** 「咚」：空心木頭被敲到。k 力道 0～1、g 遠近 0～1、me 打到自己（更低、更悶、更重） */

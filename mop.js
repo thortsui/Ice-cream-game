@@ -69,12 +69,14 @@ export class Mop {
   block(a, p) { const { X } = this, d = p.clone().sub(a), L = d.length(); X.ray.set(a, d.divideScalar(L)); X.ray.far = L - .02; const h = X.ray.intersectObjects(X.targets(this.me).filter(o => !o.userData.npc && !o.userData.mate), false)[0]; return h && { p: h.point, n: h.face.normal.clone().transformDirection(h.object.matrixWorld) }; }
 
   /* ================= 拿、收、擦、丟 ================= */
-  options(add, need) { const G = this.game, busy = G.hold || G.purse; if (this.at !== 'rack') { if (this.by && this.by !== this.me) add('mop', this.spot, .2, .05, '拖把', need('有人正在用拖把')); return; } add('mop', this.spot, .2, .05, '拿拖把', busy ? need('先空出手，才能拿拖把') : () => this.take(), { tall: 1.35, lo: .3 }); }
+  options(add, need) { const G = this.game, busy = G.hold || G.purse; if (this.at === 'hand') { if (this.by !== this.me) add('mop', this.spot, .2, .05, '拖把', need('有人正在用拖把')); return; } /* 丟出去之後不用等它自己回來：對準架子或地上的拖把都能馬上再拿 */ const run = busy ? need('先空出手，才能拿拖把') : () => this.take(); add('mop', this.spot, .2, .05, '拿拖把', run, { tall: 1.35, lo: .3 }); if (this.at === 'floor') add('mop', V().copy(this.H).addScaledVector(this.U, .7), .22, .05, '拿拖把', run); }
   /** 拿著的時候，「互動」只有擦和收 */
   target() { return { id: 'mopping', pos: this.X.P, reach: 9, d: 0, label: this.dirt ? '擦掉' : '收拖把', run: () => this.mopping() }; }
   *take() {
-    const { X, game: G } = this, s = this.spot, co = G.co, q = co && co.ask('mop', { a: 'take' }); yield* X.wait(.24, () => { X.rh(V(s.x - .02, 1.06, s.z - .03), X.ORI.hold, X.POSE.spoon, 20); X.lh(V(s.x - .05, .8, s.z - .04), X.ORI.hold, X.POSE.spoon, 18); }); if (q) { if (!(yield* X.ask(q))) return; } else if (this.at !== 'rack' || G.hold || G.purse) return; else this.hear({ a: 'take', by: 1 }); sfx.take(); yield* X.wait(.1);
+    const { X, game: G } = this, s = this.spot, co = G.co, q = co && co.ask('mop', { a: 'take' }); if (this.at !== 'rack' && !q) { this.hear({ a: 'take', by: 1 }); sfx.take(); G.act.soft = true; this.tell(); return; } yield* X.wait(.24, () => { X.rh(V(s.x - .02, 1.06, s.z - .03), X.ORI.hold, X.POSE.spoon, 20); X.lh(V(s.x - .05, .8, s.z - .04), X.ORI.hold, X.POSE.spoon, 18); }); if (q) { if (!(yield* X.ask(q))) return; } else if (this.at === 'hand' || G.hold || G.purse) return; else this.hear({ a: 'take', by: 1 }); sfx.take(); this.tell(); G.act.soft = true; yield* X.wait(.1);
   }
+  /** 第一次拿起來：說一句怎麼用 */
+  tell() { const T = this.game.teach; if (T) T.say('按住「互動」擦，按「砸」丟', null, { once: 'mop', sec: 3.5 }); }
   *mopping() {
     const { X, game: G } = this, co = G.co, a = { t: 0, k: 0, p: null, n: V(0, 1, 0), hit: 0 }, w = V(); let beat = 0, sent = 0, snd = 0; this.act = a;
     try {
@@ -83,26 +85,26 @@ export class Mop {
         if (a.t < .13) continue; if ((beat -= dt) <= 0) { beat = MOP.tick; const h = this.tipAt(a), e = V(Math.cos(a.t * MOP.beat), 0, 0).applyAxisAngle(UP, G.yaw), n = this.wipe(h, e); if (n) { a.hit += n; this.stats.wiped += n; buzz(10); } if (co && (sent -= MOP.tick) <= 0) { sent = .14; co.ask('mop', { a: 'wipe', p: arr(h) }); } } if ((snd -= dt) <= 0) { snd = Math.PI / MOP.beat; sfx.mop ? sfx.mop() : sfx.soft(); }
       }
     } finally { this.act = null; this.ease = { p: a.p, n: a.n, k: a.k }; }
-    if (this.mine && a.t < MOP.tap && !a.hit) { if (co) { if (!(yield* X.ask('mop', { a: 'back' }))) return; } else this.hear({ a: 'back' }); sfx.clack(.4); yield* X.wait(.1); }
+    if (this.mine && a.t < MOP.tap && !a.hit) { if (co) { if (!(yield* X.ask('mop', { a: 'back' }))) return; } else this.hear({ a: 'back' }); sfx.clack(.4); G.act.soft = true; yield* X.wait(.1); }
   }
   get mine() { return !!this.game.mop; }
   /** 這一刻拖把頭在哪裡：沿著表面左右擺 */
   tipAt(a) { const side = V(1, 0, 0).applyAxisAngle(UP, this.game.yaw), p = side.addScaledVector(a.n, -side.dot(a.n)).normalize().multiplyScalar(Math.sin(a.t * MOP.beat) * MOP.sweep * a.k).add(a.p).addScaledVector(a.n, .006); const m = .13; p.x = clamp(p.x, ROOM.x0 + (Math.abs(a.n.x) > .5 ? .005 : m), ROOM.x1 - (Math.abs(a.n.x) > .5 ? .005 : m)); return p; }
   *hurl(power) {
-    const { X, game: G } = this, set = (k, y) => { for (const [s, f] of [['R', X.rh], ['L', X.lh]]) f(X.cam.position.clone().add(V(s === 'R' ? .2 : .02, -.2 + y, .05 - k * .1).applyAxisAngle(UP, G.yaw)).addScaledVector(X.look, s === 'R' ? .22 : .42), X.ORI.hold, X.POSE.spoon, 28, G.yaw); }; this.cock = 1; yield* X.wait(.12, k => set(k, k * .2)); this.cock = 0; if (!this.mine) return;
+    const { X, game: G } = this; if (!this.mine) return; /* 放手就飛出去，沒有預備動作 */
     X.ray.set(X.cam.position, X.look); X.ray.far = 30; const h = X.ray.intersectObjects(X.targets(this.me), false)[0], to = h ? h.point : X.cam.position.clone().addScaledVector(X.look, 12), p = X.cam.position.clone().addScaledVector(X.look, .35).add(V(.12, -.12, 0).applyAxisAngle(UP, G.yaw)), v = to.sub(p).normalize().multiplyScalar(MOP.fly * (.8 + .5 * power)), d = { a: 'throw', p: arr(p), v: arr(v) };
-    if (G.co) { if (!(yield* X.ask('mop', d))) return; } else this.hear({ ...d, by: 1 }); sfx.whoosh(power); buzz(15); yield* X.wait(.17, k => X.rh(X.cam.position.clone().addScaledVector(X.look, .62).add(V(.08, -.12 - k * .06, 0).applyAxisAngle(UP, G.yaw)), X.ORI.reach, X.POSE.open, 26, G.yaw));
+    if (G.co) { if (!(yield* X.ask('mop', d))) return; } else this.hear({ ...d, by: 1 }); G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(15); yield* X.wait(.17, k => X.rh(X.cam.position.clone().addScaledVector(X.look, .62).add(V(.08, -.12 - k * .06, 0).applyAxisAngle(UP, G.yaw)), X.ORI.reach, X.POSE.open, 26, G.yaw));
   }
 
   /* ================= 多人：房主裁定、大家照做 ================= */
   /** 房主：from 想做的事行不行；行就告訴所有人。單人不會走到這裡 */
   judge(d, from) {
-    const co = this.game.co, own = this.by === from; if (d.a === 'take') { if (this.at !== 'rack') return { no: this.by ? 'busy' : 'gone' }; if (co.L.in('h' + from) || co.L.in('p' + from)) return { no: 'full' }; if (co.far(from, this.spot)) return { no: 'far' }; } else if (!own) return { no: 'gone' };
+    const co = this.game.co, own = this.by === from; if (d.a === 'take') { if (this.at === 'hand') return { no: 'busy' }; if (co.L.in('h' + from) || co.L.in('p' + from)) return { no: 'full' }; if (co.far(from, this.spot) && (this.at !== 'floor' || co.far(from, V().copy(this.H).addScaledVector(this.U, .7)))) return { no: 'far' }; } else if (!own) return { no: 'gone' };
     if ((d.a === 'wipe' || d.a === 'throw') && (!d.p || d.p.length !== 3 || co.far(from, { x: d.p[0], z: d.p[2] }, MOP.far + .3))) return { no: 'far' }; if (d.a === 'throw' && (!d.v || d.v.length !== 3 || Math.hypot(...d.v) > MOP.fly * 1.4)) return { no: 'bad' }; if (d.a === 'wipe' && co.slow(from, 'mop', 1, 10, 12)) return { no: 'busy' };
     const e = { ...d, by: from }; co.tell('mop', e); this.hear(e); return { ok: 1 };
   }
   hear(d) {
-    const G = this.game; if (d.a === 'take') { this.by = d.by; this.at = 'hand'; this.ease = null; this.grab = 0; this.from = [this.H.clone(), this.U.clone()]; if (d.by === this.me) G.mop = this; this.shadow(d.by !== this.me); }
+    const G = this.game; if (d.a === 'take') { this.fly = this.vy = null; this.by = d.by; this.at = 'hand'; this.ease = null; this.grab = 0; this.from = [this.H.clone(), this.U.clone()]; if (d.by === this.me) G.mop = this; this.shadow(d.by !== this.me); }
     else if (d.a === 'wipe') { if (d.by !== this.me) { this.wipe(V(...d.p)); } this.scrub = { p: V(...d.p), t: .35 }; }
     else if (d.a === 'throw') { this.free(); this.at = 'fly'; this.fly = { p: V(...d.p), v: V(...d.v), by: d.by, t: 0, r: Math.atan2(-d.v[0], -d.v[2]) }; this.shadow(true); }
     else if (d.a === 'back') { this.free(); this.home(); }
@@ -128,7 +130,7 @@ export class Mop {
   }
   /** 打到誰：和一般的砸一樣算一次。只有單人或房主判定，其他人只聽到聲音 */
   struck(h, d, f) {
-    const { X, game: G } = this, o = h.object.userData, dir = V(d.x, 0, d.z).normalize(); sfx.thud(.8); sfx.clack(.8); X.fx.ring(h.point, h.face.normal.clone().transformDirection(h.object.matrixWorld), .3); if (G.guest) return; if (o.npc) { this.stats.hits++; o.npc.foe = f.by; o.npc.hit(dir, MOP.power, false); } else if (o.mate) { this.stats.hits++; G.knock(o.mate, dir); }
+    const { X, game: G } = this, o = h.object.userData, dir = V(d.x, 0, d.z).normalize(); sfx.thud(.8); sfx.clack(.8); X.fx.ring(h.point, h.face.normal.clone().transformDirection(h.object.matrixWorld), .3); if (o.npc) G.bonk.hit({ who: o.npc, src: 'mop', p: h.point, dir, str: .6 }); if (G.guest) return; if (o.npc) { this.stats.hits++; o.npc.foe = f.by; o.npc.hit(dir, MOP.power, false); } else if (o.mate) { this.stats.hits++; G.knock(o.mate, dir, { src: 'mop' }); }
     else if (o.furn) { const F = o.furn, k = F.kind === 'table' ? 8 : 4, p = h.point; F.b.wakeUp(); F.b.applyImpulse(new Vec3(dir.x * k, k * .14, dir.z * k), new Vec3(p.x - F.b.position.x, p.y - F.b.position.y, p.z - F.b.position.z)); if (F.used && ['eat', 'sit', 'stand'].includes(F.used.state)) F.used.hit(dir, .4, true); } if (o.npc || o.mate) buzz(35); for (const c of G.customers) if (c !== o.npc && Math.hypot(c.pos.x - h.point.x, c.pos.z - h.point.z) < 1.6) c.dodge(.5);
   }
 

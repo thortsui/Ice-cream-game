@@ -22,6 +22,8 @@ export function bang(colors, stars = 6) {
   const B = layer(), now = performance.now(); if (now - flashed >= HURT.flash) { flashed = now; B.querySelector('u')?.remove(); const f = el('u', { color: css(colors[0]), animationDuration: '320ms' }, B); setTimeout(() => f.remove(), 320); }
   const n = Math.min(HURT.stars, Math.ceil(stars * .8)); while (B.querySelectorAll('s').length > HURT.stars - n) B.querySelector('s').remove(); const u = Math.min(innerWidth, innerHeight), a0 = Math.random() * 6.283; for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283, d = u * rr(.08, .14), s = el('s', { left: innerWidth * (.5 + Math.cos(a) * .4) - d / 2 + 'px', top: innerHeight * (.5 + Math.sin(a) * .37) - d / 2 + 'px', width: d + 'px', height: d + 'px', color: i % 3 === 2 ? '#fff6d8' : '#ffd02e', animationDuration: 420 + i * 25 + 'ms' }, B); s.style.setProperty('--r', rr(-50, 50) + 'deg'); setTimeout(() => s.remove(), 640); }
 }
+/** 畫面上沾到的全部拿掉 */
+export function unstain() { if (box) box.replaceChildren(); }
 /** 畫面邊緣變黑一下 */
 export function darken(ms = HURT.dark) { const e = document.createElement('b'); e.style.animationDuration = ms + 'ms'; layer().append(e); setTimeout(() => e.remove(), ms); }
 let safe = -1e9;
