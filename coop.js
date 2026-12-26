@@ -8,7 +8,8 @@ import { Bank } from './wallet.js';
 import { MAX, credit, got, load, phone } from './progress.js';
 import { TOPS } from './toppings.js';
 import { ROOM, TOP } from './world.js';
-import { DOOR } from './lounge.js';
+import { DOOR, hold, inside } from './lounge.js';
+import { Tools, TOOL } from './tools.js';
 
 const CARRY = ['taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave'];
 const FLAG = { act: 1, spoon: 2, on: 4, blend: 8, wash: 16 }, BOX = ['cone', 'cup', 'bowl', 'spoon', 'shake'], FL = ['choc', 'milk', 'straw'], ALL = Object.keys(TOPS), LIMIT = { items: 200, grains: 20000, soft: 6000 };
@@ -21,6 +22,7 @@ export const RULES = {
   use: { m: ['one', 'soft', 'shake', 'ice'], on: ['bool'] }, cash: { n: I(0, 2), id: ['opt', ID] }, bank: { n: I(0, 1), id: ID }, coin: { u: ID },
   give: { npc: I(1, 255), id: ID }, rob: { npc: I(1, 255), id: ID }, steal: { to: P6, id: ID }, pass: { to: P6, id: ID }, toss: { id: ID, p: ['list', F(-15, 15), 3], o: ['opt', ['list', F(-15, 15), 3]], v: ['list', F(-60, 60), 3], power: F(0, 1) },
   mop: { a: ['one', 'take', 'back', 'wipe', 'throw'], p: ['opt', ['list', F(-15, 15), 3]], v: ['opt', ['list', F(-60, 60), 3]] },
+  tool: TOOL,
   trash: { id: ID }, wash: { id: ID }, back: { id: ID }, hands: {}, enter: { c: I(0, MAX), n: I(0, 1e9), w: I(1, 4294967295) }, mine: { c: I(0, MAX), n: I(0, 1e9), w: I(1, 4294967295) }, got: { n: I(0, 1e9) },
 };
 const NO = { gone: '東西已經不在了', full: '手上已經有東西', safe: '剛剛才被搶過，等一下', far: '太遠了，走近一點', busy: '有人在用，等一下', acting: '對方正在忙，等一下', pause: '暫停中', lock: '還沒解鎖', wait: '房主還沒開始' };
@@ -34,12 +36,12 @@ function blendBody(a, b, k) {
 const DASH = { cap: 2, rate: 2.6 }; // 訪客衝刺的額度：最多累積公尺、每秒補幾公尺
 export class Coop {
   constructor(K, N, room) {
-    Object.assign(this, { K, N, room, id: room.id, boss: room.isHost, live: false, at: new Map(), view: new Map(), pk: new Map(), using: null, busy: {}, raw: new Map(), tl: new Map(), sum: null, sendT: 0, flushT: 0, slowT: 0, seq: 0, hitN: 0, t0: performance.now(), wrong: 0, knocked: new Map(), pace: new Map(), pool: new Map(), top: K.game.cash, rich: new Map(), earned: 0 }); const { game } = K;
-    if (this.boss) { this.bank = new Bank({ read: () => room.read('iceShop'), save: d => room.save('iceShop', d) }, room.sid); this.bank.here = id => { const q = room.players.get(id); return id === 1 || !!(q && q.on); }; this.L = new N.Ledger(); room.handler = (t, d, from) => this.live ? this['do_' + t](d, from) : { no: 'wait' }; } else this.snap = new N.Timeline();
+    Object.assign(this, { K, N, room, id: room.id, boss: room.isHost, live: false, at: new Map(), view: new Map(), pk: new Map(), using: null, busy: {}, raw: new Map(), tl: new Map(), sum: null, sendT: 0, flushT: 0, slowT: 0, seq: 0, hitN: 0, t0: performance.now(), wrong: 0, knocked: new Map(), pace: new Map(), pool: new Map(), top: K.game.cash, rich: new Map(), earned: 0 }); const { game } = K; this.tools = new Tools(this);
+    if (this.boss) { this.bank = new Bank({ read: () => room.read('iceShop'), save: d => room.save('iceShop', d) }, room.sid); this.bank.here = id => { const q = room.players.get(id); return id === 1 || !!(q && q.on); }; this.L = new N.Ledger(); room.handler = (t, d, from) => this.live ? this.tools.bars(t, d, from) || this['do_' + t](d, from) : { no: 'wait' }; } else this.snap = new N.Timeline();
     room.on('msg', (t, d, from) => { if (this.boss) { if (this.live) t === 'enter' ? this.welcome(from, d) : t === 'mine' ? this.mineIs(from, d) : t === 'got' ? this.bank.ack(this.token(from), d.n) : t === 'op' ? this.gotOp(d, from) : t === 'rope' && this.gotRope(d, from); } else if (t === 'full') this.full(d); else if (this.live && this['on_' + t]) this['on_' + t](d); });
     room.on('cast', (d, from) => { if (this.boss) this.input(d, from); else { const s = N.unpackState(d); if (s && this.live) this.snap.push(s, performance.now()); } });
     room.on('join', p => { if (this.boss) this.L.robbed.delete(p.id); }); room.on('back', p => { if (this.boss && this.live) this.welcome(p.id); const m = game.mates.get(p.id); if (m) m.away(false); this.lost.delete(p.id); }); this.lost = new Map();
-    room.on('away', p => { const m = game.mates.get(p.id); if (m) m.away(true); this.lost.set(p.id, performance.now()); if (this.boss) game.mopper.left(p.id); }); /* 斷線就先把拖把還回架上，別人才能用 */ room.on('leave', p => this.left(p.id));
+    room.on('away', p => { const m = game.mates.get(p.id); if (m) m.away(true); this.lost.set(p.id, performance.now()); if (this.boss) { game.mopper.left(p.id); this.tools.left(p.id); } }); /* 斷線就先把拖把還回架上，別人才能用 */ room.on('leave', p => this.left(p.id));
     room.on('pause', () => { game.halt = true; if (this.boss) K.keep(); }); room.on('resume', e => { game.halt = false; if (this.snap) { this.snap.l = []; this.snap.off = null; this.snap.play = -1e15; } this.tl.clear(); if (e && e.fresh) { this.id = room.id; for (const m of this.me) m.userData.mate = this.id; room.send('enter', this.purseNow()); } }); room.on('end', () => { if (this.boss) { K.keep(); room.save('iceShop', null); } game.halt = true; });
     if (!this.boss) room.send('enter', this.purseNow()); /* 模型載好、可以收了才跟房主要整間店；先送來的會漏接 */ game.co = this; game.crowd = () => N.PLAY.crowd; game.folks = () => [K.P, ...[...game.mates.values()].filter(m => m.state).map(m => m.pos)]; game.near = p => { let b = K.eye, d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; for (const m of game.mates.values()) { if (!m.state) continue; const e = (m.pos.x - p.x) ** 2 + (m.pos.z - p.z) ** 2; if (e < d) { d = e; b = m.pos; } } return b; };
     this.me = ['head', 'torso'].map((k, i) => { const G = new K.THREE.Mesh(i ? new K.THREE.CapsuleGeometry(.21, .62, 4, 12) : new K.THREE.SphereGeometry(.17, 12, 10)); G.visible = false; G.userData.mate = this.id; K.scene.add(G); return G; });
@@ -224,11 +226,13 @@ export class Coop {
   reach(a, b) { const A = this.body(a), B = this.body(b); return A && B && this.room.players.has(b) && Math.hypot(A.x - B.x, A.z - B.z) <= this.N.PLAY.reach + .6; }
   shift(it, from, to, why, by) { const id = it.id, v = it.at[0] === 'h' ? this.viewOf(id) : null, own = from === 1 && v && v === this.K.game.hold; if (own && v.soft) this.flush(id); else if (v && v.soft) v.soft.soft.freeze(); if (why === 'steal') this.free(from); const p = why === 'steal' ? v ? this.pack(v) : { k: 'm', v: this.view.get(id).cash } : null, d = { id, to: it.at[0] + to, why, by }; this.L.move(it.at, d.to, id); for (const q of this.room.others) if (q.on) this.room.send('own', q.id === from && p ? { ...d, p } : d, q.id); this.on_own(from === 1 && p ? { ...d, p } : d); return { ok: 1 }; }
   do_steal({ to, id }, by) { if (to === by) return { no: 'bad' }; const it = this.held(id, to), L = this.L; if (!it) return { no: 'gone' }; if (L.in('h' + by) || L.in('p' + by)) return { no: 'full' }; if (!this.reach(by, to)) return { no: 'far' }; if (L.clock() - (L.robbed.get(to) ?? -1e12) < L.safe) return { no: 'safe' }; L.robbed.set(to, L.clock()); return this.shift(it, to, by, 'steal', by); }
-  do_pass({ to, id }, by) { if (to === by) return { no: 'bad' }; const it = this.held(id, by), L = this.L; if (!it) return { no: 'gone' }; if (L.in('h' + to) || L.in('p' + to)) return { no: 'full' }; if (!this.reach(by, to)) return { no: 'far' }; const q = this.room.players.get(to); if (this.acting(to) || !q.on || this.K.game.mopper.by === to) return { no: 'acting' }; return this.shift(it, by, to, 'pass', by); }
+  do_pass({ to, id }, by) { if (to === by) return { no: 'bad' }; const it = this.held(id, by), L = this.L; if (!it) return { no: 'gone' }; if (L.in('h' + to) || L.in('p' + to) || this.tools.own.has(to)) return { no: 'full' }; if (!this.reach(by, to)) return { no: 'far' }; const q = this.room.players.get(to); if (this.acting(to) || !q.on || this.K.game.mopper.by === to) return { no: 'acting' }; return this.shift(it, by, to, 'pass', by); }
   do_toss({ id, p, v, power, o = p }, from) {
     const it = this.held(id, from); if (!it) return { no: 'gone' }; if (p.length !== 3 || v.length !== 3 || o.length !== 3 || !(Math.hypot(...v) > 1) || Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) > 1.6 || o[1] < 0 || o[1] > ROOM.h || this.far(from, { x: o[0], z: o[2] }, .3) || Math.hypot(...v) > 60 || p[1] < 0 || p[1] > ROOM.h || this.far(from, { x: p[0], z: p[2] }, .6)) return { no: 'bad' }; this.viewOf(id); this.free(from); this.L.move(it.at, 'air', id); const b = this.raw.get(from), d = { id, by: from, p: p.map(r4), o: o.map(r4), v: v.map(r4), power, yaw: r4(from === 1 ? this.K.game.yaw : b.yaw) }; this.tell('throw', d, from); if (from === 1) { this.at.delete(id); this.view.delete(id); } else this.on_throw(d); return { ok: 1 };
   }
   /** 拖把（mop.js）：全店一支，房主決定誰拿、擦哪裡、丟中誰 */
+  do_tool(d, from) { return this.tools.do(d, from); }
+  on_tool(d) { this.tools.on(d); }
   do_mop(d, from) { return this.K.game.mopper.judge(d, from); }
   on_mop(d) { this.K.game.mopper.hear(d); }
   do_trash({ id }, from) { if (!this.held(id, from)) return { no: 'gone' }; if (this.far(from, this.K.W.trash.pos)) return { no: 'far' }; this.end(id, 'trash'); return { ok: 1 }; }
@@ -246,22 +250,24 @@ export class Coop {
   paid(n, from) { if (this.boss) this.money(n, from && arr(from)); }
   dropped(c, s) { if (!this.boss || !s.id) return; this.L.end(s.id); this.at.delete(s.id); this.view.delete(s.id); this.tell('drop', { npc: c.id, id: s.id }); }
   spilled(d) { if (this.boss) this.tell('spill', { id: d.id, u: d.u, v: d.v, p: arr(d.p), d: arr(d.d) }); }
-  missed(f) { this.end(f.id, 'miss'); }
+  missed(f) { if (f.h.prop) return this.tools.missed(f); this.end(f.id, 'miss'); }
   landed(f, I) {
     this.L.end(f.id); const t = performance.now(), d = { id: f.id, p: arr(I.p), n: arr(I.n), dir: arr(I.dir), power: f.power, npc: I.npc ? I.npc.id : 0, fu: I.fu ? this.K.W.furniture.indexOf(I.fu) : -1, mate: I.mate, tag: I.tag, kb: 0 };
     if (I.mate && t - (this.knocked.get(I.mate) || -1e9) > HURT.safe) { d.kb = HURT.knock; this.knocked.set(I.mate, t); } this.tell('hit', d); if (I.mate) this.struck(d, I.dir, this.K.parts(f.h).ice.map(q => q.c));
   }
+  /** 道具把訪客推得比較遠：這段時間多給一點額度 */
+  shoved(id, L) { const p = this.pace.get(id), t = performance.now(); if (p) { p.k = Math.min(3.5, (t < p.kt ? p.k : 0) + L + .25); p.kt = t + 1600; } }
   /** 訪客的位置：太快或跑進櫃檯裡就拉回來 */
   input(b, id) {
     if (!this.live) return; const o = this.raw.get(id), now = performance.now(), { CFG, W } = this.K; let T = this.tl.get(id); const t = T && T.base != null ? T.base + ((b.seq - T.seq & 65535) << 16 >> 16) * 4 : b.seq * 4; if (T && t <= T.base) return;
-    if (o && !this.trust) { const p = this.pace.get(id) || { n: 1, d: DASH.cap, t: now }, kicked = now - (this.knocked.get(id) || -1e9) < 900; p.n = Math.min(1.7, p.n + (now - p.t) / 1000 * CFG.walk * 1.5); p.d = Math.min(DASH.cap, p.d + (now - p.t) / 1000 * DASH.rate); /* 衝刺另外算，補得慢，不能一直衝 */ p.t = now; this.pace.set(id, p); const l = Math.hypot(b.x - o.x, b.z - o.z), q = V(b.x, 0, b.z); W.push(q, .25); const wall = Math.hypot(q.x - b.x, q.z - b.z) > .08 || b.x < ROOM.x0 + .2 || b.x > ROOM.x1 - .2 || b.z < ROOM.z0 + .2 || b.z > ROOM.z1 - .2; if (l > p.n + p.d + (kicked ? .6 : 0) || wall) { if (now - (this.fixT || 0) > 250) { this.fixT = now; this.fixes = (this.fixes || 0) + 1; this.room.send('fix', { x: r4(o.x), z: r4(o.z) }, id); } b.x = o.x; b.z = o.z; } else { const w = Math.min(l, Math.max(p.n, 0)); p.n -= w; p.d = Math.max(0, p.d - (l - w)); } }
+    if (o && !this.trust) { const p = this.pace.get(id) || { n: 1, d: DASH.cap, t: now }, kicked = now - (this.knocked.get(id) || -1e9) < 900; p.n = Math.min(1.7, p.n + (now - p.t) / 1000 * CFG.walk * 1.5); p.d = Math.min(DASH.cap, p.d + (now - p.t) / 1000 * DASH.rate); /* 衝刺另外算，補得慢，不能一直衝 */ p.t = now; this.pace.set(id, p); const l = Math.hypot(b.x - o.x, b.z - o.z), q = V(b.x, 0, b.z), k = now < p.kt ? p.k : 0; W.push(q, .25); hold(q); /* 店裡、門口、休息室 */ const wall = Math.hypot(q.x - b.x, q.z - b.z) > .08 || inside(o) !== inside(b) && Math.abs(o.x + (b.x - o.x) * (ROOM.z1 - .25 - o.z) / (b.z - o.z) - DOOR.x) > DOOR.w; if (l > p.n + p.d + k + (kicked ? .6 : 0) || wall) { if (now - (this.fixT || 0) > 250) { this.fixT = now; this.fixes = (this.fixes || 0) + 1; this.room.send('fix', { x: r4(o.x), z: r4(o.z) }, id); } b.x = o.x; b.z = o.z; } else { const w = Math.min(l, Math.max(p.n, 0)); p.n -= w; const e = Math.max(0, l - w - p.d); p.d = Math.max(0, p.d - (l - w)); if (k) p.k = Math.max(0, k - e); } }
     this.raw.set(id, b); if (!T) this.tl.set(id, T = new this.N.Timeline({ delay: 95, min: 65, max: 260 })); T.base = t; T.seq = b.seq; T.push({ ...b, t }, now);
   }
   /** 某人進來或重新連上：整間店的狀態一次給他 */
   welcome(id, w) {
     if (w) this.wealth(id, w.c, w.n, w.w);
-    const { game: g, W, coins } = this.K; this.flush(); this.raw.delete(id); this.tl.delete(id); this.pace.delete(id); this.free(id); const items = []; for (const it of this.L.items.values()) if (it.at !== 'air') items.push([it.id, it.at, this.pack(this.viewOf(it.id))]);
-    this.room.send('full', { all: g.all, top: this.top, base: Math.min(this.top, ...Object.values(g.locks.L).filter(l => !g.locks.open.has(l.id)).map(l => l.at - 1)), rich: this.bank.list(), till: g.till.map(t => t.v), sink: W.sink.money, items, npcs: g.customers.filter(c => !c.dead).map(c => ({ id: c.id, kind: c.kind, slot: c.slot, shop: c.shop, order: c.order, more: c.more(), s: this.guest(c) })), coins: coins.filter(c => !c.got).map(c => [c.u, c.id, c.v, ...[c.g.position.x, c.g.position.y, c.g.position.z, c.g.quaternion.x, c.g.quaternion.y, c.g.quaternion.z, c.g.quaternion.w].map(r4)]), props: W.furniture.map((f, i) => this.prop(f, i)), mop: g.mopper.by, use: Object.fromEntries(Object.entries(this.busy).map(([k, b]) => [k, b.id])) }, id);
+    const { game: g, W, coins } = this.K; this.flush(); this.raw.delete(id); this.tl.delete(id); this.pace.delete(id); this.free(id); this.tools.left(id); const items = []; for (const it of this.L.items.values()) if (it.at !== 'air') items.push([it.id, it.at, this.pack(this.viewOf(it.id))]);
+    this.room.send('full', { all: g.all, top: this.top, base: Math.min(this.top, ...Object.values(g.locks.L).filter(l => !g.locks.open.has(l.id)).map(l => l.at - 1)), rich: this.bank.list(), till: g.till.map(t => t.v), sink: W.sink.money, items, npcs: g.customers.filter(c => !c.dead).map(c => ({ id: c.id, kind: c.kind, slot: c.slot, shop: c.shop, order: c.order, more: c.more(), s: this.guest(c) })), coins: coins.filter(c => !c.got).map(c => [c.u, c.id, c.v, ...[c.g.position.x, c.g.position.y, c.g.position.z, c.g.quaternion.x, c.g.quaternion.y, c.g.quaternion.z, c.g.quaternion.w].map(r4)]), props: W.furniture.map((f, i) => this.prop(f, i)), mop: g.mopper.by, tools: this.tools.state(), use: Object.fromEntries(Object.entries(this.busy).map(([k, b]) => [k, b.id])) }, id);
     const l = this.bank.pending(this.token(id)); if (l.length) this.room.send('pay', { l }, id); // 上次沒確認收到的入帳，補送
   }
   prop(f, i) { return { i, p: arr(f.b.position), q: [f.b.quaternion.x, f.b.quaternion.y, f.b.quaternion.z, f.b.quaternion.w].map(r4) }; }
@@ -270,7 +276,7 @@ export class Coop {
   left(id) {
     const g = this.K.game, m = g.mates.get(id); this.lost.delete(id); if (this.boss) {
       this.bank.leave(id); const d = { l: this.bank.list() }; this.tell('rich', d); this.on_rich(d);
-      this.free(id); g.mopper.left(id); const h = this.L.in('h' + id), p = this.L.in('p' + id); let cash = 0; if (p) { cash += this.view.get(p.id).cash; this.end(p.id, 'left'); } if (h) { const v = this.viewOf(h.id); cash += v.money; for (const e of v.junk || v.items) if (e.type === 'money') e.value = 0; this.L.end(h.id); this.tell('fall', { id: h.id }); this.on_fall({ id: h.id }); } if (cash) g.putMoney(cash, m && m.state ? m.pos.clone().setY(1.1) : V(0, 1.2, 0), 0);
+      this.free(id); g.mopper.left(id); this.tools.left(id); const h = this.L.in('h' + id), p = this.L.in('p' + id); let cash = 0; if (p) { cash += this.view.get(p.id).cash; this.end(p.id, 'left'); } if (h) { const v = this.viewOf(h.id); cash += v.money; for (const e of v.junk || v.items) if (e.type === 'money') e.value = 0; this.L.end(h.id); this.tell('fall', { id: h.id }); this.on_fall({ id: h.id }); } if (cash) g.putMoney(cash, m && m.state ? m.pos.clone().setY(1.1) : V(0, 1.2, 0), 0);
       this.L.robbed.delete(id); for (const k of [this.raw, this.tl, this.pace, this.knocked]) k.delete(id); for (const k of [...this.pool.keys()]) if (k[0] === String(id)) this.pool.delete(k);
     } if (m) { if (m.purse) m.purse.mesh.removeFromParent(); m.gone = true; m.dispose(); g.mates.delete(id); }
   }
@@ -280,20 +286,20 @@ export class Coop {
     const { K } = this, g = K.game, { W } = K, first = !this.live; K.abort(); this.live = true; this.using = null; this.sum = null; for (const id of [...this.at.keys()]) this.kill(id); this.view.clear(); this.pk.clear(); if (g.hold) { g.hold.dispose(); g.hold = null; } K.clearPurse(); for (const c of g.customers) { c.gone = true; c.dispose(); } g.customers = []; for (const f of g.flying) { f.h.dispose(); K.scene.remove(f.g); } g.flying = []; this.uncoin(K.coins.map(c => c.u)); this.snap.l = []; this.snap.off = null; this.snap.play = -1e15;
     g.all = !!d.all; const own = this.purseNow(); K.start({ cash: own.c, tut: true }, d.base); this.top = d.top; if (g.all) g.locks.reset(0, true); else g.locks.total(d.top); this.on_rich({ l: d.rich }); g.till.forEach((t, i) => { t.v = d.till[i]; g.redoTray(null, i); }); W.sink.money = d.sink; this.pile(); this.busy = d.use; g.spawning = false; if (first) { const S = { 2: [-.9, .3], 3: [.9, .3], 4: [-.9, -.55], 5: [.9, -.55], 6: [0, .55] }[this.id]; K.P.set(S[0], 0, S[1]); for (const f of W.furniture) f.b.type = 4, f.b.mass = 0, f.b.updateMassProperties(); }
     for (const n of d.npcs) { const c = this.on_npc(n), s = this.named(n.s); c.sync(s, 0); c.bubble.want = s.state === 'wait' ? 1 : 0; } for (const [id, at, p] of d.items) { this.view.set(id, this.unpack(p, id)); this.put(id, at, true); } if (d.coins.length) for (const [u, id, v, x, y, z, ...q] of d.coins) { K.spill(v, V(x, y, z), V(), { id, u, quiet: true }); const c = K.coins.at(-1); W.phys.removeBody(c.b); c.g.position.set(x, y, z); c.g.quaternion.set(...q); c.still = true; }
-    for (const p of d.props) { const f = W.furniture[p.i]; f.want = null; f.b.position.set(...p.p); f.b.quaternion.set(...p.q); f.sync(); } g.mopper.join(d.mop); this.room.send('mine', this.purseNow()); this.ready && this.ready(first);
+    for (const p of d.props) { const f = W.furniture[p.i]; f.want = null; f.b.position.set(...p.p); f.b.quaternion.set(...p.q); f.sync(); } g.mopper.join(d.mop); this.tools.join(d.tools); this.room.send('mine', this.purseNow()); this.ready && this.ready(first);
   }
   named(s) { return { ...s, state: STATE[s.state] || 'leave' }; }
 
   /* ================= 每一格 ================= */
   tick(dt) {
     if (!this.live) return; const { K } = this, g = K.game, W = K.W, now = performance.now(), eye = K.eye; this.me[0].position.set(K.P.x, 1.5, K.P.z); this.me[1].position.set(K.P.x, .95, K.P.z); for (const m of this.me) m.updateMatrixWorld(); if ((this.flushT += dt) > .1) { this.flushT = 0; this.flush(); }
-    if (this.boss) { for (const [id, T] of this.tl) { const m = this.mate(id), s = T.at(now); if (m && s) m.update(dt, blendBody(s.a, s.b, s.k), eye); } this.gear(); if (now - this.sendT >= 48) { this.sendT = now; this.share(now); } if ((this.slowT += dt) > .2) { this.slowT = 0; this.settle(now); } } else this.play(dt, now);
+    if (this.boss) { for (const [id, T] of this.tl) { const m = this.mate(id), s = T.at(now); if (m && s) m.update(dt, blendBody(s.a, s.b, s.k), eye); } this.gear(); if (now - this.sendT >= 48) { this.sendT = now; this.share(now); } if ((this.slowT += dt) > .2) { this.slowT = 0; this.settle(now); } } else this.play(dt, now); this.tools.tick(dt);
     if (!this.boss && now - this.sendT >= 48) { this.sendT = now; this.room.cast(this.N.packInput({ seq: Math.floor(now / 4) & 65535, hit: 0, ...this.self() })); } this.heal(dt);
   }
   /** 自己的身體（別人看到的樣子） */
   self() {
     const { K } = this, g = K.game, Y = (this.yq ||= new K.THREE.Quaternion()).setFromAxisAngle(V(0, 1, 0), -g.yaw), hand = s => { const a = K.arm[s], p = a.root.localToWorld(a.pos.clone()).sub(V(K.P.x, 1.6, K.P.z)).applyQuaternion(Y), q = a.root.quaternion.clone().multiply(a.quat).premultiply(Y); return { p: [p.x, p.y, p.z].map(v => clamp(v, -1.9, 1.9)), q: [q.x, q.y, q.z, q.w], pose: 0 }; }, h = g.hold, b = h && h.bend ? h.bend.value : null;
-    return { x: K.P.x, z: K.P.z, yaw: mod(g.yaw), pitch: g.pitch, R: hand('R'), L: hand('L'), item: h && h.id ? h.id & 65535 : 0, bx: b ? b.x : 0, bz: b ? b.y : 0, charge: clamp(g.charge, 0, 1), flags: (g.act ? FLAG.act : 0) | (g.lspoon ? FLAG.spoon : 0) | ((this.using === 'soft' && W0(K).machine.on) || (this.using === 'ice' && W0(K).shaver.on) || (this.using === 'shake' && W0(K).shake.on) ? FLAG.on : 0) | (this.using === 'shake' && W0(K).shake.on ? FLAG.blend : 0) | (W0(K).sink.on && g.act ? FLAG.wash : 0) };
+    return { x: K.P.x, z: K.P.z, yaw: mod(g.yaw), pitch: g.pitch, R: hand('R'), L: hand('L'), item: h && h.id ? h.id & 65535 : 0, bx: b ? b.x : 0, bz: b ? b.y : 0, charge: clamp(g.charge, 0, 1), flags: (g.act ? FLAG.act : 0) | (g.lspoon ? FLAG.spoon : 0) | ((this.using === 'soft' && W0(K).machine.on) || (this.using === 'ice' && W0(K).shaver.on) || (this.using === 'shake' && W0(K).shake.on) ? FLAG.on : 0) | (this.using === 'shake' && W0(K).shake.on ? FLAG.blend : 0) | (W0(K).sink.on && g.act ? FLAG.wash : 0) | (g.props.spraying ? 32 : 0) | (g.props.still ? 64 : 0) };
   }
   /** 房主：訪客正在用的機器，照他的旗標動起來 */
   gear() {
@@ -318,20 +324,19 @@ export class Coop {
     const g = this.K.game; let h = 0, p = 0; for (const [id, at] of this.at) if (at === 'h' + this.id) h = id; else if (at === 'p' + this.id) p = id; if (g.act || g.charge >= 0 || (!this.recheck && h === (g.hold ? g.hold.id || -1 : 0) && p === (g.purse ? g.purse.id || -1 : 0))) { this.wrong = 0; return; } if ((this.wrong += dt) < (this.recheck ? .05 : .7) || this.asking) return;
     this.asking = true; this.healed = (this.healed || 0) + 1; const n = this.ops; const set = r => { this.asking = false; this.wrong = 0; if (r.no || g.act || n !== this.ops) return; this.recheck = false; this.K.abort(); for (const [id, at] of [...this.at]) if (this.mine(at)) this.kill(id); if (g.hold) { g.hold.dispose(); g.hold = null; } this.K.clearPurse(); if (r.h) { this.view.set(r.h[0], this.unpack(r.h[1], r.h[0])); this.put(r.h[0], 'h' + this.id, true); } if (r.p) { this.view.set(r.p[0], { id: r.p[0], cash: r.p[1] }); this.put(r.p[0], 'p' + this.id); } if (this.boss) this.uncoin(this.K.coins.filter(c => c.got === 1).map(c => c.u)); }; const r = this.boss ? this.do_hands({}, 1) : this.room.ask('hands', {}); r.then ? r.then(set) : set(r);
   }
-  /** 變成多人之前收拾店裡：多人用預設的擺設，單人才有的東西（搬過的桌椅、貨架、道具、地上會害人滑倒的）先收起來。
+  /** 變成多人之前收拾店裡：多人用預設的擺設，單人才有的東西（搬過的桌椅、貨架、地上會害人滑倒的）先收起來。
    *  自己的擺設留在 game.stash，存檔照樣寫它，回到單人時還在 */
   tidy() {
-    const { K } = this, g = K.game, F = g.furn, S = g.slip, P = K.P; if (g.act) K.abort(); g.charge = -1; if (!g.stash) g.stash = { shelf: g.shelf.data(), furn: F.save() };
+    const { K } = this, g = K.game, F = g.furn, S = g.slip; if (g.act) K.abort(); g.charge = -1; if (!g.stash) g.stash = { shelf: g.shelf.data(), furn: F.save() };
     for (const c of g.customers) if (c.state === 'slip' && c.after) S.up(c); S.pools = [];
     const off = f => f.held || f.to || f.fly || F.pose(f).some((v, i) => Math.abs(v - f.home[i]) > .02), up = g.customers.filter(c => c.seat && ['sit', 'eat', 'stand'].includes(c.state) && off(c.seat)); for (const c of up) { c.pos.set(c.front.x, 0, c.front.z); c.leaveSeat(); } F.load(null); for (const c of up) if (c.state === 'stand' || !c.findSeat()) c.go(c.exit(), 'leave'); F.reroute();
     g.shelf.clear(); for (const c of g.customers) if (['toshelf', 'pick', 'browse'].includes(c.state)) g.shelf.redo(c);
-    g.props.reset(); if (P.z > ROOM.z1 - .3) { P.set(DOOR.x, 0, ROOM.z1 - .45); g.kick = null; g.vx = g.vz = 0; }
   }
   /** 單人玩到一半開房：手上、客人手上、飛在半空的東西都記進帳本，之後加入的人才看得到、拿得到 */
   adopt() {
     const g = this.K.game, L = this.L, reg = (at, v) => { if (v.soft) v.soft.soft.freeze(); const { id } = L.add(at); v.id = id; this.at.set(id, at); this.view.set(id, v); };
     if (g.hold) reg('h1', g.hold); if (g.purse) { const { id } = L.add('p1'); g.purse.id = id; this.at.set(id, 'p1'); this.view.set(id, { id, cash: g.purse.value }); }
-    for (const c of g.customers) if (c.carry && !c.dead) reg('c' + c.id, c.carry); for (const f of g.flying) if (!f.id) f.id = L.add('air').id;
+    for (const c of g.customers) if (c.carry && !c.dead) reg('c' + c.id, c.carry); for (const f of g.flying) if (!f.id && !f.h.prop) f.id = L.add('air').id; this.tools.adopt();
   }
   /** 房主開始營業：所有人一起進店 */
   open() {

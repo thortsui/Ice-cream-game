@@ -23,7 +23,7 @@ export class Mate {
     g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]); const B = this.B, y = n => wp(B[n]).y; this.h = M ? M.size[1] : 1.55; this.dim = { foot: y('footL'), chest: y('chest'), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
     this.head = new THREE.Mesh(headG); this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, this.h * .42, 4, 12)); for (const p of [this.head, this.torso]) { p.visible = false; p.userData.mate = id; game.scene.add(p); }
     const c = document.createElement('canvas'); c.width = 256; c.height = 80; const k = c.getContext('2d'); k.fillStyle = COLORS[id]; k.beginPath(); k.roundRect ? k.roundRect(8, 6, 240, 68, 32) : k.rect(8, 6, 240, 68); k.fill(); k.fillStyle = '#fff'; k.font = '900 44px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('玩家 ' + id, 128, 43); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.tag = new THREE.Mesh(tagG, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); this.tag.renderOrder = 4; game.scene.add(this.tag);
-    this.spoon = makeSpoon(); this.spoon.visible = false; game.scene.add(this.spoon); g.visible = this.tag.visible = false;
+    this.tool = null; this.low = 0; this.spoon = makeSpoon(); this.spoon.visible = false; game.scene.add(this.spoon); g.visible = this.tag.visible = false;
   }
   get pos() { return this.g.position; }
   get yaw() { return this.state ? this.state.yaw : 0; }
@@ -37,10 +37,10 @@ export class Mate {
   update(dt, s, eye) {
     if (!s) return; const g = this.g, B = this.B, D = this.dim, first = !this.state; this.state = s; const ox = g.position.x, oz = g.position.z; g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw + Math.PI; if (first) { g.visible = this.tag.visible = true; } else if (dt > 0) this.speed = damp(this.speed, Math.min(3.4, Math.hypot(s.x - ox, s.z - oz) / dt), 9, dt); this.ph += this.speed * dt * 6;
     this.ouch = damp(this.ouch, 0, 4, dt); this.jolt = this.jolt > .001 ? damp(this.jolt, 0, 4.5, dt) : 0; if (this.hurtT > 0 && (this.hurtT -= dt) <= 0 && this.face) this.face[0].map = this.face[1];
-    for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); } const mv = clamp(this.speed / .9, 0, 1), rot = (b, x, y = 0, z = 0) => b.quaternion.premultiply(q1.setFromEuler(new THREE.Euler(x, y, z))); B.hips.position.y += Math.abs(Math.sin(this.ph)) * .02 * mv - .02 * mv; rot(B.spine, .05 * mv + clamp(-s.pitch, 0, 1) * .16 - this.ouch * .3 - this.jolt * .4); rot(B.head, clamp(-s.pitch, -.5, .7) * .7 - this.ouch * .3 - this.jolt * .2); g.updateMatrixWorld(true);
+    for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); } const mv = clamp(this.speed / .9, 0, 1), rot = (b, x, y = 0, z = 0) => b.quaternion.premultiply(q1.setFromEuler(new THREE.Euler(x, y, z))); B.hips.position.y += Math.abs(Math.sin(this.ph)) * .02 * mv - .02 * mv; rot(B.spine, .05 * mv + clamp(-s.pitch, 0, 1) * .16 - this.ouch * .3 - this.jolt * .4); rot(B.head, clamp(-s.pitch, -.5, .7) * .7 - this.ouch * .3 - this.jolt * .2); this.low = damp(this.low, s.flags & 64 ? 1 : 0, 11, dt); if (this.low > .01) { B.hips.position.y -= (D.foot + .42) * this.low; B.hips.position.z -= .12 * this.low; rot(B.spine, -.35 * this.low); } /* 被打倒：坐在地上 */ g.updateMatrixWorld(true);
     const L = (x, y, z) => g.localToWorld(V(x, y, z)), fw = V(0, 0, 1).transformDirection(g.matrixWorld), bk = fw.clone().negate(), yq = new THREE.Quaternion().setFromAxisAngle(UP, s.yaw), at = {};
     for (const [k, x, o] of [['L', 1, 0], ['R', -1, Math.PI]]) {
-      const a = this.ph + o, st = .3 * mv * Math.min(1.5, .6 + this.speed * .4); ik(B['upperLeg' + k], B['lowerLeg' + k], B['foot' + k], L(x * D.fx * 1.05, D.foot + Math.max(0, Math.sin(a)) * .1 * mv, -Math.cos(a) * st * .62), fw);
+      const a = this.ph + o, st = .3 * mv * Math.min(1.5, .6 + this.speed * .4); ik(B['upperLeg' + k], B['lowerLeg' + k], B['foot' + k], L(x * D.fx * 1.05, D.foot + Math.max(0, Math.sin(a)) * .1 * mv, -Math.cos(a) * st * .62 + .42 * this.low), fw);
       const h = s[k], p = V(...h.p).applyQuaternion(yq).add(V(s.x, 1.6, s.z)); ik(B['upperArm' + k], B['lowerArm' + k], B['hand' + k], p, bk.clone().add(V(x * .5, -.7, 0).applyQuaternion(g.quaternion))); at[k] = [this.hand(k), yq.clone().multiply(q1.fromArray(h.q))];
     }
     this.carry(dt, at, s); const lit = !!(s.flags & 2); this.spoon.visible = lit; if (lit) { this.spoon.position.copy(at.L[0]).add(V(0, -.05, 0)).addScaledVector(fw, .06); this.spoon.quaternion.copy(yq); }
@@ -52,9 +52,10 @@ export class Mate {
     const h = this.item, y = s.yaw; if (h) {
       const t = h.base ? h.hand : 'shake', o = this.palm[t] || this.palm.cone, p = o.clone().applyQuaternion(at.R[1]).add(at.R[0]).add(V(0, .01, -.03).applyAxisAngle(UP, y)); h.root.position.copy(p).add(V(0, -(h.grip || 0), t === 'spoon' ? -SPOON.back : 0).applyAxisAngle(UP, y)); h.root.rotation.set(0, y, 0); look(h, dt, s);
     }
+    if (this.tool) { const t = this.tool; t.m.quaternion.copy(at.R[1]).multiply(t.q); t.m.position.copy(t.p).applyQuaternion(at.R[1]).add(at.R[0]); t.m.visible = this.g.visible; }
     if (this.purse) { const m = this.purse.mesh; if (m.parent !== this.game.scene) this.game.scene.add(m); m.position.copy(at.L[0]).add(V(0, .045, -.05).applyAxisAngle(UP, y)); m.rotation.set(0, y, 0); }
   }
-  dispose() { this.game.scene.remove(this.g, this.head, this.torso, this.tag, this.spoon); this.torso.geometry.dispose(); this.tag.material.map.dispose(); this.tag.material.dispose(); for (const m of this.own) m.dispose(); for (const s of [...this.skins, ...this.far]) s.skeleton && s.skeleton.dispose(); }
+  dispose() { if (this.tool) this.tool.m.removeFromParent(); this.game.scene.remove(this.g, this.head, this.torso, this.tag, this.spoon); this.torso.geometry.dispose(); this.tag.material.map.dispose(); this.tag.material.dispose(); for (const m of this.own) m.dispose(); for (const s of [...this.skins, ...this.far]) s.skeleton && s.skeleton.dispose(); }
 }
 /** 別人手上那疊：更新配料、霜淇淋、彎曲 */
 export function look(h, dt, s) {
