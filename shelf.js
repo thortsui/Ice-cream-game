@@ -87,7 +87,7 @@ export class Shelf {
   /* ---------- 客人（只有單人或房主執行） ---------- */
   spotOf(it) { return it && this.spots.find(s => s.it === it); }
   /** 已經有客人要來拿了；由客人的狀態推算，客人被打、被嚇跑就自動放開 */
-  taken(it, me) { return this.game.customers.some(c => c !== me && c.pick === it && GO.includes(c.state) && !c.dead); }
+  taken(it, me) { return this.game.customers.some(c => c !== me && c.pick === it && GO.includes(c.doing) && !c.dead); }
   /** 這位客人最想拿哪一件；沒有就是 null */
   best(c) { let b = null, bs = 0; for (const s of this.spots) { const it = s.it; if (!it || it.used || it.money) continue; const a = fit(c.order, it.m); if (!a || this.taken(it, c)) continue; const v = a - c.pos.distanceTo(s.p) * .01; if (!b || v > bs) { bs = v; b = s; } } return b; }
   /** 找得到類似的就改去貨架；回傳有沒有 */

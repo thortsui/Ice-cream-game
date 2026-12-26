@@ -1,7 +1,7 @@
 // 自助貨架：放、拿回、滿、過高、解鎖、類似的標準、保留、付款、存檔、長時間亂跑
 // 用法：node tests/shelf.mjs [a|b|c|d|sim|pics]　a＝玩家放與拿、存檔　b＝客人來拿、付款　c＝被砸、被搶、嚇跑、不會搶同一件　d＝長時間亂跑　sim＝$1000→$2000 節奏（SHELF=0 不用貨架；FULL=1 一開始就擺滿；SEED=種子）　pics＝截圖
 import { start, ok, end } from './play.mjs';
-const part = process.argv[2] || 'a', D = (process.env.SHOTS || '.') + '/', J = JSON.stringify, seed = +(process.env.SEED || 5);
+const part = process.argv[2] || 'a', D = (process.env.SHOTS || '.') + '/', J = JSON.stringify, seed = +(process.argv[3] || process.env.SEED || 5);
 const g = await start({ seed, begin: part === 'sim' ? { cash: 1000, tut: true, rough: true } : { all: true, rough: part === 'c' || part === 'd' } });
 await g.ev(() => {
   const G = __game, q = G.game, ev = (id, sel, type) => (type === 'pointerup' ? window : document.querySelector(sel)).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id })), S = window.S = q.shelf; window.R = q.rough;
@@ -12,7 +12,7 @@ await g.ev(() => {
   window.make = s => { if (q.hold) q.hold.dispose(); const l = s.split(' '), K = S.x; let h; if (l[0] === 'shake') { h = new K.Shake(); for (const f of l.slice(1)) f[0] === '+' ? h.addTop(f.slice(1), 8) : h.add(f, 1); h.update(1); for (let i = 0; i < 400 && !h.blended; i++) h.blend(1 / 60); h.update(1); } else { h = new K.Stack(); h.push({ type: l[0] }); for (const f of l.slice(1)) if (f[0] === '+') h.sprinkle(f.slice(1), 10); else if (f === 'ice') { h.startIce(); h.growIce(1); } else if (f === 'soft') { const t = h.startSoft(); for (let i = 0; i < 150; i++) t.update(1 / 60, 0, t.top + .05, 0); t.freeze(); h.update(.016); } else if (f[0] === '$') h.push({ type: 'money', value: +f.slice(1) }); else if (f === 'cup' || f === 'cone' || f === 'bowl') h.push({ type: f }); else h.push({ type: 'ball', f, r: .065 }); } q.hold = h; G.fast(.05); return h; };
   window.lookAt = i => { const p = S.spots[i].p; G.at(-8.6, p.z, p.x, p.y + .1, p.z); G.fast(.05); };
   window.stock = (i, s) => { S.put(S.spots[i], (make(s), q.hold)); q.hold = null; S.stocked(); };
-  window.call = (o, max) => { const c = G.spawn(o); return c; }; window.wipe = () => { q.customers.forEach(c => { c.dead = true; }); if (q.hold) { q.hold.dispose(); q.hold = null; } q.till.forEach((t, i) => { t.v = 0; q.redoTray(null, i); }); S.clear(); G.fast(.05); };
+  window.call = (o, max) => { const c = G.spawn(o); return c; }; window.wipe = () => { q.customers.forEach(c => { c.dead = true; }); if (q.hold) { q.hold.dispose(); q.hold = null; } q.till.forEach((t, i) => { t.v = 0; q.redoTray(null, i); }); S.clear(); for (const h of q.slip.list) q.slip.remove(h); /* 前一題掉在地上的東西會讓人滑倒 */ G.fast(.05); };
   window.face = (c, d = 1.1, y = Math.min(1.25, c.h * .75)) => { let x = c.pos.x + d, z = c.pos.z; G.at(x, z, c.pos.x, y, c.pos.z); G.fast(.04); };
 });
 if (part === 'a') {
