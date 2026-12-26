@@ -35,6 +35,7 @@
 - **配料**：右手拿著冰時，左手用湯匙挖一點灑上去，連按或按住可以一直加；空手是抓一把。
 - **收錢**：空手拿托盤上的錢，放進收銀機。手上有冰時，錢會變成裝飾加到冰上（之後砸掉或丟掉就沒了）。只拿著錢時可以砸出去，散落的錢不會消失，走近用空手撿回來。
 - **背後**：垃圾桶丟掉手上的東西；洗手台洗掉容器上的東西，錢會洗乾淨留下來。
+- **搬桌椅**：手上空著、對準桌子或椅子按「搬椅子／搬桌子」，再按「放下」。綠色預覽可以放，紅色不行。搬著時按「砸」可以丟出去，倒了再搬起來就會扶正。
 - **座位區**：從收銀機右邊的出口走出去，可以靠近客人把東西搶回來。
 
 ## 解鎖與存檔
@@ -78,6 +79,7 @@
 | `game.js` | 主程式：操作、手部動作、疊放、奶昔、砸、收錢（數值在最上面的 `CFG`） |
 | `world.js` | 店面、ㄇ字形櫃檯（`BAR`、`SPOT`、`TOPSPOT`）、機器、桌椅、找路 |
 | `npc.js` | 客人動作、點單機率（`ORDER`）、計分（`SCORE`）、入座（`STAY`） |
+| `furniture.js` | 搬桌椅、丟桌椅、座位、放置規則（數值在 `FURN`） |
 | `progress.js` | 解鎖金額（`LOCKS`）、售價比例（`RATE`）、存檔 |
 | `locks.js` | 黑色剪影、數字牌、解鎖動畫、教學箭頭 |
 | `swipe.js` | 轉視角的滑動：照手指的時間重新取樣，鏡頭才不會忽快忽慢 |
@@ -92,7 +94,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/look.mjs a`（a～c，轉視角；c 要單獨跑）、`node tests/order.mjs`（配料順序）、`node tests/unlock.mjs a`（a～c：解鎖與售價、開始畫面與存檔、教學）、`node tests/ice.mjs a`（a～c，刨冰店）、`node tests/furniture.mjs a`（a～d，搬桌椅、丟桌椅）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/pixels.mjs`（手部抖動，比較實際畫面；`WEBKIT=1` 改用 Safari 的引擎）、`node tests/debug.mjs`（版本參數與診斷）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 **改過任何 `.js` 之後、上版之前，要執行 `node tools/version.mjs`**：替所有程式檔換上新的版本參數，手機才不會新舊檔混用。
 
