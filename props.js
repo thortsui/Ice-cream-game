@@ -123,7 +123,7 @@ export class Props {
 
   /* ---------- 架子：拿、放回 ---------- */
   options(add, need) {
-    const G = this.game, h = G.prop, p = G.player; if (!inside(p)) return; for (const k of KEYS) { const g = this.show[k].g.position, D = PROPS[k], open = this.open(k), own = h && h.k === k; if (h && !own) continue; add('prop_' + k, V(g.x, g.y + .1, g.z), .17, .05, !open ? '未解鎖' : own ? '放回' + D.name : '拿' + D.name, !open ? need(`還差 $${Math.max(1, D.at - Math.floor(G.cash)).toLocaleString('en-US')} 才能解鎖`) : own ? () => this.back() : G.hold || G.purse ? need('先空出手，才能拿道具') : () => this.take(k)); }
+    const G = this.game, h = G.prop, p = G.player; if (G.co || !inside(p)) return; for (const k of KEYS) { const g = this.show[k].g.position, D = PROPS[k], open = this.open(k), own = h && h.k === k; if (h && !own) continue; add('prop_' + k, V(g.x, g.y + .1, g.z), .17, .05, !open ? '未解鎖' : own ? '放回' + D.name : '拿' + D.name, !open ? need(`還差 $${Math.max(1, D.at - Math.floor(G.cash)).toLocaleString('en-US')} 才能解鎖`) : own ? () => this.back() : G.hold || G.purse ? need('先空出手，才能拿道具') : () => this.take(k)); }
   }
   /** 拿著道具時只能放回架子或丟掉，不能做冰、收錢 */
   busy(add, need) { this.options(add, need); add('trash', this.game.world.trash.pos, .26, .06, '丟掉', () => this.bin()); }
@@ -249,8 +249,8 @@ export class Props {
 
   /* ---------- 每一格 ---------- */
   update(dt) {
-    const G = this.game, { X } = this, t = G.time; this.room.update(dt, G.lug ? [] : G.folks(), this.warm); this.cool -= dt; this.kick = damp(this.kick || 0, 0, 14, dt); const D = t - this.downAt; this.dip = D < P.me.down ? .92 * (D < .32 ? ease(D / .32) : D < .8 ? 1 : 1 - ease((D - .8) / (P.me.down - .8))) : 0; this.veil.update(dt);
-    if (!this.warm && !G.locks.now && !G.locks.wait.length) { if (!G.all) this.locks.total(G.cash); this.locks.update(dt, X.cam.position, t, (k, p) => { X.hint('休息室多了' + PROPS[k].name + '！', 2.2); sfx.unlock(); buzz(40); if (this.room.g.visible) for (const c of [0xffd23e, 0x7cc4ee]) X.fx.burst(p.clone(), UP, c, .5, 10); }); }
+    const G = this.game, { X } = this, t = G.time; this.room.update(dt, G.lug || G.co ? [] : G.folks(), this.warm); /* 多人還沒接同步，休息室的門先關著 */ this.cool -= dt; this.kick = damp(this.kick || 0, 0, 14, dt); const D = t - this.downAt; this.dip = D < P.me.down ? .92 * (D < .32 ? ease(D / .32) : D < .8 ? 1 : 1 - ease((D - .8) / (P.me.down - .8))) : 0; this.veil.update(dt);
+    if (!G.co && !this.warm && !G.locks.now && !G.locks.wait.length) { if (!G.all) this.locks.total(G.cash); this.locks.update(dt, X.cam.position, t, (k, p) => { X.hint('休息室多了' + PROPS[k].name + '！', 2.2); sfx.unlock(); buzz(40); if (this.room.g.visible) for (const c of [0xffd23e, 0x7cc4ee]) X.fx.burst(p.clone(), UP, c, .5, 10); }); }
     for (const k of KEYS) { const s = this.show[k], held = G.prop && G.prop.k === k && !PROPS[k].once; if (held) s.k = 0; else if (s.k < 1) s.k = Math.min(1, s.k + dt * (s.k < .3 ? .8 : 3)); s.g.scale.setScalar(Math.max(.001, s.k < .3 ? .001 : ease(s.k))); }
     const lb = G.prop ? PROPS[G.prop.k].verb : '砸', n = this.key ||= document.getElementById('smash').lastChild; if (n.textContent !== lb) n.textContent = lb;
     if (this.spraying) { if (!G.prop || this.still || G.act && !G.act.soft) this.stop(); else { const k = G.prop.k, a = this.tip(), S = P[k], o = X.cam.position, L = this.reach(o, X.look, S.far), b = o.clone().addScaledVector(X.look, Math.max(.6, L)); for (let i = 0; i < 2; i++) if (k === 'gun' || rnd() < .55) this.spray.emit(k, a, b); if ((this.beat -= dt) <= 0) { this.beat = P.tick; sfx[k === 'gun' ? 'glug' : 'shave'](); this.judge({ k, by: this.me, p: o.toArray(), d: X.look.toArray() }); } } }

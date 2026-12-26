@@ -107,7 +107,7 @@ export class Shelf {
     else if (S === 'browse') { if (c.t > SHELF.look) { c.bubble.want = 0; c.go(c.exit(), 'leave'); } else if (Math.floor(c.t * 2) !== c.look) { c.look = Math.floor(c.t * 2); this.redo(c); } }
   }
   sell(c, s) {
-    const g = this.game, m = s.it.m, a = fit(c.order, m), v = price(c.order, m, a, g.all ? 1e9 : g.cash), h = this.take(s); c.pick = null; this.slide.push({ c, h, from: h.root.position.clone(), t: 0 }); c.receive(h, a, v); g.lastSale = { acc: a, pay: v, order: c.order, made: m, verdict: verdict(a), shelf: true }; sfx.take(); this.x.saved();
+    const g = this.game, m = s.it.m, a = fit(c.order, m), v = price(c.order, m, a, g.all ? 1e9 : g.rich()), h = this.take(s); c.pick = null; this.slide.push({ c, h, from: h.root.position.clone(), t: 0 }); c.receive(h, a, v); g.lastSale = { acc: a, pay: v, order: c.order, made: m, verdict: verdict(a), shelf: true }; sfx.take(); this.x.saved();
   }
 
   /* ---------- 每一格 ---------- */

@@ -53,7 +53,7 @@ export class Suit extends Customer {
   fume() { if (this.carry && !this.paid) this.game.dropCarry(this); this.standUp(); this.bubble.want = 0; this.wasHit = true; this.path = []; this.state = 'aim'; this.t = 0; sfx.angry(); }
   think(dt, cam) {
     if (this.mad && !this.threw && !this.out && ((this.state === 'stagger' && this.t + dt > .7) || (this.state === 'fall' && this.t + dt > 2.25) || this.state === 'angry')) this.fume();
-    if (this.state === 'aim') { const p = this.game.nearest(this.pos).pos; if (!this.threw) this.hitYaw = yawTo(this.pos, p); if (!this.threw && this.t > R.aim) { this.threw = true; this.game.rough.toss(this, p); } if (this.t > R.aim + .45) this.go(this.exit(), 'storm', 2.3); } super.think(dt, cam);
+    if (this.state === 'aim') { const p = this.game.who(this.foe, this.pos).pos; if (!this.threw) this.hitYaw = yawTo(this.pos, p); if (!this.threw && this.t > R.aim) { this.threw = true; this.game.rough.toss(this, p); } if (this.t > R.aim + .45) this.go(this.exit(), 'storm', 2.3); } super.think(dt, cam);
   }
   show(dt, eye) { // 手上那疊錢只在瞄準時看得到
     feel(this, this.w.hit > .3 || this.state === 'fall' || this.state === 'slip' ? 'hurt' : this.mad || this.state === 'aim' || this.state === 'angry' ? 'angry' : null); super.show(dt, eye); const on = this.state === 'aim' && this.t < R.aim; if (on && !this.wad) this.game.scene.add(this.wad = wadMesh()); else if (!on && this.wad) this.dropWad(); if (this.wad) { this.wad.position.copy(wp(this.B['hand' + this.free])).y += .04; this.wad.rotation.y = this.yaw; }
@@ -166,7 +166,7 @@ export class RoughSquad {
     if (g.music) g.music.tense(!!this.boss); this.wads = this.wads.filter(w => this.fly(w, dt));
   }
   /** 這位客人會丟多少錢：不超過一份完美餐點 */
-  worth(c) { const g = this.game, full = price(c.order, { tops: {} }, R.wad.acc, g.all ? 1e9 : g.cash); return c.paid ? Math.max(5, Math.round(full * R.wad.paid / 5) * 5) : full; }
+  worth(c) { const g = this.game, full = price(c.order, { tops: {} }, R.wad.acc, g.all ? 1e9 : g.rich()); return c.paid ? Math.max(5, Math.round(full * R.wad.paid / 5) * 5) : full; }
   /** 房主：朝玩家現在的位置丟出一疊錢；丟出去之後不會轉彎，走開就閃得掉 */
   toss(c, at) { const a = wp(c.B['hand' + c.free]).add(V(0, .05, 0)), v = V(at.x, 1.25, at.z).sub(a), T = Math.max(.12, v.length() / R.wad.speed); v.divideScalar(T).y += 4.9 * T; c.say({ toss: { p: a.toArray(), v: v.toArray(), sum: this.worth(c) } }); }
   launch(c, d) { const g = wadMesh(); this.game.scene.add(g); g.position.set(...d.p); this.wads.push({ g, p: V(...d.p), v: V(...d.v), t: 0, sum: d.sum }); this.stats.thrown++; this.stats.thrownSum += d.sum; sfx.whoosh(.6); }
@@ -175,7 +175,7 @@ export class RoughSquad {
     w.t += dt; const a = w.p.clone(); w.v.y -= 9.8 * dt; w.p.addScaledVector(w.v, dt); w.g.position.copy(w.p); w.g.rotation.set(w.t * 9, w.t * 5, 0); const G = this.game, d = w.p.clone().sub(a), L = d.length() || 1e-6; let at = null, back = V();
     const f = G.nearest(w.p), P = f.pos, q = clamp(((P.x - a.x) * d.x + (P.z - a.z) * d.z) / Math.max(1e-6, d.x * d.x + d.z * d.z), 0, 1), h = a.clone().addScaledVector(d, q);
     if (Math.hypot(h.x - P.x, h.z - P.z) < .33 && h.y > .3 && h.y < 1.85) { const n = w.v.clone().setY(0).normalize(); at = h.addScaledVector(n, -.28); back = n.clone().multiplyScalar(-.7); if (!G.guest) { this.stats.hitMe++; G.knock(f.id, n, { dist: R.wad.dist, dark: true }); } sfx.thud(.4); }
-    else { const r = this.ray ||= new THREE.Raycaster(); r.set(a, d.clone().divideScalar(L)); r.far = L + .03; const s = r.intersectObjects(this.x.targets().filter(m => !m.userData.npc && !m.userData.mate), false)[0]; if (s) { at = s.point.clone().addScaledVector(d, -.06 / L); back = w.v.clone().multiplyScalar(-.12).setY(.4); } else if (w.p.y < .03 || w.t > 4) at = w.p.clone(); }
+    else { const r = this.ray ||= new THREE.Raycaster(); r.layers.enable(1); r.set(a, d.clone().divideScalar(L)); r.far = L + .03; const s = r.intersectObjects(this.x.targets().filter(m => !m.userData.npc && !m.userData.mate), false)[0]; if (s) { at = s.point.clone().addScaledVector(d, -.06 / L); back = w.v.clone().multiplyScalar(-.12).setY(.4); } else if (w.p.y < .03 || w.t > 4) at = w.p.clone(); }
     if (!at) return true; G.scene.remove(w.g); if (!G.guest) this.x.spill(w.sum, at, back); return false;
   }
 }

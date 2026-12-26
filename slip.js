@@ -15,7 +15,7 @@ export class Slips {
   /** x：{ fx } */
   constructor(game, x) { this.game = game; this.x = x; this.pools = []; this.n = 0; this.tick = 0; this.count = 0; this.fading = []; }
   /** 一攤冰：p 位置、r 半徑、c 顏色、sp 畫面上的那幾片 */
-  add(p, r, c, sp) { if (this.drop) { this.drop.push(...sp); return; } if (!this.game.guest) this.pools.push({ n: ++this.n, p: V(p.x, 0, p.z), r: clamp(r, .1, .24), c, sp }); }
+  add(p, r, c, sp) { if (this.drop) { this.drop.push(...sp); return; } if (!this.game.guest && !this.game.co) this.pools.push({ n: ++this.n, p: V(p.x, 0, p.z), r: clamp(r, .1, .24), c, sp }); }
   /** 散在地上的容器、湯匙；錢、架上和手上的都不算 */
   get things() { return this.game.loose.filter(o => { if (o.fade || o.safe || !HARD.includes(o.type) || o.g.position.y > .13) return false; o.n ||= ++this.n; return true; }); }
   /** 現在會絆倒人的東西：[{ n, p, r, … }] */
@@ -24,7 +24,7 @@ export class Slips {
   /** 客人滑倒時掉的東西：不再絆倒別人（不然會一個接一個滑下去），過幾秒自己淡掉 */
   lose(c) { const had = new Set(this.game.loose), sp = this.drop = []; this.game.dropCarry(c); this.drop = null; const o = this.game.loose.filter(o => !had.has(o) && HARD.includes(o.type)); for (const q of o) q.safe = true; this.fading.push({ t: SLIP.gone, l: [...sp, ...o] }); }
   update(dt) {
-    this.fading = this.fading.filter(f => { if ((f.t -= dt) > 0) return true; for (const q of f.l) q.fade ||= 1; return false; }); if (this.game.guest) return; if ((this.tick -= dt) <= 0) { this.tick = .4; const on = new Set(this.x.fx.sp); this.pools = this.pools.filter(h => h.sp.some(s => !s.fade && on.has(s))); const L = this.list.sort((a, b) => a.n - b.n); for (const h of L.slice(0, Math.max(0, L.length - SLIP.max))) this.remove(h); }
+    this.fading = this.fading.filter(f => { if ((f.t -= dt) > 0) return true; for (const q of f.l) q.fade ||= 1; return false; }); if (this.game.guest || this.game.co) return; /* 多人還沒接同步，先不會滑倒 */ if ((this.tick -= dt) <= 0) { this.tick = .4; const on = new Set(this.x.fx.sp); this.pools = this.pools.filter(h => h.sp.some(s => !s.fade && on.has(s))); const L = this.list.sort((a, b) => a.n - b.n); for (const h of L.slice(0, Math.max(0, L.length - SLIP.max))) this.remove(h); }
     let L = null; for (const c of this.game.customers) {
       const a = c.stepped, p = c.pos; c.stepped = p.clone(); if (c.noSlip > 0) { c.noSlip -= dt; continue; } if (!a || !WALK.includes(c.state) || c.speed < SLIP.speed || p.z < ROOM.z0 + .3) continue; L ||= this.list; if (!L.length) return;
       const dx = p.x - a.x, dz = p.z - a.z, q = dx * dx + dz * dz; if (q > 1) continue; const h = L.find(h => { const k = q ? clamp(((h.p.x - a.x) * dx + (h.p.z - a.z) * dz) / q, 0, 1) : 0; return Math.hypot(a.x + dx * k - h.p.x, a.z + dz * k - h.p.z) < h.r + SLIP.foot; }); if (h) { L = null; this.fall(c, h); }

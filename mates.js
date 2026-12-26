@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { models, V, clamp, damp, mat, mesh, rbox } from './kit.js';
-import { Customer, FAR, farSkins, ik, wp } from './npc.js';
+import { Customer, FAR, farSkins, ik, share, wp } from './npc.js';
 import { makeSpoon, SPOON } from './world.js';
 
 /** 六位玩家的顏色：圍裙、帽子、名牌、名單都用同一個 */
@@ -18,7 +18,7 @@ export class Mate {
   /** hold：第一人稱握東西的位置（各種容器在手掌上的偏移） */
   constructor(game, id, palm) {
     this.game = game; this.id = id; this.palm = palm; const M = models.staff, g = this.g = new THREE.Group(); this.body = M ? clone(M.scene) : plain(); g.add(this.body); game.scene.add(g); this.B = {}; this.skins = []; this.own = []; this.state = null; this.speed = 0; this.ph = id; this.ouch = 0; this.item = this.purse = null; this.hurtT = 0;
-    this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; }); this.far = farSkins(M && M.far, this.B, this.body); this.farAt = FAR.at;
+    this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; }); this.far = farSkins(M && M.far, this.B, this.body); share([...this.skins, ...this.far]); this.farAt = FAR.at;
     for (const s of [...this.skins, ...this.far]) { const m = s.material = s.material.clone(); this.own.push(m); if (/tint/.test(m.name)) m.color.set(COLORS[id]); if (/face/i.test(m.name) && m.map) this.face = [m, m.map]; }
     g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]); const B = this.B, y = n => wp(B[n]).y; this.h = M ? M.size[1] : 1.55; this.dim = { foot: y('footL'), chest: y('chest'), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
     this.head = new THREE.Mesh(headG); this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, this.h * .42, 4, 12)); for (const p of [this.head, this.torso]) { p.visible = false; p.userData.mate = id; game.scene.add(p); }

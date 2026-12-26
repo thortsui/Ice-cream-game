@@ -84,6 +84,8 @@ const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Q
 export function farSkins(far, B, body) {
   const out = []; if (!far) return out; far.traverse(o => { if (!o.isSkinnedMesh) return; const bones = o.skeleton.bones.map(b => B[b.name.replace(/\./g, '')]); if (bones.some(b => !b)) return; const m = new THREE.SkinnedMesh(o.geometry, o.material); m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), o.bindMatrix); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.visible = false; body.add(m); out.push(m); }); return out;
 }
+/** 同一個人身上各部位骨頭一樣的，共用一份骨架：每格只算一次、上傳一次 */
+export function share(l) { const k = []; for (const s of l) { const a = s.skeleton; if (!a) continue; const b = k.find(b => b.bones.length === a.bones.length && b.bones.every((x, i) => x === a.bones[i]) && b.boneInverses.every((m, i) => m.elements.every((v, j) => Math.abs(v - a.boneInverses[i].elements[j]) < 1e-5))); if (b) { if (b !== a) { a.dispose(); s.skeleton = b; } } else k.push(a); } return k.length; }
 /** 超過幾公尺換遠景版；近回來時多留半公尺，不會在交界一直切換 */
 export const FAR = { at: 4.5, look: { cust_01: 6 }, gap: .5 };
 export function farSwap(o, d) { if (!o.far.length) return; const far = d > o.farAt + (o.isFar ? -FAR.gap : 0); if (far === !!o.isFar) return; o.isFar = far; for (const s of o.skins) s.visible = !far; for (const s of o.far) s.visible = far; }
@@ -119,7 +121,7 @@ export class Customer {
     const M = o.look ? models[o.look] : models[ks[i]]; if (ks[i] === 'cust_05' && !M.muted) { M.muted = true; mute(M.scene, .6); } this.body = M ? clone(M.scene) : fallback(i, o.cloth);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
     this.skins = []; this.B = {}; this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; });
-    this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
+    this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); share([...this.skins, ...this.far]); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
     const y = n => wp(this.B[n]).y, B = this.B; this.h = M ? M.size[1] : 1.5; this.dim = { hip: y('hips') - .04, foot: y('footL'), arm: wp(B.upperArmL).distanceTo(wp(B.lowerArmL)) + wp(B.lowerArmL).distanceTo(wp(B.handL)), chest: y('chest'), head: y('head'), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
     this.side = B.handR.children.some(c => c.isBone) ? 'L' : 'R'; // 沒提東西的那隻手拿冰淇淋
     this.head = new THREE.Mesh(headG); this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, this.h * .42, 4, 12)); for (const p of [this.head, this.torso]) { p.visible = false; p.userData.npc = this; game.scene.add(p); }
