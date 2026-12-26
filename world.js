@@ -7,6 +7,7 @@ import { TOPS, ALL_KEYS, Heap, grainGeo, gmat, tint } from './toppings.js';
 import { swirl, nozzleTip } from './rope.js';
 import { mat, iceMat, softMat, mesh, rbox, lathe, lumpy, V, FLAVOR, models, clamp, damp, rnd, dots, checker, INK } from './kit.js';
 import { dress } from './dress.js';
+import { DOOR, cut, doorFrame } from './lounge.js';
 export const TOP = .9, ROOM = { x0: -10, x1: 10, z0: -12.5, z1: 1.5, h: 4.6 };
 /** ㄇ字形櫃檯：開口朝玩家背後（+Z）。ix/ox 是左右兩段的內外緣，iz/oz 是正前方那段的內外緣，lz/rz 是左、右段的末端。左段貼到背後的牆，右段和牆之間是出口 */
 export const BAR = { ix: 2.1, ox: 2.82, iz: -1.2, oz: -1.92, lz: ROOM.z1, rz: .2 };
@@ -99,7 +100,7 @@ export function makeMoney(v) {
 }
 
 /* ---------- 合併同材質的靜態物件，減少繪製次數 ---------- */
-function bake(group) {
+export function bake(group) {
   group.updateMatrixWorld(true); const by = new Map(), out = new THREE.Group(); group.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); by.has(o.material) ? by.get(o.material).push(g) : by.set(o.material, [g]); });
   for (const [m, l] of by) out.add(mesh(mergeGeometries(l), m)); return out;
 }
@@ -130,13 +131,13 @@ export function buildWorld(scene) {
   /* 物理與撞擊用的隱形外形 */
   const pw = W.phys = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.8, 0) }); pw.allowSleep = true; pw.defaultContactMaterial.friction = .45; pw.defaultContactMaterial.restitution = .18; pw.solver.iterations = 6;
   const sb = (hx, hy, hz, x, y, z, ry = 0) => { const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)) }); b.position.set(x, y, z); b.quaternion.setFromEuler(0, ry, 0); pw.addBody(b); };
-  sb(12, .5, 9, 0, -.5, zc); sb(12, 3, .5, 0, 3, z0 - .5); sb(12, 3, .5, 0, 3, z1 + .5); sb(.5, 3, 9, x0 - .5, 3, zc); sb(.5, 3, 9, x1 + .5, 3, zc);
+  sb(12, .5, 9, 0, -.5, zc); sb(12, 3, .5, 0, 3, z0 - .5); for (const [a, b] of cut(-12, 12)) sb((b - a) / 2, 3, .1, (a + b) / 2, 3, z1 + .1); for (const x of [-7.8, 6.6]) sb(x < 0 ? 4.2 : 6, 3, .5, x, 3, z1 + .5); sb(DOOR.w, 2, .1, DOOR.x, DOOR.h + 2, z1 + .1); /* 後牆留一個門洞通往員工休息室（lounge.js） */ sb(.5, 3, 9, x0 - .5, 3, zc); sb(.5, 3, 9, x1 + .5, 3, zc);
   const B = BAR; W.rects.push([-B.ox, B.ox, B.oz, B.iz], [-B.ox, -B.ix, B.oz, B.lz], [B.ix, B.ox, B.oz, B.rz]); for (const [a, b, c, d] of W.rects) sb((b - a) / 2, TOP / 2, (d - c) / 2, (a + b) / 2, TOP / 2, (c + d) / 2);
   W.onDesk = (x, z) => W.onBar(x, z) || W.walls.some(q => q[1] > 5 && x > q[0] && x < q[1] && z > q[2] && z < q[3]); W.onBar = (x, z, m = 0) => W.rects.some(q => x > q[0] - m && x < q[1] + m && z > q[2] - m && z < q[3] + m);
   /** 把半徑 r 的圓推出櫃檯 */
   W.push = (p, r) => { for (const [a, b, c, d] of [...W.rects, ...W.walls]) { const x = clamp(p.x, a, b), z = clamp(p.z, c, d), dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l >= r) continue; if (l > 1e-5) { p.x = x + dx / l * r; p.z = z + dz / l * r; } else { const e = [p.x - a, b - p.x, p.z - c, d - p.z], m = e.indexOf(Math.min(...e)); if (m === 0) p.x = a - r; else if (m === 1) p.x = b + r; else if (m === 2) p.z = c - r; else p.z = d + r; } } };
   const solid = (w, hh, d, x, y, z, ry = 0, tag = 'wall') => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d)); m.position.set(x, y, z); m.rotation.y = ry; m.updateMatrixWorld(true); m.userData.tag = tag; W.solids.push(m); return m; };
-  solid(24, 1, 18, 0, -.5, zc, 0, 'floor'); solid(24, 1, 18, 0, h + .5, zc); solid(24, 6, 1, 0, 2, z0 - .5); solid(24, 6, 1, 0, 2, z1 + .5); solid(1, 6, 18, x0 - .5, 2, zc); solid(1, 6, 18, x1 + .5, 2, zc);
+  solid(24, 1, 18, 0, -.5, zc, 0, 'floor'); solid(24, 1, 18, 0, h + .5, zc); solid(24, 6, 1, 0, 2, z0 - .5); for (const [a, b] of cut(-12, 12)) solid(b - a, 6, .2, (a + b) / 2, 2, z1 + .1); solid(DOOR.w * 2, 4, .2, DOOR.x, DOOR.h + 2, z1 + .1); solid(1, 6, 18, x0 - .5, 2, zc); solid(1, 6, 18, x1 + .5, 2, zc);
 
   /* 房間 */
   const deepM = mat('clay', C.navy, glossy), woodM = mat('clay', C.wood, { roughness: .55 }), flat = { map: null, normalScale: new THREE.Vector2(.45, .45) }, wallM = mat('clay', C.wall, flat), mistM = mat('clay', C.mist, flat), blueM = mat('clay', C.blue, glossy), trim = mat('clay', C.white, glossy), cocoa = mat('clay', C.cocoa, { roughness: .5 }), wallD = dots('#e6d2ab', '#c3cbc4', '#f0e2c4'), DW = .62, DH = 1.72;
@@ -144,12 +145,12 @@ export function buildWorld(scene) {
   const uvw = (g, s = .5) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) + p.getZ(i)) * s, p.getY(i) * s); return g; };
   { const s = new THREE.Shape(); s.moveTo(x0, 0); s.lineTo(-DW, 0); s.lineTo(-DW, DH); s.absarc(0, DH, DW, Math.PI, 0, true); s.lineTo(DW, 0); s.lineTo(x1, 0); s.lineTo(x1, h); s.lineTo(x0, h); st.add(mesh(uvw(new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: false, curveSegments: 14 }), 1.3), wallM, 0, 0, z0 - .2)); }
   const IX = 4.4; // 後牆從這裡往右是刨冰店：換成藍色系
-  for (const [a, b, m] of [[x0, IX, wallM], [IX, x1, mistM]]) st.add(mesh(uvw(new THREE.BoxGeometry(b - a, h, .2).translate((a + b) / 2, 0, 0), 1.3), m, 0, h / 2, z1 + .1));
+  for (const [a, b, m] of [...cut(x0, IX).map(q => [...q, wallM]), [IX, x1, mistM]]) st.add(mesh(uvw(new THREE.BoxGeometry(b - a, h, .2).translate((a + b) / 2, 0, 0), 1.3), m, 0, h / 2, z1 + .1)); st.add(mesh(uvw(new THREE.BoxGeometry(DOOR.w * 2, h - DOOR.h, .2).translate(DOOR.x, 0, 0), 1.3), wallM, 0, (h + DOOR.h) / 2, z1 + .1)); doorFrame(st);
   st.add(mesh(uvw(new THREE.BoxGeometry(.2, h, 14)), wallD, x0 - .1, h / 2, zc), mesh(uvw(new THREE.BoxGeometry(.2, h, 14), 1.3), wallM, x1 + .1, h / 2, zc));
   st.add(mesh(new THREE.BoxGeometry(20, .1, 14), mat('clay', 0xfbf3e2, { emissive: 0x8f8672 }), 0, h + .05, zc)); [-11, -8.6, -6.2, -3.8, -1.4, .8].forEach((z, i) => box(20, .2, .2, woodM, 0, h - .1, z, .06));
   // 腰板：上下白邊夾著亮面色板；牆頂一圈粉紅白相間的圓弧掛簾
   const wains = (w, x, z, ry, m) => { const g = new THREE.Group(); g.add(mesh(rbox(w, .84, .04, .01), m, 0, .54, 0), mesh(rbox(w, .12, .06, .012), cocoa, 0, .06, 0), mesh(rbox(w, .09, .09, .03), trim, 0, 1, .01)); g.position.set(x, 0, z); g.rotation.y = ry; st.add(g); }, sw = 10 - DW - .1, sx = (10 + DW + .1) / 2;
-  for (const s of [-1, 1]) wains(sw, s * sx, z0 + .02, 0, deepM); wains(14, x0 + .02, zc, Math.PI / 2, deepM); wains(14, x1 - .02, zc, -Math.PI / 2, deepM); wains(IX - x0, (x0 + IX) / 2, z1 - .02, Math.PI, deepM); wains(x1 - IX, (x1 + IX) / 2, z1 - .02, Math.PI, blueM);
+  for (const s of [-1, 1]) wains(sw, s * sx, z0 + .02, 0, deepM); wains(14, x0 + .02, zc, Math.PI / 2, deepM); wains(14, x1 - .02, zc, -Math.PI / 2, deepM); for (const [a, b] of cut(x0, IX)) wains(b - a - .1, (a + b) / 2 + (a > x0 ? .05 : -.05), z1 - .02, Math.PI, deepM); wains(x1 - IX, (x1 + IX) / 2, z1 - .02, Math.PI, blueM);
   { const L = .5, sc = new THREE.Shape(); sc.moveTo(-L / 2, .5); sc.lineTo(-L / 2, .16); sc.absarc(0, .16, L / 2, Math.PI, Math.PI * 2, false); sc.lineTo(L / 2, .5); const sg = new THREE.ExtrudeGeometry(sc, { depth: .05, bevelEnabled: false, curveSegments: 8 }), row = (n, x, z, ry, m) => { for (let i = 0; i < n; i++) { const t = (i - (n - 1) / 2) * L, o = mesh(sg, i % 2 ? trim : m, x + Math.cos(ry) * t, h - .5, z - Math.sin(ry) * t, false); o.rotation.y = ry; st.add(o); } }; row(40, 0, z0 + .01, 0, deepM); row(40, 0, z1 - .01, Math.PI, blueM); row(28, x0 + .01, zc, Math.PI / 2, blueM); row(28, x1 - .01, zc, -Math.PI / 2, deepM); }
   /* 店門（可以打開）與門外街景 */
   { const arch = (w, H, r2) => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(-w, H); s.absarc(0, H, w, Math.PI, 0, true); s.lineTo(w, 0); if (r2) { s.lineTo(r2, 0); s.lineTo(r2, H); s.absarc(0, H, r2, 0, Math.PI, false); s.lineTo(-r2, 0); } return s; }, ex = (s, d) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .008, bevelThickness: .01, bevelSegments: 2, curveSegments: 14 });
