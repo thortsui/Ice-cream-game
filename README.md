@@ -93,4 +93,4 @@
   - 配料留在被灑到的那一層，後來的東西直接往上疊；奶昔杯裡也一樣，打完才混在一起。
   - 模型下載失敗會自動重試最多 3 次；修正多項小錯誤（詳見工作日誌）。
   - 新增 `tests/hands.mjs`、`tests/order.mjs`、`tests/fuzz.mjs`。
-  - 連結確認：待確認（尚未上版）。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
