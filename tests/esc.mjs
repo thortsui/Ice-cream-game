@@ -2,9 +2,11 @@
 import { team, ok } from './team.mjs';
 const only = process.argv[2] || '', dir = process.argv[3], w = ms => new Promise(r => setTimeout(r, ms));
 const code = q => q.p.locator('#room .num').innerText(), shown = q => q.p.locator('#room').isVisible(), esc = q => q.p.keyboard.press('Escape');
+/** 沒有存檔時會先播開場動畫：略過，等遊戲真的開始 */
+const begun = h => h.wait(() => { const g = __game.game; if (g.intro) g.intro.finish(); return !g.menu && !g.intro; }, null, 15000);
 /** 單人開始：存檔裡有搬過的桌椅和貨架上的東西 */
 const solo = async (T, cash = 1500, save) => {
-  const h = await T.add('', save || ''); await h.ev(c => { const g = __game.game; if (c != null) __game.start({ cash: c, tut: true }); }, save ? null : cash); await h.p.locator('#go').click(); await h.wait(() => __game.game.rough.ready, null, 30000); await h.ev(() => { __game.game.spawning = false; }); return h;
+  const h = await T.add('', save || ''); await h.ev(c => { const g = __game.game; if (c != null) __game.start({ cash: c, tut: true }); }, save ? null : cash); await h.p.locator('#go').click(); await begun(h); await h.wait(() => __game.game.rough.ready, null, 30000); await h.ev(() => { __game.game.spawning = false; }); return h;
 };
 const join = async (T, c) => { const g = await T.add('?room=' + c); await g.wait(() => __game.game.co && __game.game.co.live, null, 20000); await T.P[0].ev(() => { __game.game.co.trust = true; }); await w(500); return g; };
 const file = q => q.ev(() => { const s = JSON.parse(localStorage.getItem('iceSave')); return { cash: s.cash, furn: JSON.stringify(s.furn || []), shelf: JSON.stringify(s.shelf || []) }; });
@@ -13,6 +15,7 @@ const run = async (n, f) => { if (only && only !== n) return; const T = await te
 await run('a', async T => {
   const h = await T.add(''); await esc(h); await w(400); ok('開始畫面按 Esc：沒有反應也不出錯', !await shown(h) && await h.ev(() => __game.game.menu && !__game.game.co) && !await h.p.locator('#invite').isVisible()); await h.p.close(); T.P.length = 0;
   const a = await solo(T); ok('單人時右上角有「邀請」', await a.p.locator('#invite').isVisible());
+  { const l = []; await a.ev(() => { __game.game.tut = false; }); for (const [width, height] of [[390, 844], [360, 640], [320, 568], [844, 390], [667, 375], [568, 320]]) { await a.p.setViewportSize({ width, height }); await w(350); l.push(await a.ev(() => { const q = ['invite', 'skip', 'sens', 'bgm', 'act', 'smash', 'dash', 'cash'].map(i => [i, document.getElementById(i).getBoundingClientRect()]), bad = []; q.forEach(([i, a], m) => { if (!a.width) bad.push(i + ' 看不到'); q.slice(m + 1).forEach(([j, b]) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(i + '×' + j); }); }); return [innerWidth + '×' + innerHeight, bad]; })); } await a.ev(() => { __game.game.tut = true; }); await a.p.setViewportSize({ width: 390, height: 844 }); await w(350); ok('教學時「邀請」和「略過教學」都看得到、按鈕互不重疊（六種螢幕）', l.every(e => !e[1].length), l.filter(e => e[1].length)); }
   // 自己的擺設：搬過一張椅子、貨架放一支冰
   await a.ev(() => { const g = __game.game, F = g.furn, f = F.L.find(f => f.kind === 'chair'); window.ci = F.L.indexOf(f); const p = F.pose(f); p[0] += .5; F.load([[window.ci, ...p]]); });
   await a.use('cones'); await a.use('choc', 700); await a.ev(() => { const g = __game.game, h = g.hold; g.hold = null; g.shelf.put(g.shelf.spots[4], h); g.furn.K.keep(); }); const mine = await a.ev(() => ({ furn: JSON.stringify(__game.game.furn.save()), shelf: JSON.stringify(__game.game.shelf.data()) }));
@@ -33,7 +36,7 @@ await run('a', async T => {
 await run('b', async T => { // 各種切換時機，每次都是新的一局
   const cases = {
     '拿著椅子': () => { const g = __game.game, f = g.furn.L.find(f => f.kind === 'chair'); g.furn.lift(f); return () => !g.lug && !g.furn.save().length && g.furn.L.every(f => !f.held && f.r > 0); },
-    '椅子飛在半空': () => { const g = __game.game, F = g.furn, f = F.L.find(f => f.kind === 'chair'); F.lift(f); F.hurl(f, { x: 0, y: 1.6, z: -2, clone() { return { ...this }; } }, { x: 1, y: 2, z: -3, clone() { return { ...this }; } }, 0); return () => !F.save().length && F.L.every(f => !f.fly && f.r > 0); },
+    '椅子飛在半空': () => { const g = __game.game, F = g.furn, f = F.L.find(f => f.kind === 'chair'); F.lift(f); const v = (x, y, z) => g.player.clone().set(x, y, z); f.power = 0; F.hurl(f, v(0, 1.6, -2), v(.4, .1, -.9).normalize(), v(.2, 1.3, -2.4), 12, 6); return () => !F.save().length && F.L.every(f => !f.fly && f.r > 0); },
     '拿著道具站在休息室': () => { const g = __game.game; g.props.locks.reset(20000, true); __game.at(-1.5, 3.6, -1.5, 1.2, 9); g.props.hold('tomato'); g.props.show.tomato.k = 0; window.wasProp = !!g.prop; return () => window.wasProp && !g.prop && g.props.show.tomato.k === 1 && g.player.z < 1.4; },
     '坐著吃的客人，椅子搬過': () => { const g = __game.game, F = g.furn, f = F.L.find(f => f.kind === 'chair'), p = F.pose(f); p[0] += .4; F.load([[F.L.indexOf(f), ...p]]); const c = __game.spawn({ type: 'cone', items: ['milk'] }); const h = make(['cone', 'milk']); c.carry = h; c.paid = true; c.seat = f; f.used = c; c.seatAt = f.g.position.clone().setY(0); c.front = c.seatAt.clone(); c.front.z += .5; c.seatYaw = 0; c.pos.copy(c.seatAt); c.state = 'eat'; c.t = 1; c.stay = 30; c.eaten = 0; c.path = []; c.bubble.want = 0; return () => c.carry === h && ['toseat', 'leave'].includes(c.state) && h.id > 0; },
     '有人滑倒': () => { const g = __game.game, c = __game.spawn({ type: 'cone', items: ['milk'] }); g.slip.fall(c, { p: c.pos.clone(), r: .2, c: 0xffffff, sp: [], n: 0 }); return () => c.state === 'enter' && !c.after; },
@@ -66,7 +69,7 @@ await run('d', async T => { // 反覆開房、關房、開關面板、朋友進�
   await h.ev(() => { __game.game.customers.forEach(c => { c.dead = true; }); }); await w(300); const s0 = await count(), rounds = [];
   for (let i = 0; i < 5; i++) {
     await esc(h); await h.wait(() => document.querySelector('#room .num'), null, 20000); await w(300); await h.click('關店'); await h.click('確定'); await h.wait(() => /房間/.test(document.getElementById('room').innerText) && !document.querySelector('#room .num')); await h.click('回到開始畫面'); await h.wait(() => window.__game && document.getElementById('load').classList.contains('off') && !document.getElementById('menu').classList.contains('off'), null, 30000);
-    await h.p.locator('#go').click(); await h.wait(() => __game.game.rough.ready, null, 30000); await h.ev(() => { __game.game.spawning = false; __game.game.customers.forEach(c => { c.dead = true; }); }); await w(500); rounds.push(await count());
+    await h.p.locator('#go').click(); await begun(h); await h.wait(() => __game.game.rough.ready, null, 30000); await h.ev(() => { __game.game.spawning = false; __game.game.customers.forEach(c => { c.dead = true; }); }); await w(500); rounds.push(await count());
   }
   console.log('單人', JSON.stringify(s0)); for (const r of rounds) console.log('第幾輪', JSON.stringify(r)); ok('開房再關房 5 次：沒有越積越多', same(rounds[0], rounds[4], { geo: 3, tex: 2, mesh: 6, nodes: 40, js: 4 }));
   await h.ev(async () => { const l = window.TP = await __game.multi(); window.real = l.N.localTransport(window.NETTEST); l.transport = { host: () => Promise.reject(Object.assign(new Error('x'), { code: 'lib' })), connect() { } }; }); const fail = async () => { await esc(h); await h.wait(() => /開不了/.test(document.getElementById('room').innerText)); await esc(h); }; await fail(); const f0 = await count(); for (let i = 0; i < 10; i++) await fail(); const f1 = await count(); ok('失敗後重試 10 次：沒有越積越多', same(f0, f1, { nodes: 30, js: 4 }), [f0, f1]);
