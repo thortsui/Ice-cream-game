@@ -49,7 +49,7 @@
 | `world.js` | 店面、ㄇ字形櫃檯（`BAR`、`SPOT`、`TOPSPOT`）、機器、桌椅、找路 |
 | `npc.js` | 客人動作、點單機率（`ORDER`）、計分（`SCORE`）、入座（`STAY`） |
 | `toppings.js` | 7 種配料（`TOPS`）、堆疊外觀、果醬、碎粒 |
-| `rope.js` | 霜淇淋物理 |
+| `rope.js` | 霜淇淋：五角星形條子的鋪疊與外觀（`RIB` 凹溝深度、`TWIST` 稜線扭轉） |
 | `hands.js`、`sdf.js` | 手的造型與手臂動作 |
 | `kit.js` | 材質、音效、模型載入 |
 | `assets/models/` | 3D 模型與清單 `manifest.json` |
@@ -57,7 +57,7 @@
 | `tests/` | 自動測試（需要 Node.js、全域安裝的 Playwright 和 Chrome） |
 
 本機執行：在這個資料夾開靜態伺服器（例如 `python -m http.server`），再打開 `http://localhost:8000/`。
-測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
+測試：`node tests/service.mjs a`（a～c）、`node tests/store.mjs a`（a～d）、`node tests/limits.mjs a`（a～d）、`node tests/jitter.mjs a`（a～d，走路抖動）、`node tests/hands.mjs a`（a、b，雙手動作）、`node tests/order.mjs`（配料順序）、`node tests/fuzz.mjs 1 6`（隨機亂按：種子、分鐘數）、`node tests/perf.mjs`、`node tests/fallback.mjs`。
 
 ## 模型來源
 
@@ -86,3 +86,11 @@
   - 疊高的冰、客人走路與轉彎、滾動的桌椅、影子邊緣都改得更平順，幀率不穩時也一樣。
   - 新增 `tests/jitter.mjs` 抖動測試；修正測試工具「放開第二指」送錯手指的問題。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
+- **2026-12-26（霜淇淋、左手、配料順序）**：
+  - 霜淇淋改成白色，做成五角星形花嘴擠出來的樣子：5 條圓角凸稜、一圈圈往上捲、收尾有小尖角；花嘴、點單圖、奶昔杯、砸出去的碎塊一致。
+  - 手不動也會自己繞圈堆高；疊再高都不會斷開或出現黑色破面。
+  - 左手（和右手）不再扭轉、翻肘、折手腕；湯匙架太遠時手臂不會拉長。倒配料改成轉前臂。
+  - 配料留在被灑到的那一層，後來的東西直接往上疊；奶昔杯裡也一樣，打完才混在一起。
+  - 模型下載失敗會自動重試最多 3 次；修正多項小錯誤（詳見工作日誌）。
+  - 新增 `tests/hands.mjs`、`tests/order.mjs`、`tests/fuzz.mjs`。
+  - 連結確認：待確認（尚未上版）。

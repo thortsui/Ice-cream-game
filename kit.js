@@ -9,7 +9,7 @@ export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfff3d6 }, straw: { name: '草莓', color: 0xff5f8d }, soft: { name: '霜淇淋', color: 0xffd45e } };
+export const FLAVOR = { choc: { name: '巧克力', color: 0x8a3c12 }, milk: { name: '牛奶', color: 0xfff3d6 }, straw: { name: '草莓', color: 0xff5f8d }, soft: { name: '霜淇淋', color: 0xfbf5ea } };
 
 /* ---------- 程式產生的紋理 ---------- */
 const S = 256;
@@ -40,7 +40,9 @@ export function mat(kind, color, o = {}) {
   const t = tex(kind), m = new THREE.MeshStandardMaterial({ color, map: t.map, normalMap: t.nm, roughness: KIND[kind].rough, metalness: kind === 'metal' ? .75 : 0, ...o });
   return matCache[key] = m;
 }
-export const iceMat = f => mat('ice', FLAVOR[f].color, f === 'soft' ? { roughness: .5 } : {});
+export const iceMat = f => f === 'soft' ? mat('clay', FLAVOR.soft.color, { roughness: .4, map: null, normalMap: null }) : mat('ice', FLAVOR[f].color);
+/** 霜淇淋：滑順有光澤，凹處的深淺存在頂點顏色裡 */
+let softM; export const softMat = () => softM ||= new THREE.MeshStandardMaterial({ color: FLAVOR.soft.color, roughness: .4, vertexColors: true, side: THREE.DoubleSide });
 
 /** 依比例混合口味顏色，並維持高飽和。list：[[口味, 量], ...] */
 export function mixColor(list) { const c = new THREE.Color(0, 0, 0), t = list.reduce((a, b) => a + b[1], 0) || 1, k = new THREE.Color(), h = {}; for (const [f, w] of list) { k.set(FLAVOR[f].color); c.r += k.r * w / t; c.g += k.g * w / t; c.b += k.b * w / t; } c.getHSL(h); return c.setHSL(h.h, Math.min(1, h.s * 1.2), h.l); }
@@ -62,7 +64,7 @@ export function lumpy(g, amp, f = 9, sd = 1) { // 手捏的不規則感
 
 /* ---------- 音效（全部即時合成） ---------- */
 let ac, out, nb;
-export function audioOn() { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+export function audioOn() { if (ac) { if (ac.state !== 'running') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
 function hiss(type, f0, f1, dur, vol, q = 1, when = 0) { if (!ac) return; const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur); }
 function tone(type, f0, f1, dur, vol, when = 0) { if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur); }
 export const sfx = {
@@ -82,8 +84,10 @@ export const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } 
 /* ---------- 模型庫 ---------- */
 export const models = {};
 export async function loadModels(onProgress) {
-  let man; try { const r = await fetch('assets/models/manifest.json', { cache: 'no-cache' }); if (!r.ok) return; man = await r.json(); } catch { return; }
+  /** 下載失敗自動再試，最多 3 次，間隔越來越長 */
+  const again = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= 3) throw e; await new Promise(r => setTimeout(r, [400, 1200, 3000][i])); } };
+  let man; try { man = await again(async () => { const r = await fetch('assets/models/manifest.json', { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }); } catch { return; }
   const L = new GLTFLoader(); const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); L.setMeshoptDecoder(MeshoptDecoder);
   const list = Object.entries(man.models || man); let n = 0;
-  await Promise.all(list.map(async ([k, info]) => { try { const g = await L.loadAsync('assets/models/' + (info.file || k + '.glb')); models[k] = { ...info, scene: g.scene }; } catch (e) { console.warn('模型載入失敗，改用內建造型：' + k); } onProgress && onProgress(++n / list.length); }));
+  await Promise.all(list.map(async ([k, info]) => { try { const g = await again(() => L.loadAsync('assets/models/' + (info.file || k + '.glb'))); models[k] = { ...info, scene: g.scene }; } catch (e) { console.warn('模型載入失敗，改用內建造型：' + k); } onProgress && onProgress(++n / list.length); }));
 }

@@ -1,0 +1,34 @@
+// 雙手動作測試：逐格量手腕轉速、手肘翻面、手腕彎曲、手指轉速，含連按、動作中轉視角、邊走邊做
+// 用法：node tests/hands.mjs [a|b]　a＝站著做每個動作　b＝動作中轉視角、走路、連按　（ROOT=舊版資料夾 可量舊版）
+import { start, ok, end } from './play.mjs';
+const part = process.argv[2] || 'a', g = await start({ seed: 9 }), all = {};
+await g.ev(() => { // 每一步之後記錄（相對於身體面向）
+  const G = __game, A = G.arms, raw = G.fast; window.REC = null; const Q = A.R.quat.constructor, V = A.R.pos.constructor, UP = new V(0, 1, 0);
+  G.fast = (s, dt = 1 / 60) => { for (let i = 0; i < s / dt - 1e-6; i++) { raw(dt, dt); if (window.TURN) G.game.yaw += TURN(G.game.time) * dt; if (!window.REC) continue; const iv = new Q().setFromAxisAngle(UP, -G.game.yaw), o = {}; for (const k of ['R', 'L']) { const a = A[k], q = iv.clone().multiply(a.grip.quaternion), rel = v => v.clone().sub(G.cam.position).applyQuaternion(iv), sh = new V(k === 'R' ? .2 : -.2, -.32, .17), w = rel(new V(0, 0, .035).applyQuaternion(a.quat).add(a.pos)), e = rel(a.fo.position), d = w.clone().sub(sh).normalize(), p = e.sub(sh); p.addScaledVector(d, -p.dot(d)); o[k] = { q: q.toArray(), p: rel(a.pos).toArray(), e: p.length() > .05 ? p.normalize().toArray() : null, w: a.wristBend * 57.3, T: a.aim ? rel(a.aim).toArray() : null, f: [...a.cur.f.flat(), ...a.cur.t] }; } REC.push(o); } };
+});
+const ang = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.reduce((s, v, i) => s + v * b[i], 0)))) * 57.3;
+async function rec(name, f) {
+  await g.ev(() => { window.REC = []; }); await f(); await g.fast(.7); const R = await g.ev(() => { const r = REC; window.REC = null; return r; }), o = all[name] = {};
+  for (const k of ['R', 'L']) { if (process.env.TRACE && name.includes(process.env.TRACE)) console.log(name + k, R.map((r, i) => i ? `${i}:${Math.round(ang(R[i - 1][k].q, r[k].q) * 60)}/${Math.round(r[k].w)}/${r[k].p.map(q => q.toFixed(2))}/${r[k].T ? r[k].T.map(q => q.toFixed(2)) : '-'}/${(Math.hypot(...r[k].p.map((q, j) => q - R[i - 1][k].p[j])) * 60).toFixed(1)}` : '').join(' ')); let w = 0, a = 0, el = 0, b = 0, fi = 0, sp = 0, pv = 0, tot = 0; for (let i = 1; i < R.length; i++) { const x = R[i - 1][k], y = R[i][k], v = ang(x.q, y.q) * 60; w = Math.max(w, v); a = Math.max(a, Math.abs(v - pv)); pv = v; tot += v / 60; if (x.e && y.e) el = Math.max(el, Math.acos(Math.max(-1, Math.min(1, x.e.reduce((s, q, j) => s + q * y.e[j], 0)))) * 57.3 * 60); b = Math.max(b, y.w); fi = Math.max(fi, ...y.f.map((q, j) => Math.abs(q - x.f[j]) * 57.3 * 60)); sp = Math.max(sp, Math.hypot(...y.p.map((q, j) => q - x.p[j])) * 60); } o[k] = { 手腕轉速: w, 轉速突變: a, 手肘轉速: el, 手腕彎: b, 手指轉速: fi, 手速: sp, 總轉角: tot }; }
+}
+export const LIM = { 手腕轉速: 900, 轉速突變: 300, 手肘轉速: 900, 手腕彎: 85, 手指轉速: 900, 手速: 11 };
+const clear = () => g.ev(() => { const q = __game.game; if (q.hold) { q.hold.dispose(); q.hold = null; } q.customers.forEach(c => { c.dead = true; }); __game.fast(.05); });
+const list = async pre => {
+  const T = (n, f) => rec(pre + n, f);
+  for (const t of ['choc', 'milk', 'straw']) { await g.use('cones'); await T('左手挖' + t, () => g.use(t, .6)); await clear(); } await T('徒手挖', () => g.use('milk', .8)); await T('捧冰疊甜筒', () => g.use('cones')); await clear();
+  await T('右手拿甜筒', () => g.use('cones')); await g.use('milk'); for (const k of ['rainbow', 'sugar', 'choco', 'jam', 'cookie', 'nut', 'marsh']) await T('灑' + k, () => g.use(k)); await T('疊甜筒', () => g.use('cones')); await T('疊紙杯', () => g.use('cups')); await T('疊湯匙', () => g.use('spoons')); await g.ev(() => __game.game.putMoney(85)); await T('冰上加錢', () => g.use('tray')); await T('沖洗', () => g.use('sink')); await T('丟掉', () => g.use('trash')); if ((await g.state()).hold) await clear(); await g.ev(() => { __game.W().sink.money = 0; });
+  await g.use('cups'); await T('擠霜淇淋', () => g.use('machine', 2)); await clear(); await g.use('spoons'); await T('右手湯匙挖', () => g.use('straw', .8)); await clear(); await T('抓配料', () => g.use('rainbow')); await T('再抓一把', () => g.use('rainbow')); await clear();
+  await g.ev(() => __game.game.putMoney(85)); await T('拿錢', () => g.use('tray')); await T('放進收銀機', () => g.use('register')); await T('洗手', () => g.use('sink')); await T('拿奶昔杯', () => g.use('shake')); await T('奶昔杯加冰', () => g.use('choc', .5)); await T('奶昔杯加配料', () => g.use('nut')); await T('奶昔杯加甜筒', () => g.use('cones')); await T('打奶昔', () => g.use('shake', 1)); await clear();
+  await g.guest({ type: 'cone', items: ['milk'] }); await g.use('cones'); await g.use('milk'); await T('給客人', () => g.give()); await g.fast(.6); await T('搶回來', async () => { await g.ev(() => { const c = __game.game.customers[0]; __game.at(c.pos.x, -.9, c.pos.x, 1, c.pos.z); __game.fast(.05); }); await g.act(); }); await g.at(0, 0, 1.5, 2, -10); await T('砸', () => g.smash(.6)); await clear();
+  await g.ev(() => { __game.game.putMoney(85); }); await g.use('tray'); await g.at(0, 1.4, .4, .5, -1.1); await T('砸錢', () => g.smash(.1)); await g.fast(3); await T('撿錢', async () => { await g.ev(() => { const c = __game.coins[0].g.position; __game.at(c.x, c.z + (c.z > 1.8 ? -.7 : .7), c.x, c.y, c.z); __game.fast(.05); }); await g.act(); }); await g.ev(() => { __game.game.act = null; });
+};
+if (part === 'a') await list('');
+else {
+  await g.ev(() => { window.TURN = t => 1.9 * Math.sin(t * 3.1); }); await list('邊轉視角 '); await g.ev(() => { window.TURN = null; });
+  const [x, y] = await g.box('#act'), tap = async (n, gap) => { for (let i = 0; i < n; i++) { await g.down(9, x, y); await g.fast(.05); await g.up(9); await g.fast(gap); } };
+  await clear(); await g.use('cones'); await g.use('milk'); await g.use('rainbow'); await g.ev(() => { const t = __game.W().tops[0].pos; __game.at(1.16, -.8, t.x, t.y, t.z); }); await rec('連按配料', () => tap(7, .22)); await rec('配料後馬上挖冰再拿甜筒', async () => { await tap(1, .85); for (const n of ['straw', 'cones', 'nut']) { await g.ev(n => { const W = __game.W(), q = (n === 'cones' ? W.cones : W.tubs.find(t => t.f === n) || W.tops.find(t => t.k === n)).pos; __game.at(q.x, -.8, q.x, n === 'straw' ? .84 : q.y, q.z); __game.fast(.03); }, n); await tap(1, 1); } }); await g.idle();
+  const [sx, sy] = await g.box('#stick'); await rec('邊走邊加配料', async () => { await g.at(.9, -.75, 1.42, .97, -1.38); await g.down(1, sx, sy); await g.move(1, sx + 14, sy + 8); await tap(1, .9); await g.up(1); await g.idle(); });
+}
+if (process.env.JSON_OUT) (await import('fs')).writeFileSync(process.env.JSON_OUT, JSON.stringify(all));
+let bad = 0, worst = {}; for (const n in all) for (const k of ['R', 'L']) { const v = all[n][k]; for (const m in v) if (!worst[k + m] || v[m] > worst[k + m][0]) worst[k + m] = [Math.round(v[m]), n]; const over = Object.keys(LIM).filter(m => v[m] > LIM[m]); if (over.length) { bad++; console.log(`　${n}　${k === 'R' ? '右手' : '左手'}：` + over.map(m => m + ' ' + Math.round(v[m])).join('、')); } }
+ok(`雙手 ${Object.keys(all).length} 個動作沒有扭轉、翻肘、反折`, !bad, worst); await end(g);

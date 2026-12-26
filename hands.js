@@ -60,7 +60,7 @@ function buildHand(side) {
   const mesh = new THREE.SkinnedMesh(g, mat('clay', 0xf0bd98)); mesh.add(root); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false; mesh.castShadow = true;
   return { mesh, fingers, thumb, axis };
 }
-const L1 = .3, L2 = .27, X = V(1, 0, 0), TQ = new THREE.Quaternion(), FAN = [1, -1].map(s => FING.map(F => new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), F.fan * s)));
+const L1 = .3, L2 = .27, X = V(1, 0, 0), TQ = new THREE.Quaternion(), IQ = new THREE.Quaternion(), MX = new THREE.Matrix4(), FAN = [1, -1].map(s => FING.map(F => new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), F.fan * s)));
 export class Arm {
   constructor(side, scene) {
     this.side = side; this.hand = buildHand(side); this.root = new THREE.Group(); scene.add(this.root); this.grip = new THREE.Group(); this.grip.add(this.hand.mesh); this.root.add(this.grip);
@@ -68,21 +68,28 @@ export class Arm {
     const fo = meshSDF((x, y, z) => { const w = Math.sin(z * 90) * .0016 + Math.sin(z * 47 + x * 30) * .0016; return smin(capsule(x, y, z, [0, 0, 0], [0, 0, -L2 + .035], .053, .036) + w, capsule(x, y, z, [0, 0, -L2 + .045], [0, 0, -L2 + .025], .041, .041), .008); }, [-.066, -.066, -L2 - .03], [.066, .066, .066], .009);
     this.up = new THREE.Mesh(up, cloth); this.fo = new THREE.Mesh(fo, cloth); this.root.add(this.up, this.fo);
     for (const o of [this.up, this.fo]) { o.frustumCulled = false; o.castShadow = true; }
-    this.pos = V(); this.quat = new THREE.Quaternion(); this.cur = { f: f4(.3, .3, .2), t: [.1, .1, .1] };
+    this.pos = V(); this.vel = V(); this.spin = V(); this.goal = new THREE.Quaternion(); this.fix = new THREE.Quaternion(); this.fv = [0, 1, 2, 3, 4].map(() => [0, 0, 0]); this.quat = new THREE.Quaternion(); this.cur = { f: f4(.3, .3, .2), t: [.1, .1, .1] };
   }
-  /** shoulder、target 為世界座標；伸手時肩膀跟著前傾，手肘朝外下方避免手腕反折 */
-  update(dt, shoulder, target, quat, pose, k = 14) {
-    this.pos.lerp(target, 1 - Math.exp(-k * dt)); this.quat.slerp(quat, 1 - Math.exp(-k * dt)); this.grip.position.copy(this.pos); this.grip.quaternion.copy(this.quat);
+  /** shoulder、target 為世界座標；yaw 是身體面向。位置和角度都用臨界阻尼：起步、轉向都是漸變，不會甩過頭 */
+  update(dt, shoulder, target, quat, pose, k = 14, yaw = 0) {
+    { const w = k * 1.35, x = this.pos.sub(target), t = x.clone().multiplyScalar(w).add(this.vel).multiplyScalar(dt), e = Math.exp(-w * dt); this.vel.addScaledVector(t, -w).multiplyScalar(e); x.add(t).multiplyScalar(e).add(target); }
+    { // 角度：走最短的方向；快到 180 度時維持原本的方向，不會中途反轉
+      const w = Math.min(22, k * 1.2); quat = this.goal.slerp(quat, 1 - Math.exp(-15 * dt)); const q = TQ.copy(this.quat).multiply(IQ.copy(quat).invert()), x = V(q.x, q.y, q.z), s = x.length(); let a = 2 * Math.atan2(s, q.w); if (a > Math.PI) a -= Math.PI * 2; if (s > 1e-6) x.multiplyScalar(a / s); if (Math.abs(a) > 2.6 && x.dot(this.spin) > 0 && this.spin.length() > 1) x.multiplyScalar(1 - Math.PI * 2 / Math.abs(a));
+      const t = x.clone().multiplyScalar(w).add(this.spin).multiplyScalar(dt), e = Math.exp(-w * dt); this.spin.addScaledVector(t, -w).multiplyScalar(e); x.add(t).multiplyScalar(e); const l = x.length(); this.quat.copy(quat); if (l > 1e-7) this.quat.premultiply(TQ.setFromAxisAngle(x.divideScalar(l), l)); this.quat.normalize();
+    }
+    this.grip.position.copy(this.pos); this.grip.quaternion.copy(this.quat);
     const w = V(0, 0, .035).applyQuaternion(this.quat).add(this.pos), s = shoulder.clone(), d = w.clone().sub(s), len = d.length(), max = (L1 + L2) * .985;
     if (len > max) s.addScaledVector(d.normalize(), len - max);
     d.copy(w).sub(s); const L = Math.max(d.length(), .06); d.normalize();
     const a = (L1 * L1 - L2 * L2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-    const pole = V(0, 0, 1).applyQuaternion(this.quat).multiplyScalar(.9).add(V(0, -.75, 0)); pole.addScaledVector(d, -pole.dot(d)).normalize();
-    const e = s.clone().addScaledVector(d, a).addScaledVector(pole, h);
-    const aim = (o, p, q) => { o.position.copy(p); o.quaternion.setFromUnitVectors(V(0, 0, -1), q.clone().sub(p).normalize()); };
-    aim(this.up, shoulder, e); this.up.scale.z = Math.max(1, shoulder.distanceTo(e) / L1); aim(this.fo, e, w); this.wristBend = V(0, 0, -1).applyQuaternion(this.quat).angleTo(w.clone().sub(e));
-    const c = this.cur, H = this.hand, q = 1 - Math.exp(-13 * dt);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { c.f[i][j] += (pose.f[i][j] - c.f[i][j]) * q; const b = H.fingers[i][j]; b.quaternion.setFromAxisAngle(X, -c.f[i][j]); if (!j) b.quaternion.premultiply(FAN[this.side > 0 ? 0 : 1][i]); }
-    for (let j = 0; j < 3; j++) { c.t[j] += (pose.t[j] - c.t[j]) * q; H.thumb[j].quaternion.copy(H.thumb[j].userData.q0).multiply(TQ.setFromAxisAngle(H.axis, c.t[j])); }
+    // 手肘固定朝身體外側下方，手掌只能把它稍微帶偏，所以不會翻面
+    const pole = V(this.side * .75, -.75, .3).applyAxisAngle(V(0, 1, 0), yaw); pole.addScaledVector(d, -pole.dot(d)).normalize(); const hz = V(0, 0, 1).applyQuaternion(this.quat); hz.addScaledVector(d, -hz.dot(d)); pole.addScaledVector(hz, .62).normalize();
+    const e = s.clone().addScaledVector(d, a).addScaledVector(pole, h), top = V(0, 1, 0).applyQuaternion(this.quat);
+    const aim = (o, p, q, up) => { o.position.copy(p); const z = p.clone().sub(q).normalize(), x = up.clone().cross(z).normalize(); o.quaternion.setFromRotationMatrix(MX.makeBasis(x, z.clone().cross(x), z)); };
+    aim(this.up, shoulder, e, pole); this.up.scale.z = Math.max(1, shoulder.distanceTo(e) / L1); const f = w.clone().sub(e).normalize(); top.addScaledVector(f, -top.dot(f)); aim(this.fo, e, w, pole.clone().addScaledVector(f, -pole.dot(f)).normalize().addScaledVector(top, .5)); { // 手腕最多彎到約 75 度，超過的部分讓手掌順著前臂
+      const n = V(0, 0, -1).applyQuaternion(this.quat), b = n.angleTo(f), m = b < 1.05 ? b : 1.05 + .27 * (1 - Math.exp(-(b - 1.05) / .27)); TQ.identity(); if (b - m > 1e-4) TQ.setFromAxisAngle(n.clone().cross(f).normalize(), b - m); this.fix.slerp(TQ, 1 - Math.exp(-16 * dt)); this.grip.quaternion.premultiply(this.fix); this.wristBend = n.applyQuaternion(this.fix).angleTo(f); } // 前臂分擔一部分手腕的旋轉
+    const c = this.cur, H = this.hand, W = 20, E = Math.exp(-W * dt), to = (arr, v, j, g) => { const x = arr[j] - g, t = (v[j] + W * x) * dt; v[j] = (v[j] - W * t) * E; arr[j] = g + (x + t) * E; };
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { to(c.f[i], this.fv[i], j, pose.f[i][j]); const b = H.fingers[i][j]; b.quaternion.setFromAxisAngle(X, -c.f[i][j]); if (!j) b.quaternion.premultiply(FAN[this.side > 0 ? 0 : 1][i]); }
+    for (let j = 0; j < 3; j++) { to(c.t, this.fv[4], j, pose.t[j]); H.thumb[j].quaternion.copy(H.thumb[j].userData.q0).multiply(TQ.setFromAxisAngle(H.axis, c.t[j])); }
   }
 }

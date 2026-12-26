@@ -4,7 +4,8 @@ import * as CANNON from 'cannon-es';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TOPS, TOP_KEYS, Heap, grainGeo } from './toppings.js';
-import { mat, iceMat, mesh, rbox, lathe, lumpy, V, FLAVOR, models, clamp, damp, rnd } from './kit.js';
+import { swirl, nozzleTip } from './rope.js';
+import { mat, iceMat, softMat, mesh, rbox, lathe, lumpy, V, FLAVOR, models, clamp, damp, rnd } from './kit.js';
 export const TOP = .9, ROOM = { x0: -10, x1: 10, z0: -10.9, z1: 3.1, h: 4.6 };
 /** ㄇ字形櫃檯：開口朝玩家背後（+Z）。ix/ox 是左右兩段的內外緣，iz/oz 是正前方那段的內外緣，lz/rz 是左、右段的末端 */
 export const BAR = { ix: 2.1, ox: 2.82, iz: -1.2, oz: -1.92, lz: .85, rz: .3 };
@@ -69,11 +70,8 @@ export function makeBall(f) {
   ballGeo ||= [1, 2, 3].map(s => { const g = new THREE.SphereGeometry(1, 34, 24), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), sk = Math.exp(-Math.pow((y + .52) / .2, 2)) * (.075 + .055 * Math.sin(a * 7 + s) + .03 * Math.sin(a * 13 + s * 2)), k = 1 + sk + .022 * Math.sin(x * 9 + s) * Math.sin(y * 8 + s) * Math.sin(z * 9) + .012 * Math.sin(y * 26 + a * 2); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); const n = g.attributes.normal; for (let r = 0; r <= 24; r++) { const a = r * 35, b = a + 34; n.setXYZ(b, n.getX(a), n.getY(a), n.getZ(a)); } return g; });
   return mesh(ballGeo[Math.floor(rnd() * 3)], iceMat(f));
 }
-let swirlGeo; /** 對話框用的小霜淇淋 */
-export function makeSwirl() {
-  if (!swirlGeo) { const pts = []; for (let i = 0; i <= 90; i++) { const t = i / 90, r = .042 * (1 - t) + .002, a = t * 6.283 * 3.6; pts.push(V(Math.cos(a) * r, t * .1, Math.sin(a) * r)); } const cv = new THREE.CatmullRomCurve3(pts); swirlGeo = new THREE.TubeGeometry(cv, 130, .021, 9); const p = swirlGeo.attributes.position; for (let i = 0; i <= 130; i++) { const c = cv.getPointAt(i / 130), k = Math.min(1, (130 - i) / 26 + .12); for (let j = 0; j <= 9; j++) { const n = i * 10 + j; p.setXYZ(n, c.x + (p.getX(n) - c.x) * k, c.y + (p.getY(n) - c.y) * k, c.z + (p.getZ(n) - c.z) * k); } } swirlGeo.computeVertexNormals(); }
-  return mesh(swirlGeo, iceMat('soft'));
-}
+let sw; /** 小份霜淇淋（點單圖、奶昔杯裡）：原點在底部；userData.h 是高度 */
+export function makeSwirl() { sw ||= swirl(); const m = mesh(sw.g, softMat()); m.userData.h = sw.h; return m; }
 const COIN = { 50: [.0165, 0xc9a94f], 10: [.0148, 0xb9bcbd], 5: [.0125, 0xa9adb0] }; let billMat;
 export function makeMoney(v) {
   const m = v === 100 ? model('bill_100', .75) : model('coin_' + v, .56); if (m) return G(m);
@@ -114,7 +112,7 @@ export function buildWorld(scene) {
   const sb = (hx, hy, hz, x, y, z, ry = 0) => { const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)) }); b.position.set(x, y, z); b.quaternion.setFromEuler(0, ry, 0); pw.addBody(b); };
   sb(12, .5, 9, 0, -.5, zc); sb(12, 3, .5, 0, 3, z0 - .5); sb(12, 3, .5, 0, 3, z1 + .5); sb(.5, 3, 9, x0 - .5, 3, zc); sb(.5, 3, 9, x1 + .5, 3, zc);
   const B = BAR; W.rects.push([-B.ox, B.ox, B.oz, B.iz], [-B.ox, -B.ix, B.oz, B.lz], [B.ix, B.ox, B.oz, B.rz]); for (const [a, b, c, d] of W.rects) sb((b - a) / 2, TOP / 2, (d - c) / 2, (a + b) / 2, TOP / 2, (c + d) / 2);
-  W.onBar = (x, z, m = 0) => W.rects.some(q => x > q[0] - m && x < q[1] + m && z > q[2] - m && z < q[3] + m);
+  W.onDesk = (x, z) => W.onBar(x, z) || W.walls.some(q => q[1] > 5 && x > q[0] && x < q[1] && z > q[2] && z < q[3]); W.onBar = (x, z, m = 0) => W.rects.some(q => x > q[0] - m && x < q[1] + m && z > q[2] - m && z < q[3] + m);
   /** 把半徑 r 的圓推出櫃檯 */
   W.push = (p, r) => { for (const [a, b, c, d] of [...W.rects, ...W.walls]) { const x = clamp(p.x, a, b), z = clamp(p.z, c, d), dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l >= r) continue; if (l > 1e-5) { p.x = x + dx / l * r; p.z = z + dz / l * r; } else { const e = [p.x - a, b - p.x, p.z - c, d - p.z], m = e.indexOf(Math.min(...e)); if (m === 0) p.x = a - r; else if (m === 1) p.x = b + r; else if (m === 2) p.z = c - r; else p.z = d + r; } } };
   const solid = (w, hh, d, x, y, z, ry = 0, tag = 'wall') => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d)); m.position.set(x, y, z); m.rotation.y = ry; m.updateMatrixWorld(true); m.userData.tag = tag; W.solids.push(m); return m; };
@@ -167,9 +165,10 @@ export function buildWorld(scene) {
     g.add(mesh(rbox(.34, .035, .3, .012), met, 0, .017, -.17), mesh(lathe([[.001, 0], [.12, 0], [.135, .03], [.128, .032], [.115, .012], [.001, .012]], 30), met, 0, 0, .15)); for (let i = -3; i < 4; i++) g.add(mesh(rbox(.008, .006, .2 - Math.abs(i) * .015), met, i * .03, .027, .15));
     const secs = [.062, .05, .038].map((r, i) => { const m = mesh(new THREE.CylinderGeometry(r, r, 1, 20), i % 2 ? mat('metal', 0xa4aaad) : met, 0, .52, -.23), c = mesh(new THREE.TorusGeometry(r, .009, 8, 22).rotateX(Math.PI / 2), acc, 0, 1.02, -.23); g.add(m, c); return [m, c]; });
     const head = new THREE.Group(), lever = new THREE.Group(), em = makeSwirl(); g.add(head); head.add(mesh(rbox(.32, .5, .3, .05), bodyM, 0, .77, -.03), mesh(rbox(.335, .07, .315, .03), acc, 0, 1.0, -.03), mesh(rbox(.1, .1, .12, .03), met, 0, .87, -.2), mesh(rbox(.18, .15, .1, .03), met, 0, .6, .125), mesh(lathe([[.05, .1], [.046, .03], [.03, .012], [.024, 0], [.019, 0], [.021, .02]], 24), met, 0, .4, .15), mesh(rbox(.24, .15, .012, .01), acc, 0, .85, .122), lever, em);
-    lever.position.set(0, .66, .17); lever.add(mesh(new THREE.CylinderGeometry(.008, .008, .12, 10), met, 0, .05, .02), mesh(new THREE.SphereGeometry(.024, 14, 10), mat('clay', 0xa56a5e), 0, .12, .02)); em.scale.set(.85, .85, .3); em.position.set(0, .8, .13); em.material = mat('clay', 0xe8dfcb); for (const x of [-.06, .06]) head.add(mesh(new THREE.SphereGeometry(.011, 10, 8), mat('clay', 0x4c4038), x, .7, .121));
+    lever.position.set(0, .66, .17); lever.add(mesh(new THREE.CylinderGeometry(.008, .008, .12, 10), met, 0, .05, .02), mesh(new THREE.SphereGeometry(.024, 14, 10), mat('clay', 0xa56a5e), 0, .12, .02)); em.scale.set(.85, .85, .3); em.position.set(0, .78, .13); for (const x of [-.06, .06]) head.add(mesh(new THREE.SphereGeometry(.011, 10, 8), mat('clay', 0x4c4038), x, .7, .121));
     g.updateMatrixWorld(true); const nz = V(0, 0, .15).applyMatrix4(g.matrixWorld), so = solid(.32, .5, .34, p.x, TOP + .77, p.z, g.rotation.y);
     W.machine = { g, head, lever, max: 1.7, lift: 0, want: 0, on: false, nozzle: V(nz.x, TOP + .4, nz.z), update(dt) { this.lift = damp(this.lift, clamp(this.want, 0, this.max), this.want > this.lift ? 7 : 1.1, dt); const l = this.lift; head.position.y = l; for (let i = 1; i < 3; i++) { secs[i][0].position.y = .52 + l * i / 2; secs[i][1].position.y = 1.02 + l * i / 2; } this.nozzle.y = TOP + .4 + l; lever.rotation.x = damp(lever.rotation.x, this.on ? .75 : 0, 12, dt); so.position.y = TOP + .77 + l; so.updateMatrixWorld(true); } }; }
+  { const M = W.machine, t = nozzleTip(), tip = new THREE.Group(); tip.add(mesh(t.g, met), mesh(t.hole, mat('clay', 0x4a443c, { side: THREE.DoubleSide }))); M.g.updateMatrixWorld(true); tip.position.copy(M.head.worldToLocal(M.nozzle.clone())).y += .017; M.head.add(tip); } // 五角星形花嘴
   /* 奶昔機：cup 是杯子站的位置，spin 是攪拌棒 */
   { const p = at('shake'), g = new THREE.Group(); g.position.set(p.x, TOP, p.z); g.rotation.y = Math.atan2(-p.x, -p.z); scene.add(g); let spin, cy = .03, cz = .1; const m = model('shake_machine');
     if (m) { g.add(m); g.updateMatrixWorld(true); spin = m.getObjectByName('spindle'); const a = m.getObjectByName('cup_anchor'); if (a) { const q = g.worldToLocal(a.getWorldPosition(V())); cy = q.y; cz = q.z; } }
