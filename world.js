@@ -42,7 +42,7 @@ export function makeCup() {
 }
 let bowlGeo; /** 刨冰紙碗：寬口 */
 export function makeBowl() { const m = model('bowl'); if (m) return G(m); bowlGeo ||= [lathe([[.001, 0], [.058, 0], [.0605, .005], [.095, BOWL.h - .005], [.0985, BOWL.h - .002], [.097, BOWL.h], [.0927, BOWL.h - .004], [.0555, .011], [.001, .01]], 34), lathe([[.0735, .045], [.0745, .046], [.0885, .09], [.0875, .091]], 34)]; return G(mesh(bowlGeo[0], mat('clay', 0xf0ebe0)), mesh(bowlGeo[1], mat('clay', 0x8fc4b4))); }
-let snowGeo; const snowMat = new THREE.MeshStandardMaterial({ color: 0xf6fcff, roughness: .38, emissive: 0x24343c, side: THREE.DoubleSide });
+let snowGeo; const snowMat = new THREE.MeshStandardMaterial({ color: 0xdbe9f0, roughness: .45, emissive: 0x0c1418, side: THREE.DoubleSide });
 /** 一坨刨冰：半徑 1 的雪堆（下半部較扁），表面有一片一片的冰屑；用縮放決定寬和高 */
 export function makeSnow() {
   snowGeo ||= [1, 2].map(s => {
@@ -139,13 +139,13 @@ export function buildWorld(scene) {
   solid(24, 1, 18, 0, -.5, zc, 0, 'floor'); solid(24, 1, 18, 0, h + .5, zc); solid(24, 6, 1, 0, 2, z0 - .5); solid(24, 6, 1, 0, 2, z1 + .5); solid(1, 6, 18, x0 - .5, 2, zc); solid(1, 6, 18, x1 + .5, 2, zc);
 
   /* 房間 */
-  const deepM = mat('clay', C.navy, glossy), woodM = mat('clay', C.wood, { roughness: .55 }), wallM = mat('clay', C.wall), mistM = mat('clay', C.mist), blueM = mat('clay', C.blue, glossy), trim = mat('clay', C.white, glossy), cocoa = mat('clay', C.cocoa, { roughness: .5 }), wallD = dots('#e6d2ab', '#c3cbc4', '#f0e2c4'), DW = .62, DH = 1.72;
+  const deepM = mat('clay', C.navy, glossy), woodM = mat('clay', C.wood, { roughness: .55 }), flat = { map: null, normalScale: new THREE.Vector2(.45, .45) }, wallM = mat('clay', C.wall, flat), mistM = mat('clay', C.mist, flat), blueM = mat('clay', C.blue, glossy), trim = mat('clay', C.white, glossy), cocoa = mat('clay', C.cocoa, { roughness: .5 }), wallD = dots('#e6d2ab', '#c3cbc4', '#f0e2c4'), DW = .62, DH = 1.72;
   { const g = new THREE.PlaneGeometry(20, 14).rotateX(-Math.PI / 2), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2); st.add(mesh(g, checker(), 0, 0, zc)); } // 大格亮面磚
   const uvw = (g, s = .5) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) + p.getZ(i)) * s, p.getY(i) * s); return g; };
-  { const s = new THREE.Shape(); s.moveTo(x0, 0); s.lineTo(-DW, 0); s.lineTo(-DW, DH); s.absarc(0, DH, DW, Math.PI, 0, true); s.lineTo(DW, 0); s.lineTo(x1, 0); s.lineTo(x1, h); s.lineTo(x0, h); st.add(mesh(uvw(new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: false, curveSegments: 14 })), wallM, 0, 0, z0 - .2)); }
+  { const s = new THREE.Shape(); s.moveTo(x0, 0); s.lineTo(-DW, 0); s.lineTo(-DW, DH); s.absarc(0, DH, DW, Math.PI, 0, true); s.lineTo(DW, 0); s.lineTo(x1, 0); s.lineTo(x1, h); s.lineTo(x0, h); st.add(mesh(uvw(new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: false, curveSegments: 14 }), 1.3), wallM, 0, 0, z0 - .2)); }
   const IX = 4.4; // 後牆從這裡往右是刨冰店：換成藍色系
-  for (const [a, b, m] of [[x0, IX, wallM], [IX, x1, mistM]]) st.add(mesh(uvw(new THREE.BoxGeometry(b - a, h, .2).translate((a + b) / 2, 0, 0)), m, 0, h / 2, z1 + .1));
-  st.add(mesh(uvw(new THREE.BoxGeometry(.2, h, 14)), wallD, x0 - .1, h / 2, zc), mesh(uvw(new THREE.BoxGeometry(.2, h, 14)), wallM, x1 + .1, h / 2, zc));
+  for (const [a, b, m] of [[x0, IX, wallM], [IX, x1, mistM]]) st.add(mesh(uvw(new THREE.BoxGeometry(b - a, h, .2).translate((a + b) / 2, 0, 0), 1.3), m, 0, h / 2, z1 + .1));
+  st.add(mesh(uvw(new THREE.BoxGeometry(.2, h, 14)), wallD, x0 - .1, h / 2, zc), mesh(uvw(new THREE.BoxGeometry(.2, h, 14), 1.3), wallM, x1 + .1, h / 2, zc));
   st.add(mesh(new THREE.BoxGeometry(20, .1, 14), mat('clay', 0xfbf3e2, { emissive: 0x8f8672 }), 0, h + .05, zc)); [-11, -8.6, -6.2, -3.8, -1.4, .8].forEach((z, i) => box(20, .2, .2, woodM, 0, h - .1, z, .06));
   // 腰板：上下白邊夾著亮面色板；牆頂一圈粉紅白相間的圓弧掛簾
   const wains = (w, x, z, ry, m) => { const g = new THREE.Group(); g.add(mesh(rbox(w, .84, .04, .01), m, 0, .54, 0), mesh(rbox(w, .12, .06, .012), cocoa, 0, .06, 0), mesh(rbox(w, .09, .09, .03), trim, 0, 1, .01)); g.position.set(x, 0, z); g.rotation.y = ry; st.add(g); }, sw = 10 - DW - .1, sx = (10 + DW + .1) / 2;
@@ -240,7 +240,7 @@ export function buildWorld(scene) {
   const TB = [[-3.2, -10.1], [-6.4, -9.2], [-3.6, -6.4], [-6.7, -5.3], [3.2, -10.1], [6.4, -9.3], [3.7, -6.5], [7.2, -5.7]], SEATS = 3, TH = .64, CH = .36;
   const chrome = mat('metal', 0xdfe6ea, { roughness: .28 }), cyl = (a, b, hh, y, m) => mesh(new THREE.CylinderGeometry(a, b, hh, 18), m, 0, y, 0), paint = mat('clay', 0xffffff, glossy);
   const many = { // 白色圓桌配彩色圓凳：上色的那一件（l[0]）每一張顏色不同
-    table: new Many(scene, G(mesh(lathe([[.001, TH - .045], [.385, TH - .045], [.42, TH - .034], [.422, TH - .014], [.405, TH - .008]], 40), paint), mesh(lathe([[.41, TH - .012], [.404, TH - .001], [.39, TH], [.001, TH]], 40), trim), mesh(mergeGeometries([cyl(.036, .036, TH - .05, TH / 2, chrome), mesh(lathe([[.001, 0], [.27, 0], [.27, .012], [.12, .034], [.045, .07], [.036, .1]], 28), chrome)].map(o => o.geometry.toNonIndexed().translate(0, o.position.y, 0))), chrome)), TB.length),
+    table: new Many(scene, G(mesh(lathe([[.001, TH - .045], [.385, TH - .045], [.42, TH - .034], [.422, TH - .014], [.405, TH - .008]], 40), paint), mesh((() => { const g = lathe([[.41, TH - .012], [.404, TH - .001], [.39, TH], [.001, TH]], 40), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 1.6, p.getZ(i) * 1.6); return g; })(), mat('clay', 0xdfd3ba, { roughness: .5, normalScale: new THREE.Vector2(1.6, 1.6) })), mesh(mergeGeometries([cyl(.036, .036, TH - .05, TH / 2, chrome), mesh(lathe([[.001, 0], [.27, 0], [.27, .012], [.12, .034], [.045, .07], [.036, .1]], 28), chrome)].map(o => o.geometry.toNonIndexed().translate(0, o.position.y, 0))), chrome)), TB.length),
     chair: new Many(scene, G(mesh(lathe([[.001, CH - .085], [.15, CH - .085], [.186, CH - .07], [.196, CH - .04], [.184, CH - .01], [.14, CH], [.001, CH + .003]], 26), paint), mesh(mergeGeometries([cyl(.032, .032, CH - .08, (CH - .06) / 2, chrome), mesh(lathe([[.001, 0], [.165, 0], [.165, .012], [.08, .03], [.032, .06]], 24), chrome), mesh(new THREE.TorusGeometry(.19, .009, 6, 26).rotateX(Math.PI / 2).translate(0, CH - .082, 0), chrome)].map(o => o.geometry.toNonIndexed().translate(0, o.position.y, 0))), chrome)), TB.length * SEATS) }, cnt = { table: 0, chair: 0 };
   { const c = new THREE.Color(), l = [C.navy, C.blue]; for (let i = 0; i < TB.length; i++) many.table.l[0].setColorAt(i, c.set(l[i % 2])); for (let i = 0; i < TB.length * SEATS; i++) many.chair.l[0].setColorAt(i, c.set([C.blue, C.brass, C.navy][(i + (i / SEATS | 0)) % 3])); }
   const furn = (kind, x, z, ry, table) => {
