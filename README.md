@@ -361,4 +361,4 @@
   - 另外加了衝刺風線、解鎖慶祝、挖冰碎屑、灑配料亮光、拖地亮晶晶。
   - 多人時，每個人都看得到別人和客人的特效。
   - 新增 `sparks.js`、`tests/fx.mjs`（`node tests/fx.mjs a`，a～c）、`tests/fx_pics.mjs`、`tests/fx_video.mjs`。
-  - 連結確認：上線後補。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
