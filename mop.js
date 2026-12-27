@@ -55,7 +55,7 @@ export class Mop {
   inHand(o) { const h = this.game.hold && this.game.hold.root; for (; o; o = o.parent) if (o === h || o.userData.held) return true; return false; }
   /** 擦掉 p 附近的；回傳幾樣 */
   wipe(p, dir) {
-    const { X, game: G } = this, S = G.slip, l = []; this.each(p, MOP.r, (k, o) => l.push([k, o])); for (const [k, o] of l) if (k === 'sp') { o.fade = MOP.fade; o.slide = 0; } else if (k === 'loose') { o.fade = MOP.fade; if (dir) { o.b.wakeUp(); o.b.velocity.set(dir.x * 1.4 + rr(-.3, .3), .5, dir.z * 1.4 + rr(-.3, .3)); } } else if (k === 'peel') o.end = .3; else X.crumbs().drop(o);
+    const { X, game: G } = this, S = G.slip, l = []; this.each(p, MOP.r, (k, o) => l.push([k, o])); if (l.length) G.spark.clean(p); for (const [k, o] of l) if (k === 'sp') { o.fade = MOP.fade; o.slide = 0; } else if (k === 'loose') { o.fade = MOP.fade; if (dir) { o.b.wakeUp(); o.b.velocity.set(dir.x * 1.4 + rr(-.3, .3), .5, dir.z * 1.4 + rr(-.3, .3)); } } else if (k === 'peel') o.end = .3; else X.crumbs().drop(o);
     if (p.y < .3) for (const h of S.pools.slice()) if (Math.hypot(h.p.x - p.x, h.p.z - p.z) < MOP.r + .1) { S.remove(h); l.push(0); } return l.length;
   }
   /** 離 p 最近的一樣 */
