@@ -146,7 +146,7 @@ export class Furniture {
   /* ---------- 動作：手怎麼動 ---------- */
   *lifting(F) {
     const G = this.game, { rh, lh, wait, ORI, POSE, hint } = this.K, T = F.kind === 'table', side = V(1, 0, 0).applyAxisAngle(UP, G.yaw), p = F.g.position.clone(); yield* wait(.14, () => { const a = s => p.clone().addScaledVector(side, s * F.R * .8).setY(Math.max(.75, p.y)); rh(T ? a(1) : p.clone().setY(Math.max(.75, p.y)), ORI.hold, POSE.open, 20, G.yaw); if (T) lh(a(-1), ORI.hold, POSE.open, 20, G.yaw); });
-    if (F.held || F.to || F.line || this.busy(F) || G.hold || G.purse) return; if (G.co) { if (!(yield* this.K.ask('furn', { a: 'lift', i: this.L.indexOf(F) })) || G.lug !== F) return; } else this.lift(F); sfx.take(); buzz(12); if (!this.told) { this.told = true; hint('按「放下」擺好，按「砸」丟出去', 2.4); } yield* wait(.16);
+    if (F.held || F.to || F.line || this.busy(F) || G.hold || G.purse) return; if (G.co) { if (!(yield* this.K.ask('furn', { a: 'lift', i: this.L.indexOf(F) })) || G.lug !== F) return; } else this.lift(F); sfx.take(); buzz(12); if (!this.told) { this.told = true; hint('按「放下」擺好，按「丟」丟出去', 2.4); } yield* wait(.16);
   }
   *putting() { const F = this.game.lug, s = this.at; if (!F || !s || !s.ok || !this.fits(F, s.p)) return; const yaw = Math.atan2(Math.sin(this.game.yaw), Math.cos(this.game.yaw)); if (this.game.co) { if (!(yield* this.K.ask('furn', { a: 'put', i: this.L.indexOf(F), p: [s.p.x, 0, s.p.z], yaw }))) return; } else this.drop(F, s.p, yaw); yield* this.K.wait(.12); }
   *throwing(power) {

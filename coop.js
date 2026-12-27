@@ -22,7 +22,7 @@ export const RULES = {
   op: { id: ID, k: ['one', ...BOX, 'ball', 'top', 'ice', 'soft', 'blend'], f: ['opt', ['one', ...FL, 'soft', ...ALL]], v: ['opt', F(0, 200)] },
   rope: { id: ID, a: I(0, LIMIT.soft), s: ['str', 1800], t: I(-1, LIMIT.soft + 200) },
   use: { m: ['one', 'soft', 'shake', 'ice'], on: ['bool'] }, cash: { n: I(0, 2), id: ['opt', ID] }, bank: { n: I(0, 1), id: ID }, coin: { u: ID },
-  give: { npc: I(1, 255), id: ID }, rob: { npc: I(1, 255), id: ID }, loot: { npc: I(1, 255) }, steal: { to: P6, id: ID }, pass: { to: P6, id: ID }, toss: { id: ID, p: ['list', F(-15, 15), 3], o: ['opt', ['list', F(-15, 15), 3]], v: ['list', F(-60, 60), 3], power: F(0, 1) },
+  give: { npc: I(1, 255), id: ID }, rob: { npc: I(1, 255), id: ID }, loot: { npc: I(1, 255) }, shoo: { npc: I(1, 255) }, steal: { to: P6, id: ID }, pass: { to: P6, id: ID }, toss: { id: ID, p: ['list', F(-15, 15), 3], o: ['opt', ['list', F(-15, 15), 3]], v: ['list', F(-60, 60), 3], power: F(0, 1) },
   mop: { a: ['one', 'take', 'back', 'wipe', 'throw'], p: ['opt', ['list', F(-15, 15), 3]], v: ['opt', ['list', F(-60, 60), 3]] },
   tool: TOOL, furn: MOVE, shelf: { i: I(0, 71), id: ID }, unshelf: { i: I(0, 71), id: ID },
   trash: { id: ID }, wash: { id: ID }, back: { id: ID }, hands: {}, enter: { c: I(0, MAX), n: I(0, 1e9), w: I(1, 4294967295) }, mine: { c: I(0, MAX), n: I(0, 1e9), w: I(1, 4294967295) }, got: { n: I(0, 1e9) },
@@ -231,6 +231,8 @@ export class Coop {
     const c = this.npc(npc), it = this.L.items.get(id), g = this.K.game; if (!c || c.state !== 'wait' || c.dead || !it || it.at !== 'h' + from) return { no: 'gone' }; if (this.far(from, c.pos, this.K.CFG.give)) return { no: 'far' }; if (c.refuse) { c.refuse(); return { ok: 1 }; } const h = this.viewOf(id); if (!h.edible) return { no: 'gone' }; if (h.soft) h.soft.soft.freeze(); this.free(from); const m = h.made(), a = this.K.score(c.order, m), v = this.K.price(c.order, m, a, g.all ? 1e9 : g.rich()); this.L.move('h' + from, 'c' + npc, id); this.drop(id); this.put(id, 'c' + npc); c.receive(h, a, v); g.lastSale = { acc: a, pay: v, order: c.order, made: m, verdict: this.K.verdict(a), by: from }; this.tell('sold', { npc, id, acc: a }); return { ok: 1 };
   }
   do_rob({ npc, id }, from) { const c = this.npc(npc), it = this.L.items.get(id), b = this.body(from); if (!c || !c.carry || c.dead || !it || it.at !== 'c' + npc || !CARRY.includes(c.state)) return { no: 'gone' }; if (this.L.in('h' + from) || this.L.in('p' + from)) return { no: 'full' }; if (this.far(from, c.pos)) return { no: 'far' }; this.L.move('c' + npc, 'h' + from, id); c.robbed(b); const d = { id, to: 'h' + from, why: 'rob', by: from }; this.tell('own', d); this.on_own(d); return { ok: 1 }; }
+  /** 趕走亂點餐的客人；別人剛趕走就當作成功，不算第二次 */
+  do_shoo({ npc }, from) { const c = this.npc(npc); if (!c || !c.shoo || c.dead || c.state !== 'wait') return { ok: 1, late: 1 }; if (this.far(from, c.pos, this.K.CFG.give)) return { no: 'far' }; c.shoo(); return { ok: 1 }; }
   /** 把劫匪手上的錢搶回來 */
   do_loot({ npc }, from) { const c = this.npc(npc); if (!c || !(c.loot > 0) || c.dead) return { no: 'gone' }; if (this.L.in('h' + from)) return { no: 'full' }; if (this.far(from, c.pos, this.K.CFG.give)) return { no: 'far' }; return this.purse(from, c.snatched(this.body(from))); }
   /** 搶、遞共用的檢查 */
