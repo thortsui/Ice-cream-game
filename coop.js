@@ -188,7 +188,7 @@ export class Coop {
   do_new({ k, f, v = 0 }, from) {
     const { W, CFG, game } = this.K, at = 'h' + from; if (this.L.in(at)) return { no: 'full' }; let p; if (this.slow(from, 'new', 1, 8, 16)) return { no: 'busy' };
     if (k === 'ball') { const t = W.tubs.find(t => t.f === f); if (!t || !(v >= .04)) return { no: 'bad' }; if (!game.open(f)) return { no: 'lock' }; if (this.far(from, t.pos)) return { no: 'far' }; p = { k: 's', i: [['ball', f, r4(Math.min(v, CFG.ballHand))]] }; }
-    else if (k === 'top') { const t = W.tops.find(t => t.k === f); if (!t) return { no: 'bad' }; if (!game.open(t.shop)) return { no: 'lock' }; if (this.far(from, t.pos)) return { no: 'far' }; p = { k: 's', i: [['top', { [f]: TOPS[f].liquid ? 4 : TOPS[f].pinch * 3 }]] }; }
+    else if (k === 'top') { const t = W.tops.find(t => t.k === f); if (!t) return { no: 'bad' }; if (!game.open(t.lock)) return { no: 'lock' }; if (this.far(from, t.pos)) return { no: 'far' }; p = { k: 's', i: [['top', { [f]: TOPS[f].liquid ? 4 : TOPS[f].pinch * 3 }]] }; }
     else if (k === 'ice') { if (!this.busy.ice || this.busy.ice.id !== from) return { no: 'busy' }; p = { k: 's', i: [['ice', 0]] }; }
     else { if (this.shut(k)) return { no: 'lock' }; if (this.far(from, this.spot0(k))) return { no: 'far' }; p = k === 'shake' ? { k: 'x', mix: [], old: {}, gone: [], lay: [], prog: 0, stir: false } : { k: 's', i: [[k]] }; }
     const it = this.L.add(at), d = { id: it.id, to: at, p }; this.tell('new', d); this.on_new(d); return { id: it.id };
@@ -197,7 +197,7 @@ export class Coop {
   gotOp({ id, k, f, v = 0 }, from) {
     const it = this.L.items.get(id); if (!it || it.at !== 'h' + from) return; const s = this.viewOf(id), { W, CFG, game } = this.K, sh = s instanceof this.K.Shake, use = m => this.busy[m] && this.busy[m].id === from; let ok = sh || s.items.length < LIMIT.items;
     if (k === 'ball') { if (f === 'soft') ok &&= sh && use('soft') && !this.slow(from, 'soft', v, 1, 2.5); else { const t = W.tubs.find(t => t.f === f); ok &&= !!t && game.open(f) && !this.far(from, t.pos) && v > .02 && v <= (sh ? CFG.ballSpoon / .065 : CFG.ballSpoon) + .001 && !this.slow(from, 'add', 1, 3, 6); } }
-    else if (k === 'top') { const t = W.tops.find(t => t.k === f); ok &&= !!t && game.open(t.shop) && !this.far(from, t.pos) && v <= TOPS[f].pinch * 3.5 + 4 && Object.values(s.tops).reduce((a, b) => a + b, 0) < LIMIT.grains && !this.slow(from, 'add', 1, 4, 8); }
+    else if (k === 'top') { const t = W.tops.find(t => t.k === f); ok &&= !!t && game.open(t.lock) && !this.far(from, t.pos) && v <= TOPS[f].pinch * 3.5 + 4 && Object.values(s.tops).reduce((a, b) => a + b, 0) < LIMIT.grains && !this.slow(from, 'add', 1, 4, 8); }
     else if (k === 'ice') ok &&= use('ice') && !this.slow(from, 'ice', v, CFG.shave * 1.3 * (sh ? 2 : 1), 1.4); else if (k === 'blend') ok &&= sh && use('shake') && !this.slow(from, 'blend', v, 1.3, 2.5); else if (k === 'soft') ok &&= !sh && use('soft'); else ok &&= !this.shut(k) && !this.far(from, this.spot0(k)) && !this.slow(from, 'add', 1, 3, 6);
     if (!ok) { this.room.send('item', { id, p: this.pack(s) }, from); this.bads = (this.bads || 0) + 1; return; } this.apply(s, k, f, v); if (k === 'ice') W.shaver.left = Math.max(.1, W.shaver.left - v / (sh ? 2 : 1) / CFG.block * .9); this.tell('op', { id, k, f, v }, from);
   }

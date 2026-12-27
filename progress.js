@@ -1,8 +1,11 @@
 // 進度：解鎖門檻、售價、存檔（不依賴 3D，數值都在這裡調）
 /* ---------- 解鎖（看收銀機總額，到了就開，不扣錢） ---------- */
+/** 每種配料各自開放。tops 就是第一種配料（彩虹米），ice 是刨冰店和第一種刨冰配料（紅豆），其他用配料自己的代號；照金額由小到大排，動畫照這個順序播 */
+const FIRST = { rainbow: 'tops', redbean: 'ice' }; export const lockOf = k => FIRST[k] || k;
 export const LOCKS = {
   soft: { name: '霜淇淋機', at: 10 }, choc: { name: '巧克力口味', at: 10 }, straw: { name: '草莓口味', at: 10 },
-  tops: { name: '配料', at: 50 }, shake: { name: '奶昔機', at: 100 }, left: { name: '自助貨架', at: 1000 }, ice: { name: '刨冰店', at: 2000 },
+  tops: { name: '彩虹米', at: 50 }, shake: { name: '奶昔機', at: 100 }, sugar: { name: '脆片', at: 200 }, choco: { name: '巧克力豆', at: 400 }, jam: { name: '草莓果醬', at: 700 }, left: { name: '自助貨架', at: 1000 }, cookie: { name: '餅乾碎', at: 1000 }, nut: { name: '堅果碎', at: 1400 }, marsh: { name: '棉花糖', at: 1800 },
+  ice: { name: '刨冰店', at: 2000 }, taro: { name: '芋頭', at: 2250 }, boba: { name: '粉圓', at: 2500 }, mungbean: { name: '綠豆', at: 2800 }, grassjelly: { name: '仙草', at: 3100 }, nata: { name: '椰果', at: 3400 }, longan: { name: '桂圓', at: 3700 }, tangyuan: { name: '湯圓', at: 4000 },
 };
 /* ---------- 售價倍率：[收銀機總額到多少, 倍率]；全部解鎖後是原價（一球 85 元） ---------- */
 export const RATE = [[0, 5 / 85], [10, .08], [50, .13], [100, .3], [300, .5], [1000, .75], [2000, 1]];

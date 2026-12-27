@@ -31,15 +31,20 @@ export class Locks {
   paint(l, dark) {
     if (l.dark === dark) return; l.dark = dark; if (dark && !l.sil) l.sil = silMat();
     l.z.g.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (dark) { u.lit = o.material; u.vis = o.visible; if (u.fine) o.visible = false; else if (u.label) { u.dim ||= (() => { const m = o.material.clone(); m.color.setScalar(.3); m.emissiveIntensity = .05; return m; })(); o.material = u.dim; } else o.material = l.sil; } else if (u.lit) { o.material = u.lit; o.visible = u.vis; u.lit = null; } });
-    if (dark) l.sign ||= new Sign(this.scene, l.z.sign, l.z.size, l.at); else if (l.sign) { l.sign.dispose(); l.sign = null; }
+    if (dark && !l.z.row) l.sign ||= new Sign(this.scene, l.z.sign, l.z.size, l.at); else if (l.sign) { l.sign.dispose(); l.sign = null; }
+  }
+  /** 一排靠得很近的（z.row）：只有下一個要開的掛數字牌，其他只留剪影；z.after 還沒開時整排都不掛 */
+  signs(v) {
+    const next = {}; for (const l of Object.values(this.L)) { const r = l.z.row; if (r && !this.open.has(l.id) && (!l.z.after || this.open.has(l.z.after)) && !(next[r] && next[r].at <= l.at)) next[r] = l; }
+    for (const l of Object.values(this.L)) if (l.z.row) { if (next[l.z.row] === l) { l.sign ||= new Sign(this.scene, l.z.sign, l.z.size, l.at); l.sign.set(v); } else if (l.sign) { l.sign.dispose(); l.sign = null; } } this.sum = v;
   }
   /** 依總額直接設定（讀檔、重新開始、測試用），不播動畫 */
-  reset(total, all) { this.wait = []; this.now = null; this.open.clear(); for (const l of Object.values(this.L)) { const on = all || total >= l.at; if (on) this.open.add(l.id); this.paint(l, !on); if (l.sign) l.sign.set(total); } }
+  reset(total, all) { this.wait = []; this.now = null; this.open.clear(); for (const l of Object.values(this.L)) { const on = all || total >= l.at; if (on) this.open.add(l.id); this.paint(l, !on); if (l.sign) l.sign.set(total); } this.signs(total); }
   /** 總額變了：更新數字，把剛到門檻的排進去 */
-  total(v) { for (const l of Object.values(this.L)) if (!this.open.has(l.id)) { if (l.sign) l.sign.set(v); if (v >= l.at && !this.wait.includes(l) && this.now !== l) this.wait.push(l); } }
+  total(v) { for (const l of Object.values(this.L)) if (!this.open.has(l.id)) { if (l.sign) l.sign.set(v); if (v >= l.at && !this.wait.includes(l) && this.now !== l) this.wait.push(l); } this.signs(v); }
   update(dt, cam, time, done) {
     for (const l of Object.values(this.L)) if (l.sign) l.sign.face(cam, time); if (!this.now && this.wait.length) { this.now = this.wait.shift(); this.t = 0; this.hit = false; } const l = this.now; if (!l) return; this.t += dt;
-    if (!this.hit) { const k = clamp(this.t / .4, 0, 1); l.sil.color.setScalar(1 + k * k * 9); if (l.sign) l.sign.m.scale.setScalar(l.z.size * (1 + .35 * ease(k))); if (k >= 1) { this.hit = true; this.open.add(l.id); l.sil.color.setScalar(1); this.paint(l, false); done(l.id, l.z.sign, l.z.size); } } else if (this.t > .95) this.now = null;
+    if (!this.hit) { const k = clamp(this.t / .4, 0, 1); l.sil.color.setScalar(1 + k * k * 9); if (l.sign) l.sign.m.scale.setScalar(l.z.size * (1 + .35 * ease(k))); if (k >= 1) { this.hit = true; this.open.add(l.id); l.sil.color.setScalar(1); this.paint(l, false); this.signs(this.sum); done(l.id, l.z.sign, l.z.size); } } else if (this.t > .95) this.now = null;
   }
 }
 /** 教學箭頭：浮在目標上方；目標在畫面外時，畫面邊緣的箭頭指出方向 */

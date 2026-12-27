@@ -62,10 +62,10 @@ const make = k => mesh(geos[k] ||= SHAPE[k](), propMat());
 
 /** 拿在手上：ori 手的方向、pose 手勢、palm 掌心；grip 模型上被握住的點、rot 模型相對身體的角度、s 大小；at 手比平常多移多少；tip 噴口 */
 const HOLD = {
-  tomato: { ori: 'palmUp', pose: 'cradle', palm: 'ball', grip: [0, -.05, 0], rot: [0, .3, 0], s: 1.12, at: [-.02, -.01, 0] }, peel: { ori: 'palmUp', pose: 'cradle', palm: 'ball', grip: [0, 0, 0], rot: [.25, .4, .1], s: 1, at: [-.03, .02, -.02] }, pie: { ori: 'palmUp', pose: 'cradle', palm: 'ball', grip: [0, .002, .01], rot: [.18, 0, 0], s: 1, at: [-.05, .02, -.05] },
+  tomato: { ori: 'palmUp', pose: 'round', palm: 'ball', grip: [.0055, -.053, -.013], rot: [0, .3, 0], s: 1.12, at: [-0.018, -0.013, -0.016] }, peel: { ori: 'palmUp', pose: 'drape', palm: 'ball', grip: [.003, -.005, -.007], rot: [.25, .4, .1], s: 1, at: [-0.03, 0.017, -0.029] }, pie: { ori: 'palmUp', pose: 'plate', palm: 'ball', grip: [.0163, -.0183, -.0242], rot: [.18, 0, 0], s: 1, at: [-0.034, 0.006, -0.087] },
   bat: { ori: 'hold', pose: 'club', palm: 'spoon', grip: [0, .11, 0], rot: [-.08, 0, -.06], lean: .22, spin: .95, s: .68, at: [.03, -.01, -.04] },
-  gun: { ori: 'hold', pose: 'grip', palm: 'spoon', grip: [0, .06, -.115], rot: [-.16, Math.PI + .3, 0], s: .66, at: [.03, -.05, -.05], tip: [0, .145, .345] }, paint: { ori: 'hold', pose: 'grip', palm: 'spoon', grip: [0, .06, -.115], rot: [-.16, Math.PI + .3, 0], s: .66, at: [.03, -.05, -.05], tip: [0, .145, .345] },
-  ext: { ori: 'hold', pose: 'cup', palm: 'cup', grip: [.02, .3, 0], rot: [-.62, Math.PI / 2 + .3, 0], s: .72, at: [-.03, .02, -.1], tip: [-.08, .47, 0] },
+  gun: { ori: 'hold', pose: 'grip', palm: 'spoon', grip: [-.021, .0255, -.125], rot: [-.16, Math.PI + .3, 0], s: .66, at: [0.044, -0.074, -0.051], tip: [0, .145, .345] }, paint: { ori: 'hold', pose: 'grip', palm: 'spoon', grip: [-.021, .0255, -.125], rot: [-.16, Math.PI + .3, 0], s: .66, at: [0.044, -0.074, -0.051], tip: [0, .145, .345] },
+  ext: { ori: 'hold', pose: 'tank', palm: 'cup', grip: [.0158, .2588, .0573], rot: [-.62, Math.PI / 2 + .3, 0], s: .72, at: [0.02, 0.02, -0.112], tip: [-.08, .47, 0] },
 };
 /** 架上的樣子：位置（相對架子中心）、角度、數量 */
 const SHOW = {

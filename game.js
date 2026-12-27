@@ -218,7 +218,7 @@ function options() { // 每個目標：位置、大小、輔助瞄準範圍、�
   const shut = k => game.open(k) ? null : need(`還差 $${Math.max(1, LOCKS[k].at - Math.floor(game.rich()))} 才能解鎖`), nm0 = (k, s) => game.open(k) ? s : '未解鎖', two = game.open('ice'), I = shut('ice');
   if (game.prop) { game.props.busy(add, need); return L; } game.props.options(add, need); game.mopper.options(add, need); // 拿著休息室的道具時，只能放回架子或丟掉
   for (const t of W.tubs) add('tub_' + t.f, V(t.pos.x, t.pos.y + .1, t.pos.z), .25, .02, nm0(t.f, '挖' + FLAVOR[t.f].name), shut(t.f) || N() || (isShake() && h.full ? need('杯子滿了') : roof() ? need('快碰到天花板了') : () => (!h || (h.base && h.base.type === 'spoon' && h.items.length === 1)) ? scoopRight(t) : scoopLeft(t)), { tub: t });
-  for (const t of W.tops) { if (Math.abs(t.pos.x - P.x) > 3) continue; const nm = TOPS[t.k].name, own = h && h.base && h.base.type === 'topping' && h.items.length === 1 && h.tops[t.k]; add('top_' + t.k, t.pos, .1, .03, nm0(t.shop, !h ? '抓' + nm : own ? '再抓一把' : '加' + nm), shut(t.shop) || N() || (roof() ? need('快碰到天花板了') : !h || own ? () => grab(t) : () => addTop(t))); }
+  for (const t of W.tops) { if (Math.abs(t.pos.x - P.x) > 3) continue; const tl = t.shop === 'ice' && !two ? 'ice' : t.lock, nm = TOPS[t.k].name, own = h && h.base && h.base.type === 'topping' && h.items.length === 1 && h.tops[t.k]; add('top_' + t.k, t.pos, .1, .03, nm0(tl, !h ? '抓' + nm : own ? '再抓一把' : '加' + nm), shut(tl) || N() || (roof() ? need('快碰到天花板了') : !h || own ? () => grab(t) : () => addTop(t))); }
   for (const [id, w, make, nm] of [['cones', W.cones, 'cone', '甜筒'], ['cups', W.cups, 'cup', '紙杯'], ['bowls', W.bowls, 'bowl', '紙碗'], ['shakes', W.shakes, 'shake', '奶昔杯']]) add(id, w.pos, id === 'shakes' ? .25 : .17, .07, (id === 'bowls' && !two) || (id === 'shakes' && !game.open('shake')) ? '未解鎖' : id === 'shakes' && isShake() && h.empty ? '放回奶昔杯' : !h ? '拿' + nm : isShake() ? `放${nm}進杯子` : '疊' + nm, (id === 'bowls' && I) || (id === 'shakes' && shut('shake')) || N() || (id === 'shakes' && isShake() && h.empty ? putShakeBack : null) || (roof() ? need('快碰到天花板了') : !h ? id === 'shakes' ? takeShake : () => takeBase(make, w) : () => addLeft(make, w)));
   add('spoons', W.spoons.pos, .07, .09, !h ? '拿湯匙' : isShake() ? '放湯匙進杯子' : bare() && h.base.type === 'spoon' ? '放回湯匙' : '加湯匙', N() || (!h ? () => takeBase('spoon', W.spoons) : bare() && h.base.type === 'spoon' ? putSpoonBack : roof() ? need('快碰到天花板了') : () => addLeft('spoon', W.spoons)));
   add('machine', W.machine.nozzle.clone(), .2, .05, nm0('soft', '擠霜淇淋'), shut('soft') || (!h ? need('先拿甜筒或紙杯') : isShake() && h.full ? need('杯子滿了') : squeeze), { tall: W.machine.nozzle.y + .3, lo: TOP + .02 });
@@ -246,8 +246,8 @@ function pick() {
 
 /* ---------- 手的位置 ---------- */
 const O = { R: { on: false, p: V(), q: ORI.thumbUp, pose: POSE.empty, k: 14 }, L: { on: false, p: V(), q: ORI.thumbUp, pose: POSE.empty, k: 14 } };
-const PALM = { cone: V(0, -.05, -.072), cup: V(0, -.068, -.066), spoon: V(0, -.03, -.07), ball: V(0, -.02, -.078), shake: V(0, -.074, -.066), bowl: V(0, -.094, -.058) };
-const holdOri = t => t === 'ball' ? ORI.palmUp : t === 'spoon' ? ORI.spoon : ORI.hold;
+const PALM = { cone: V(0, -.055, -.071), cup: V(0, -.0704, -.0655), spoon: V(0, -.03, -.07), ball: V(0, -.02, -.078), shake: V(0, -.074, -.066), bowl: V(.006, -.105, -.058) };
+const holdOri = t => t === 'ball' ? ORI.palmUp : t === 'spoon' ? ORI.spoon : t === 'bowl' ? ORI.bowl : ORI.hold;
 const yawQ = (y, q, s) => new THREE.Quaternion().setFromAxisAngle(UP, y).multiply(s < 0 ? mirrorQ(q) : q);
 const faceTo = p => Math.atan2(-(p.x - P.x), -(p.z - P.z));
 /** 沒有動作時手放的位置（身體座標） */
