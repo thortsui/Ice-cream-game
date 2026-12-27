@@ -78,7 +78,16 @@ class Bubble {
 }
 let angG; function angerMark() { const g = new THREE.Group(), m = mat('clay', 0xc8493c); angG ||= new THREE.TorusGeometry(.05, .014, 8, 12, Math.PI / 2); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, t = mesh(angG, m, Math.cos(a + .785) * .1, Math.sin(a + .785) * .1, 0, false); t.rotation.z = a + Math.PI; g.add(t); } return g; }
 
+/* ---------- 走路 ---------- */
+const run = v => clamp((v - 1.2) / 1.4, 0, 1); // 跑起來時步子變大，而不是只有腳變快
+/** 每秒走多少相位（弧度）；leg 是腿長。走路時踩地的腳往後的速度等於身體往前的速度，腳才不會滑 */
+export const cadence = (v, leg) => v * Math.PI / (1.04 * leg) / (1 + .45 * run(v));
+/** 這個相位的腳在哪裡：前半圈抬腳往前，後半圈踩著地往後，接點速度相同；down 是髖部要降多少，腿才搆得到地 */
+export function tread(a, v, leg) { const A = .52 * leg * (1 + .2 * run(v)), k = ((a / Math.PI) % 2 + 2) % 2, down = leg * (.045 + .05 * run(v)); if (k > 1) return { y: 0, z: A * (3 - 2 * k), down }; const s = Math.sin(k * Math.PI); return { y: s * s * leg * .2, z: A * (-1 - 2 * k + 12 * k * k - 8 * k * k * k), down }; }
 /* ---------- 骨架工具 ---------- */
+const EASE = 20, EASED = ['spine', 'chest', 'head', 'upperArmL', 'upperArmR', 'lowerArmL', 'lowerArmR'], ax = V();
+/** 從 a 轉到 b 的旋轉向量（弧度） */
+const spin = (a, b) => { const q = q3.copy(a).invert().premultiply(b); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const s = Math.hypot(q.x, q.y, q.z); return V(q.x, q.y, q.z).multiplyScalar(s < 1e-6 ? 2 : 2 * Math.atan2(s, q.w) / s); };
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(); export const wp = o => V().setFromMatrixPosition(o.matrixWorld);
 /** 遠景的低面數版：共用同一副骨架，所以換過去動作不會跳。回傳要切換顯示的網格 */
 export function farSkins(far, B, body) {
@@ -91,7 +100,7 @@ export const FAR = { at: 4.5, look: { cust_01: 6 }, gap: .5 };
 export function farSwap(o, d) { if (!o.far.length) return; const far = d > o.farAt + (o.isFar ? -FAR.gap : 0); if (far === !!o.isFar) return; o.isFar = far; for (const s of o.skins) s.visible = !far; for (const s of o.far) s.visible = far; }
 export function turn(b, q) { b.parent.getWorldQuaternion(q1); q2.copy(q1).invert(); b.quaternion.premultiply(q1).premultiply(q).premultiply(q2); b.updateWorldMatrix(false, true); }
 export function ik(a, b, c, t, pole) {
-  const A = wp(a), B = wp(b), C = wp(c), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = t.clone().sub(A), L = clamp(d.length(), Math.abs(l1 - l2) + .01, (l1 + l2) * .995); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), E = A.clone().addScaledVector(d, x).addScaledVector(p, h);
+  const A = wp(a), B = wp(b), C = wp(c), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = t.clone().sub(A), R = l1 + l2, s = R * .06, l0 = d.length(), L = Math.max(l0 > R - s ? R - s * Math.exp((R - s - l0) / s) : l0, Math.abs(l1 - l2) + .01); /* 快伸直時慢慢接近，膝蓋、手肘不會突然彈直 */ d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), E = A.clone().addScaledVector(d, x).addScaledVector(p, h);
   turn(a, q3.setFromUnitVectors(B.sub(A).normalize(), E.sub(A).normalize())); const B2 = wp(b), C2 = wp(c); turn(b, q3.setFromUnitVectors(C2.sub(B2).normalize(), A.addScaledVector(d, L).sub(B2).normalize()));
 }
 function fallback(i, cloth) { // 模型載入失敗時的簡單黏土人
@@ -124,11 +133,11 @@ export class Customer {
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
     this.skins = []; this.B = {}; this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; });
     this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); share([...this.skins, ...this.far]); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
-    const y = n => wp(this.B[n]).y, B = this.B; this.h = M ? M.size[1] : 1.5; this.dim = { hip: y('hips') - .04, foot: y('footL'), arm: wp(B.upperArmL).distanceTo(wp(B.lowerArmL)) + wp(B.lowerArmL).distanceTo(wp(B.handL)), chest: y('chest'), head: y('head'), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
+    const y = n => wp(this.B[n]).y, B = this.B; this.h = M ? M.size[1] : 1.5; this.dim = { hip: y('hips') - .04, foot: y('footL'), arm: wp(B.upperArmL).distanceTo(wp(B.lowerArmL)) + wp(B.lowerArmL).distanceTo(wp(B.handL)), chest: y('chest'), head: y('head'), leg: wp(B.upperLegL).distanceTo(wp(B.lowerLegL)) + wp(B.lowerLegL).distanceTo(wp(B.footL)), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
     this.side = B.handR.children.some(c => c.isBone) ? 'L' : 'R'; // 沒提東西的那隻手拿冰淇淋
     this.head = new THREE.Mesh(headG); this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, this.h * .42, 4, 12)); for (const p of [this.head, this.torso]) { p.visible = false; p.userData.npc = this; game.scene.add(p); }
     this.bubble = new Bubble(game.scene); this.bubble.order(this.order); this.anger = angerMark(); game.scene.add(this.anger);
-    this.w = { hold: 0, reach: 0, dodge: 0, hit: 0, rage: 0, fall: 0, sit: 0, bite: 0 }; this.reachAt = V(); this.carry = null; g.position.set(0, 0, ROOM.z0 - 1.1); this.path = o.remote ? [] : [V(0, 0, ROOM.z0 + .5), ...game.world.path(V(0, 0, ROOM.z0 + .5), pt(this.S.wait[slot]))]; this.maxSpeed = 1.5; this.eaten = this.ate = 0; this.pushed = V(); this.dodgeT = 0;
+    this.w = { hold: 0, reach: 0, dodge: 0, hit: 0, rage: 0, fall: 0, sit: 0, bite: 0, stomp: 0 }; this.reachAt = V(); this.carry = null; g.position.set(0, 0, ROOM.z0 - 1.1); this.path = o.remote ? [] : [V(0, 0, ROOM.z0 + .5), ...game.world.path(V(0, 0, ROOM.z0 + .5), pt(this.S.wait[slot]))]; this.maxSpeed = 1.5; this.eaten = this.ate = 0; this.pushed = V(); this.dodgeT = 0;
   }
   /** 多人：出現時、中途加入時要一起帶過去的額外資料（特殊身分、血量…），在建構子的 o.more 收到 */
   more() { return undefined; }
@@ -185,33 +194,40 @@ export class Customer {
     if ((S === 'stagger' && this.t > .75) || (S === 'fall' && this.t > 2.3)) { this.state = 'angry'; this.t = 0; sfx.angry(); } else if (S === 'angry' && this.t > 1.25) this.go(this.exit(), 'storm', 2.6);
     if (this.pushed.lengthSq() > .001) { p.addScaledVector(this.pushed, dt); this.pushed.multiplyScalar(Math.exp(-4.5 * dt)); }
     if (p.z > ROOM.z0 + .3) { p.x = clamp(p.x, ROOM.x0 + .3, ROOM.x1 - .3); if (S !== 'leave' && S !== 'storm') p.z = Math.max(p.z, ROOM.z0 + .3); } this.game.world.push(p, .34);
-    if (face != null) { const d = ((face - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI; this.yaw += d * (1 - Math.exp(-9 * dt)); } this.g.rotation.y = this.yaw; this.speed = damp(this.speed, sp, 10, dt); this.ph += this.speed * dt * 6.4 / (this.h / 1.5);
+    if (face != null) { const d = ((face - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI; this.turnV = ((this.turnV || 0) + 169 * d * dt) / (1 + 26 * dt + 169 * dt * dt); this.yaw += this.turnV * dt; } /* 轉身有起步和收尾，不會第一格就轉一大截 */ this.g.rotation.y = this.yaw; this.speed = damp(this.speed, sp, 10, dt); this.ph += cadence(this.speed, this.dim.leg) * dt;
   }
   /** 多人的訪客：照房主的快照擺位置和狀態 */
   sync(s, dt) {
-    this.pos.set(s.x, s.y, s.z); this.yaw = this.g.rotation.y = s.yaw; this.speed = s.speed; this.ph += s.speed * dt * 6.4 / (this.h / 1.5); this.t = s.age; this.eaten = Math.max(this.eaten, s.eaten); const S = s.state; if (S === this.state) return; const old = this.state; this.state = S; if (['wait', 'toshelf', 'pick', 'browse'].includes(S)) { this.bubble.want = 1; if (S === 'wait' && old === 'enter') sfx.bell(); } else if (S !== 'taste') this.bubble.want = 0; if (S === 'angry') sfx.angry(); if (S === 'fall' || S === 'slip') this.boom = false; if (S === 'slip') { this.w.hit = .5; sfx.oof(); } if (S === 'stagger' || S === 'fall') this.wasHit = true; if (S === 'pick') this.reachAt.set(ROOM.x0 + .3, 1, this.pos.z); if (S === 'pay') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07);
+    this.pos.set(s.x, s.y, s.z); this.yaw = this.g.rotation.y = s.yaw; this.speed = s.speed; this.ph += cadence(s.speed, this.dim.leg) * dt; this.t = s.age; this.eaten = Math.max(this.eaten, s.eaten); const S = s.state; if (S === this.state) return; const old = this.state; this.state = S; if (['wait', 'toshelf', 'pick', 'browse'].includes(S)) { this.bubble.want = 1; if (S === 'wait' && old === 'enter') sfx.bell(); } else if (S !== 'taste') this.bubble.want = 0; if (S === 'angry') sfx.angry(); if (S === 'fall' || S === 'slip') this.boom = false; if (S === 'slip') { this.w.hit = .5; sfx.oof(); } if (S === 'stagger' || S === 'fall') this.wasHit = true; if (S === 'pick') this.reachAt.set(ROOM.x0 + .3, 1, this.pos.z); if (S === 'pay') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07);
   }
   /** 被丟到的樣子；真正的反應由房主決定 */
   flinch() { this.w.hit = 1; this.bubble.want = 0; sfx.oof(); }
   /** 動作、表情、對話框（每個人自己畫） */
   show(dt, eye) {
     const S = this.state, W = this.w, cam = this.seen || eye; { const c = this.t % 2.6; if (S === 'sit') W.sit = ease(this.t / .8); else if (S === 'eat') W.sit = 1; else if (S === 'stand') W.sit = 1 - ease(this.t / .8); else W.sit = damp(W.sit, 0, 9, dt); W.bite = damp(W.bite, S === 'eat' && c > 1.2 && c < 2.2 ? 1 : 0, 7, dt); if (this.carry && this.eaten > this.ate) { this.ate = this.eaten; this.carry.consume(this.eaten); } }
-    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 || S === 'pick' ? 1 : 0, S === 'pick' ? 12 : 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); if (this.jolt > .001) this.jolt = damp(this.jolt, 0, 4.5, dt); else this.jolt = 0; w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
+    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 || S === 'pick' ? 1 : 0, S === 'pick' ? 12 : 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('stomp', S === 'angry' ? 1 : 0, 9); if (this.jolt > .001) this.jolt = damp(this.jolt, 0, 4.5, dt); else this.jolt = 0; w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
     W.fall = S === 'fall' ? (this.t < .42 ? ease(this.t / .42) : this.t < 1.35 ? 1 : 1 - ease((this.t - 1.35) / .95)) : S === 'slip' ? (this.t < .32 ? ease(this.t / .32) : this.t < 1.1 ? 1 : 1 - ease((this.t - 1.1) / .85)) : damp(W.fall, 0, 10, dt); if ((S === 'fall' && this.t > .4 || S === 'slip' && this.t > .3) && !this.boom) { this.boom = true; sfx.thud(.8); this.game.shake(.012); }
-    this.pose(cam); const hp = wp(this.B.head), top = hp.y + .28 + this.h * .1, an = this.anger, as = W.rage * (1 + Math.sin(this.t * 11) * .1); this.bubble.update(dt, hp.x, Math.min(top + .32, 2.35), hp.z, eye); an.visible = as > .02; an.scale.setScalar(Math.max(.001, as)); an.position.set(hp.x, top + .1, hp.z); an.rotation.y = Math.atan2(eye.x - hp.x, eye.z - hp.z);
+    this.pose(cam); this.smooth(dt); const hp = wp(this.B.head), top = hp.y + .28 + this.h * .1, an = this.anger, as = W.rage * (1 + Math.sin(this.t * 11) * .1); this.bubble.update(dt, hp.x, Math.min(top + .32, 2.35), hp.z, eye); an.visible = as > .02; an.scale.setScalar(Math.max(.001, as)); an.position.set(hp.x, top + .1, hp.z); an.rotation.y = Math.atan2(eye.x - hp.x, eye.z - hp.z);
     this.head.position.copy(hp).y += .09; const c = wp(this.B.chest), u = wp(this.B.hips); this.torso.quaternion.setFromUnitVectors(V(0, 1, 0), c.clone().sub(u).normalize()); this.torso.position.copy(c.lerp(u, .55)); this.head.updateMatrixWorld(); this.torso.updateMatrixWorld();
+  }
+  /** 手臂、身體、頭用彈簧跟上這一格的姿勢：狀態切換時不會一格就跳過去，平順的動作不會落後 */
+  smooth(dt) {
+    if (!(dt > 0)) return; const E = this.ez ||= EASED.map(n => ({ b: this.B[n], q: null, to: null, v: V() })), n = Math.ceil(dt / .017), h = dt / n; for (const e of E) {
+      const now = e.b.quaternion; if (!e.q) { e.q = now.clone(); e.to = now.clone(); continue; } const f = spin(e.to, now).divideScalar(dt); f.clampLength(0, 7); e.to.copy(now); for (let i = 0; i < n; i++) { const x = spin(e.q, now).addScaledVector(f, -(n - 1 - i) * h); e.v.addScaledVector(x, EASE * EASE * h).addScaledVector(f, 2 * EASE * h).multiplyScalar(1 / (1 + 2 * EASE * h)); const a = e.v.length() * h; if (a > 1e-6) e.q.premultiply(q3.setFromAxisAngle(ax.copy(e.v).normalize(), a)).normalize(); } now.copy(e.q);
+    }
+    this.g.updateMatrixWorld(true); if (this.carry) this.carry.follow(wp(this.B['hand' + this.side]), this.yaw);
   }
   get free() { return this.side === 'R' ? 'L' : 'R'; }
   pose(cam) {
     const B = this.B, W = this.w, D = this.dim, t = this.game.time + this.kind, mv = clamp(this.speed / .9, 0, 1), f = W.fall; for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); }
-    this.tilt.rotation.x = -f * 1.42; this.tilt.position.set(0, f * .13, f * this.h * .35); B.hips.position.y += Math.abs(Math.sin(this.ph)) * .022 * mv + Math.sin(t * 1.8) * .003 - .025 * mv; const st0 = W.sit, hy = this.dim.hip; B.hips.position.y += st0 * (.36 + .085 - hy) ;
+    this.tilt.rotation.x = -f * 1.42; this.tilt.position.set(0, f * .13, f * this.h * .35); B.hips.position.y += Math.abs(Math.sin(this.ph)) * .022 * mv + Math.sin(t * 1.8) * .003 - (.025 + tread(0, this.speed, D.leg).down) * mv; const st0 = W.sit, hy = this.dim.hip; B.hips.position.y += st0 * (.36 + .085 - hy) ;
     const rot = (b, x, y = 0, z = 0) => b.quaternion.premultiply(q1.setFromEuler(new THREE.Euler(x, y, z))); rot(B.spine, .04 * mv + W.rage * .12 - W.hit * .28 * (1 - f) - W.dodge * .2 + W.reach * .22, Math.sin(this.ph) * .06 * mv); rot(B.spine, W.bite * .1); const jo = (this.jolt || 0) * (1 - f); /* 被砸的瞬間上半身往後仰 */ if (jo) { rot(B.spine, -.3 * jo); rot(B.chest, -.2 * jo); rot(B.head, -.22 * jo); } rot(B.chest, W.rage * .05 - W.hit * .15 * (1 - f) - W.dodge * .1, 0, Math.sin(t * .9) * .012);
     const ly = ((Math.atan2(cam.x - this.pos.x, cam.z - this.pos.z) - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI, look = Math.abs(ly) < 1.7 && f < .1 && this.state !== 'leave' ? clamp(ly, -.75, .75) : 0; rot(B.head, W.dodge * .3 - W.hit * .35 + W.rage * .05 + (this.happy && this.state === 'taste' ? Math.sin(this.t * 9) * .09 : 0), look * .7 + (this.state === 'angry' ? W.rage * Math.sin(this.t * 13) * .1 : 0));
     this.g.updateMatrixWorld(true); const L = (x, y, z) => this.tilt.localToWorld(V(x, y, z)), fw = V(0, 0, 1).transformDirection(this.tilt.matrixWorld), bk = fw.clone().negate();
     for (const [s, x, o] of [['L', 1, 0], ['R', -1, Math.PI]]) { // 腳、手
-      const a = this.ph + o, st = .3 * this.h / 1.5 * mv * Math.min(1.5, .6 + this.speed * .4), stomp = this.state === 'angry' ? Math.max(0, Math.sin(this.t * 14 + o)) * .07 : 0; ik(B['upperLeg' + s], B['lowerLeg' + s], B['foot' + s], L(x * D.fx * 1.05, D.foot + Math.max(0, Math.sin(a)) * .1 * mv + stomp + f * .03, -Math.cos(a) * st * .62 + f * .02 + st0 * .3), fw);
+      const a = this.ph + o, st = tread(a, this.speed, D.leg), stomp = W.stomp > .01 ? Math.max(0, Math.sin(this.game.time * 14 + o)) * .07 * W.stomp : 0; ik(B['upperLeg' + s], B['lowerLeg' + s], B['foot' + s], L(x * D.fx * 1.05, D.foot + st.y * mv + stomp + f * .03, st.z * mv + f * .02 + st0 * .3), fw);
       const S = this.tilt.worldToLocal(wp(B['upperArm' + s])), len = D.arm, tg = V(S.x + x * .045, S.y - len * .95, S.z + .04 + Math.cos(a) * .15 * mv), mix = (v, k) => tg.lerp(v, clamp(k, 0, 1));
-      if (s === this.side) mix(V(S.x * .72, D.chest - .02 + st0 * (.445 - D.hip), S.z + len * .74), W.hold), W.bite > .01 && mix(V(x * .05, D.head + st0 * (.445 - D.hip) - .02 - .1 * (this.carry ? 1 : 0), S.z + len * .5), W.bite); else if (W.reach > .01) mix(this.tilt.worldToLocal(this.reachAt.clone()), W.reach);
+      if (s === this.side) mix(V(S.x * .72, D.chest - .02 + st0 * (.445 - D.hip), S.z + len * .74), W.hold), W.bite > .01 && mix(V(x * .05, D.head + st0 * (.445 - D.hip) - .02 - .1 * (this.carry ? 1 : 0), S.z + len * .5), W.bite); else if (W.reach > .01) { const r = this.tilt.worldToLocal(this.reachAt.clone()).sub(S); mix(r.clampLength(0, len).add(S), W.reach); } /* 目標比手長遠時只伸到手長，不然手會瞬間甩過去 */
       mix(V(S.x + x * .1, S.y - len * .45 + Math.sin(this.t * 12 + o) * .05, S.z + len * .5), W.rage * (this.state === 'angry' ? .95 : .55)); mix(V(x * .1, D.head + .05, S.z + len * .62), W.dodge); mix(V(S.x + x * len * .6, S.y + len * .35, S.z + len * .3), W.hit * .8); mix(V(S.x + x * len * .75, S.y - len * .2, S.z + .05), f);
       ik(B['upperArm' + s], B['lowerArm' + s], B['hand' + s], L(tg.x, tg.y, tg.z), bk.clone().add(V(x * .35, -.6, 0).applyQuaternion(this.g.quaternion)));
     }
