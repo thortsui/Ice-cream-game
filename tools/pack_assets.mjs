@@ -103,7 +103,7 @@ const LIST={
   bit_mungbean:{own:1,label:'綠豆',notex:1,note:BIT},
   bit_boba:{own:1,label:'粉圓',notex:1,note:BIT},
   bit_grassjelly:{own:1,label:'仙草',notex:1,note:BIT},
-  // 員工休息室的道具（開始玩之後才在背景下載）；番茄、香蕉皮、奶油派、球棒由 props.js 用程式捏
+  // 員工休息室的道具（開始玩之後才在背景下載）；番茄、香蕉皮、奶油派、逼逼槌由 props.js 用程式捏
   prop_gun:{src:'gun_fantasy/gun_fantasy_water_pump',label:'抽壓式大水槍',ratio:.5,err:.006,notex:1,note:'水槍；油漆槍用同一個模型換色。槍口朝 +Z，握把在原點後下方。'},
   prop_ext:{src:'wear_tool/wt_extinguisher',label:'滅火器',ratio:.45,err:.006,notex:1,note:'把手在上方朝 +X，軟管在 -X。標籤只有線條，沒有文字。'},
   bit_tangyuan:{own:1,label:'湯圓',notex:1,note:BIT+'白色；粉紅湯圓用 instanceColor 染色。'},

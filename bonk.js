@@ -1,7 +1,7 @@
 // 打中人的那一下：「咚」的聲音和漫畫感特效。每支手機各自依看到的命中播一次（單人、房主、訪客共用）
 //   hit({ who, src, p, dir, str, colors })　who：被打的客人或其他玩家；不給＝打到自己
 import * as THREE from 'three';
-import { V, rr, clamp, tone, hiss } from './kit.js';
+import { V, rr, clamp, tone, hiss, sfx } from './kit.js';
 import { bang } from './hurt.js';
 
 /* ---------- 可調整的數值 ---------- */
@@ -11,7 +11,7 @@ export const BONK = { every: .8, voices: 4, gap: .12, stars: 48, booms: 3, calm:
 export const KIND = {
   ice: { pitch: 1, vol: 1, low: 1, stars: 7 }, item: { pitch: 1.3, vol: .75, low: .5, stars: 4 }, money: { pitch: 1.2, vol: .8, low: .6, stars: 5 },
   tomato: { pitch: 1.08, vol: .9, low: .9, stars: 6 }, pie: { pitch: .92, vol: .95, low: 1.1, stars: 6 }, paint: { pitch: 1.35, vol: .5, low: .4, stars: 3, spray: true },
-  bat: { pitch: 1.12, vol: 1.1, low: 1.2, stars: 10, crack: 1 }, fist: { pitch: .8, vol: 1.1, low: 1.4, stars: 8, slap: 1 }, wad: { pitch: 1.1, vol: .8, low: .7, stars: 5 },
+  bat: { pitch: 1.12, vol: .42, low: .6, stars: 10, squeak: 1.25 }, fist: { pitch: .8, vol: 1.1, low: 1.4, stars: 8, slap: 1 }, wad: { pitch: 1.1, vol: .8, low: .7, stars: 5 },
   mop: { pitch: 1.05, vol: .95, low: 1, stars: 6, wood: 1 }, chair: { pitch: .9, vol: 1.1, low: 1.3, stars: 9, wood: 2 }, table: { pitch: .7, vol: 1.2, low: 1.7, stars: 12, wood: 3 },
   gun: { pitch: 1.2, vol: .4, low: .3, stars: 0, spray: true }, ext: { pitch: .95, vol: .35, low: .4, stars: 0, spray: true },
 };
@@ -24,7 +24,7 @@ export function knockSound(src, k = .5, g = 1, me = false) {
   hiss('bandpass', me ? 420 : 1100, me ? 180 : 480, me ? .07 : .035, v * (me ? .8 : .5), 1.1); // 敲到的那一下
   if (L > .8) tone('sine', 118 * r, 44, .2 + .1 * L, v * .5 * L * (me ? 1.2 : .8));
   if (K.slap) hiss('bandpass', 1500, 380, .09, v * .95, .8);
-  if (K.crack) { tone('triangle', 1020 * r, 720 * r, .055, v * .5); hiss('highpass', 2400, 1200, .03, v * .4); }
+  if (K.squeak) sfx.squeak(K.squeak * g * (.45 + .55 * clamp(k, 0, 1)), me ? .86 : 1); // 逼逼槌：以「逼」為主，底下墊一點「咚」
   for (let i = 1; i < (K.wood || 0) + 1; i++) tone('triangle', (560 - i * 70) * r, (300 - i * 30) * r, .07, v * .34 / i, .05 + i * .065); // 桌椅的喀啦聲
 }
 

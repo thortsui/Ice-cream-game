@@ -54,7 +54,7 @@ export class Tools {
   down(id) { return performance.now() < (this.fell.get(id) || 0); }
   /** 效果送給那位玩家；推得比較遠，位置檢查也跟著放寬 */
   feel(id, e) { const M = PROP.me, L = e.k === 'gun' || e.k === 'ext' ? PROP[e.k].push * PROP.tick * 1.8 : M[e.k] || .3; if ((e.k === 'bat' || e.k === 'peel') && performance.now() > (this.fell.get(id) || 0) + M.safe * 1000) this.fell.set(id, performance.now() + M.down * 1000 - 250); this.co.shoved(id, L); const m = this.game.mates.get(id); if (m && e.k !== 'gun' && e.k !== 'ext') m.hurt(); this.co.room.send('tool', { a: 'feel', e }, id); }
-  /** 球棒打中、被噴到：聲音和星星讓大家都看得到 */
+  /** 逼逼槌打中、被噴到：聲音和星星讓大家都看得到 */
   swat(o, p, dir) { this.tell({ a: 'swat', ...o, p: arr(p), dir: arr(dir) }); }
   wet(o, k, dir) { const t = performance.now(), id = o.npc ? 'n' + o.npc : 'm' + o.mate; if (t - (this.said.get(id) || 0) < 340) return; this.said.set(id, t); const e = { a: 'wet', k, ...o, dir: arr(dir) }; this.tell(e); if (o.mate) this.on(e); }
   /** 飛出去的打中了（props.landed）：把打到的地方告訴大家，各自畫出來 */
@@ -76,7 +76,7 @@ export class Tools {
     else if (a === 'trip') { const o = X.peels.find(o => o.n === d.n); if (o && !o.end) { o.end = .35; if (d.k) o.kick = V(...d.k); } }
     else if (a === 'miss') { const f = co.unfly(d.id); if (f) f.h.dispose(); }
     else if (a === 'hit') this.mark(d);
-    else if (a === 'swat' || a === 'wet') { const who = d.npc ? co.npc(d.npc) : G.mates.get(d.mate); if (!who || d.mate === this.id) return; const dir = V(...d.dir); if (a === 'wet') { G.bonk.hit({ who, src: d.k, dir, str: .3 }); return; } const p = V(...d.p); if (who.hurt) who.hurt(); G.bonk.hit({ who, src: 'bat', p, dir, str: .9 }); X.X.fx.ring(p, dir.negate(), 1.6); }
+    else if (a === 'swat' || a === 'wet') { if (a === 'swat') X.struck(V(...d.p)); const who = d.npc ? co.npc(d.npc) : G.mates.get(d.mate); if (!who || d.mate === this.id) return; const dir = V(...d.dir); if (a === 'wet') { G.bonk.hit({ who, src: d.k, dir, str: .3 }); return; } const p = V(...d.p); if (who.hurt) who.hurt(); G.bonk.hit({ who, src: 'bat', p, dir, str: .9 }); X.X.fx.ring(p, dir.negate(), 1.6); }
     else if (a === 'feel') X.feel(d.e);
   }
   /** 訪客：照房主說的位置畫出番茄汁、奶油、油漆 */
