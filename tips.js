@@ -70,7 +70,7 @@ const fits = (g, m) => g.customers.some(c => c.state === 'wait' && c.order && c.
 /** 到目前為止都對，只是還沒做完 */
 const partial = (o, m) => m.bottom === o.type && m.items.length < o.items.length && m.items.every((i, n) => i.f === o.items[n]);
 /** 下一個快要開放的東西：[名稱, 還差多少, 記錄用的名字] */
-const goal = g => { const c = g.rich(), l = [...['choc', 'tops', 'shake', 'left', 'ice'].map(k => [k === 'choc' ? '新口味' : LOCKS[k].name, LOCKS[k].at, k, c]), ...Object.entries(PROPS).filter(([, p]) => p.at > LOCKS.ice.at).map(([k, p]) => [p.name, p.at, k, g.props.sum])].filter(e => e[3] < e[1]).sort((a, b) => a[1] - a[3] - b[1] + b[3])[0]; return l && l[3] > 0 && l[1] - l[3] <= Math.max(5, l[1] * .3) ? [l[0], Math.ceil(l[1] - l[3]), l[2]] : null; };
+const goal = g => { const c = g.rich(), l = [...Object.keys(LOCKS).filter(k => k !== 'soft' && k !== 'straw').map(k => [k === 'choc' ? '新口味' : LOCKS[k].name, LOCKS[k].at, k, c]), ...Object.entries(PROPS).filter(([, p]) => p.at > LOCKS.ice.at).map(([k, p]) => [p.name, p.at, k, g.props.sum])].filter(e => e[3] < e[1]).sort((a, b) => a[1] - a[3] - b[1] + b[3])[0]; return l && l[3] > 0 && l[1] - l[3] <= Math.max(5, l[1] * .3) ? [l[0], Math.ceil(l[1] - l[3]), l[2]] : null; };
 export const TIPS = [
   { id: 'thug_in', busy: true, text: '黑道來了，好好做給他就沒事', if: (T, g) => { const c = near(g, 'thug', c => !c.mad && ['enter', 'wait'].includes(c.state) && c.pos.z > -8 && seen(T, c)); return c ? over(c) : false; } },
   { id: 'suit_in', busy: true, text: '西裝客：做得好會多給小費', if: (T, g) => { const c = near(g, 'suit', c => !c.mad && ['enter', 'wait'].includes(c.state) && c.pos.z > -8 && seen(T, c)); return c ? over(c) : false; } },
