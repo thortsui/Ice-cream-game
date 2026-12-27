@@ -14,6 +14,19 @@ function plain() { // 店員模型下載失敗時的簡單造型
   bone('hips', g, 0, .78, 0); bone('spine', B.hips, 0, .12, 0); bone('chest', B.spine, 0, .18, 0); bone('neck', B.chest, 0, .2, 0); bone('head', B.neck, 0, .08, 0); B.spine.add(mesh(new THREE.CapsuleGeometry(.16, .28, 8, 18), t, 0, .1, 0)); B.head.add(mesh(new THREE.SphereGeometry(.15, 24, 18), sk, 0, .12, 0), mesh(rbox(.24, .1, .24, .04), t, 0, .28, 0));
   for (const [s, x] of [['L', 1], ['R', -1]]) { bone('shoulder' + s, B.chest, x * .08, .14, 0); bone('upperArm' + s, B['shoulder' + s], x * .12, 0, 0); bone('lowerArm' + s, B['upperArm' + s], 0, -.24, 0); bone('hand' + s, B['lowerArm' + s], 0, -.22, 0); limb(B['upperArm' + s], .05, .16, sk); limb(B['lowerArm' + s], .042, .15, sk); bone('upperLeg' + s, B.hips, x * .09, -.02, 0); bone('lowerLeg' + s, B['upperLeg' + s], 0, -.35, 0); bone('foot' + s, B['lowerLeg' + s], 0, -.34, 0); limb(B['upperLeg' + s], .07, .24, sk); limb(B['lowerLeg' + s], .058, .24, sk); } return g;
 }
+/** 店員的手沒有手指的骨頭：拿逼逼槌時換成一份「握起來」的頂點（只改右手，材質不變）。
+    手骨座標：手指朝 -y、掌心朝 +x、拇指在 +z；握柄沿著 z 穿過 BAR */
+const BAR = V(.021, -.078, .025), fists = new WeakMap(), TH = { a: V(.01, -.045, .08), d: V(.013, .002, -.008), q: new THREE.Quaternion().setFromUnitVectors(V(0, -.038, .008).normalize(), V(.034, -.026, -.01).normalize()) };
+function fist(o, B) {
+  const G = o.geometry; if (fists.has(G)) return fists.get(G); const g = new THREE.BufferGeometry(), A = G.attributes, n = A.position.count, i = o.skeleton.bones.indexOf(B), P = new Float32Array(n * 3), N = new Float32Array(n * 3); g.setIndex(G.index); for (const k in A) g.setAttribute(k, A[k]); for (const u of G.groups) g.addGroup(u.start, u.count, u.materialIndex);
+  const M = o.skeleton.boneInverses[i].clone().multiply(o.bindMatrix), I = M.clone().invert(), p = V(), m = V(), z = V(0, 0, 1);
+  for (let v = 0; v < n; v++) {
+    p.fromBufferAttribute(A.position, v); m.fromBufferAttribute(A.normal, v); let w = 0; for (let j = 0; j < 4; j++) if (A.skinIndex.getComponent(v, j) === i) w += A.skinWeight.getComponent(v, j);
+    if (w > .5) { p.applyMatrix4(M); m.transformDirection(M); if (p.x > -.003 && p.y > -.092 && p.y < -.06 && p.z > .065) { p.sub(TH.a).applyQuaternion(TH.q).add(TH.a).add(TH.d); m.applyQuaternion(TH.q); } /* 拇指 */ else if (p.y < BAR.y) { const a = (BAR.y - p.y) / .032, R = BAR.x - p.x; p.x = BAR.x - R * Math.cos(a); p.y = BAR.y - R * Math.sin(a); m.applyAxisAngle(z, a); } /* 四指捲過握柄 */ p.applyMatrix4(I); m.transformDirection(I); }
+    p.toArray(P, v * 3); m.toArray(N, v * 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); fists.set(G, g); return g;
+}
 export class Mate {
   /** hold：第一人稱握東西的位置（各種容器在手掌上的偏移） */
   constructor(game, id, palm) {
@@ -28,6 +41,8 @@ export class Mate {
   get pos() { return this.g.position; }
   get yaw() { return this.state ? this.state.yaw : 0; }
   hand(s) { return wp(this.B['hand' + s]); }
+  /** 右手握起來／放開 */
+  fist(on) { if (!!this.open === on) return; if (on) { this.open = new Map(); for (const o of [...this.skins, ...this.far]) if (o.isSkinnedMesh && o.skeleton.bones.includes(this.B.handR)) { this.open.set(o, o.geometry); o.geometry = fist(o, this.B.handR); } } else { for (const [o, g] of this.open) o.geometry = g; this.open = null; } }
   boneNear(p) { return Customer.prototype.boneNear.call(this, p); }
   /** 斷線中：半透明 */
   away(v) { this.off = v; for (const m of this.own) { m.transparent = v; m.opacity = v ? .45 : 1; m.needsUpdate = true; } }
@@ -52,7 +67,15 @@ export class Mate {
     const h = this.item, y = s.yaw; if (h) {
       const t = h.base ? h.hand : 'shake', o = this.palm[t] || this.palm.cone, p = o.clone().applyQuaternion(at.R[1]).add(at.R[0]).add(V(0, .01, -.03).applyAxisAngle(UP, y)); h.root.position.copy(p).add(V(0, -(h.grip || 0), t === 'spoon' ? -SPOON.back : 0).applyAxisAngle(UP, y)); h.root.rotation.set(0, y, 0); look(h, dt, s);
     }
-    if (this.tool) { const t = this.tool; t.m.quaternion.copy(at.R[1]).multiply(t.q); t.m.position.copy(t.p).applyQuaternion(at.R[1]).add(at.R[0]); t.m.visible = this.g.visible; }
+    this.fist(!!this.tool && this.tool.k === 'bat');
+    if (this.tool) {
+      const t = this.tool; t.m.quaternion.copy(at.R[1]).multiply(t.q); t.m.position.copy(t.p).applyQuaternion(at.R[1]).add(at.R[0]);
+      if (t.k === 'bat') { // 手掌跟著槌子轉，握柄永遠穿過拳頭
+        if (!t.c) { const Z = V(0, 1, 0).applyQuaternion(t.q), Y = V(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); t.c = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Y.clone().cross(Z), Y, Z)); t.o = t.p.clone().sub(this.palm.spoon).add(BAR.clone().applyQuaternion(t.c)); }
+        const b = this.B.handR; b.parent.getWorldQuaternion(q1).invert(); b.quaternion.copy(q1).multiply(at.R[1]).multiply(t.c); b.updateMatrixWorld(true); t.m.position.copy(t.o).applyQuaternion(at.R[1]).add(at.R[0]);
+      }
+      t.m.visible = this.g.visible;
+    }
     if (this.purse) { const m = this.purse.mesh; if (m.parent !== this.game.scene) this.game.scene.add(m); m.position.copy(at.L[0]).add(V(0, .045, -.05).applyAxisAngle(UP, y)); m.rotation.set(0, y, 0); }
   }
   dispose() { if (this.tool) this.tool.m.removeFromParent(); this.game.scene.remove(this.g, this.head, this.torso, this.tag, this.spoon); this.torso.geometry.dispose(); this.tag.material.map.dispose(); this.tag.material.dispose(); for (const m of this.own) m.dispose(); for (const s of [...this.skins, ...this.far]) s.skeleton && s.skeleton.dispose(); }

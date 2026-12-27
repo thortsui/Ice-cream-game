@@ -11,19 +11,20 @@ const FING = [
   { p: [.0305, -.001, -.076], fan: -.17, l: [.029, .019, .018], r: [.0092, .0086, .008] }];
 const TH = { p: [-.026, -.006, -.022], d: [-.62, -.22, -.75], to: [.75, -.62, -.1], l: [.040, .031, .025], r: [.0145, .0122, .0106] };
 
-// 手勢：四指三節彎曲、拇指三節彎曲
+// 手勢：四指三節彎曲、拇指三節彎曲（後面兩個可省略：拇指根部往手指那邊、往掌心前面轉多少）
 const f4 = (a, b, c, k = 0) => [0, 1, 2, 3].map(i => [a + k * i, b + k * i, c]);
 export const POSE = {
   empty: { f: f4(.1, .2, .14, .05), t: [-.05, .1, .1] },
   open: { f: f4(.06, .1, .06, .02), t: [-.1, .05, .05] },
   scoop: { f: f4(.3, .36, .26), t: [.3, .15, .1] },
   cradle: { f: f4(.42, .4, .3), t: [.05, .15, .15] },
-  cone: { f: f4(.78, .82, .5, .06), t: [.72, .42, .3] },
-  cup: { f: f4(.5, .66, .46, .05), t: [.6, .3, .25] },
+  cone: { f: [[.3, .9, .31], [.79, .63, .46], [.91, .47, .48], [.86, .26, .17]], t: [-.24, .33, .51, -.17, .38] }, // 甜筒、杯子：照外壁的粗細算的，手指貼在外面，不會穿進去
+  cup: { f: [[.62, .37, .29], [.84, .3, .33], [.86, .23, .26], [.77, .2, .1]], t: [-.4, .3, .76, -.59, .06] },
   bowl: { f: f4(.34, .5, .34, .04), t: [.5, .22, .2] },
-  spoon: { f: f4(1.18, 1.3, .8, .04), t: [.85, .7, .4] },
+  spoon: { f: f4(1.18, 1.3, .8, .04), t: [.45, .9, .8, .6] },
   money: { f: f4(.02, .04, .03, .03), t: [-.15, .02, .02] },
-  grip: { f: [[.3, .34, .16], [.95, 1.05, .6], [1, 1.1, .65], [1.05, 1.15, .7]], t: [.1, .12, .1] }, // 握逼逼槌、水槍：食指伸直一點，像扣扳機
+  grip: { f: [[.3, .34, .16], [.95, 1.05, .6], [1, 1.1, .65], [1.05, 1.15, .7]], t: [.1, .12, .1] }, // 握水槍：食指伸直一點，像扣扳機
+  club: { f: [[.89, 1.37, .5], [1.26, 1.12, .85], [1.24, .96, .86], [1.02, .69, .79]], t: [.34, .83, .69, .6] }, // 握逼逼槌：每根手指都貼著握柄（照骨架和柄的粗細算出來的）
 };
 const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 // 手掌方向（右手，相對於身體面向）；左手取鏡像
@@ -50,7 +51,8 @@ function buildHand(side) {
   const palm = (x, y, z) => { let d = box(x, y, z, [0, 0, -.046], [.041, .0145, .043], .0135); d = smin(d, capsule(x, y, z, m([.028, -.004, -.02]), m([.03, -.005, -.055]), .0145, .013), .012); d = smin(d, capsule(x, y, z, m([-.018, -.006, -.02]), m([-.032, -.008, -.045]), .0155, .012), .014); return smin(d, capsule(x, y, z, [0, 0, -.01], [0, 0, .05], .024, .023), .02); };
   const fd = segs.slice(1), by = [0, 1, 2, 3, 4].map(k => fd.filter(s => s.f === k));
   const sdf = (x, y, z) => { let F = 1; for (const l of by) { let d = 1; for (const s of l) d = smin(d, capsule(x, y, z, s.a, s.b, s.ra, s.rb), .004); F = Math.min(F, d); } return smin(palm(x, y, z), F, .011); };
-  const g = meshSDF(sdf, side > 0 ? [-.092, -.034, -.182] : [-.066, -.034, -.182], side > 0 ? [.066, .026, .07] : [.092, .026, .07], .0038);
+  // 框要包住整隻手：拇指尖到 x -.096、y -.037，中指尖到 z -.184、手腕到 z .073，框太小指尖會被切成破洞（tests/hands_mesh.mjs 會檢查）
+  const g = meshSDF(sdf, side > 0 ? [-.1072, -.0492, -.1972] : [-.066, -.0492, -.1972], side > 0 ? [.066, .026, .0776] : [.1072, .026, .0776], .0038);
   const P = g.attributes.position, si = [], sw = [];
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i); let best = 0, bd = 1; fd.forEach(s => { const d = capsule(x, y, z, s.a, s.b, s.ra, s.rb); if (d < bd) { bd = d; best = s.f; } });
@@ -63,7 +65,7 @@ function buildHand(side) {
   const mesh = new THREE.SkinnedMesh(g, mat('clay', 0xf0bd98)); root.updateMatrixWorld(true); mesh.bindMode = THREE.DetachedBindMode; mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4()); mesh.frustumCulled = false;
   return { mesh, root, fingers, thumb, axis };
 }
-const L1 = .3, L2 = .27, X = V(1, 0, 0), TQ = new THREE.Quaternion(), IQ = new THREE.Quaternion(), MX = new THREE.Matrix4(), FAN = [1, -1].map(s => FING.map(F => new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), F.fan * s)));
+const L1 = .3, L2 = .27, X = V(1, 0, 0), UP = V(0, 1, 0), TQ = new THREE.Quaternion(), IQ = new THREE.Quaternion(), MX = new THREE.Matrix4(), FAN = [1, -1].map(s => FING.map(F => new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), F.fan * s)));
 export class Arm {
   constructor(side, scene) {
     this.side = side; this.hand = buildHand(side); this.root = new THREE.Group(); scene.add(this.root); this.grip = new THREE.Group(); this.grip.add(this.hand.mesh); this.root.add(this.grip);
@@ -71,7 +73,7 @@ export class Arm {
     const fo = meshSDF((x, y, z) => { const w = Math.sin(z * 90) * .0016 + Math.sin(z * 47 + x * 30) * .0016; return smin(capsule(x, y, z, [0, 0, 0], [0, 0, -L2 + .035], .053, .036) + w, capsule(x, y, z, [0, 0, -L2 + .045], [0, 0, -L2 + .025], .041, .041), .008); }, [-.066, -.066, -L2 - .03], [.066, .066, .066], .009);
     this.up = new THREE.Mesh(up, cloth); this.fo = new THREE.Mesh(fo, cloth); this.root.add(this.up, this.fo);
     for (const o of [this.up, this.fo]) o.frustumCulled = false;
-    this.pos = V(); this.vel = V(); this.spin = V(); this.goal = new THREE.Quaternion(); this.fix = new THREE.Quaternion(); this.fv = [0, 1, 2, 3, 4].map(() => [0, 0, 0]); this.quat = new THREE.Quaternion(); this.cur = { f: f4(.3, .3, .2), t: [.1, .1, .1] };
+    this.pos = V(); this.vel = V(); this.spin = V(); this.goal = new THREE.Quaternion(); this.fix = new THREE.Quaternion(); this.fv = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0, 0]); this.quat = new THREE.Quaternion(); this.cur = { f: f4(.3, .3, .2), t: [.1, .1, .1, 0, 0] };
   }
   /** 全部是身體座標（原點在眼睛、-Z 是正前方），root 每格跟著鏡頭走。位置和角度都用臨界阻尼：起步、轉向都是漸變，不會甩過頭 */
   update(dt, shoulder, target, quat, pose, k = 14) {
@@ -96,6 +98,7 @@ export class Arm {
     const c = this.cur, H = this.hand, W = 20, E = Math.exp(-W * dt), to = (arr, v, j, g) => { const x = arr[j] - g, t = (v[j] + W * x) * dt; v[j] = (v[j] - W * t) * E; arr[j] = g + (x + t) * E; };
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { to(c.f[i], this.fv[i], j, pose.f[i][j]); const b = H.fingers[i][j]; b.quaternion.setFromAxisAngle(X, -c.f[i][j]); if (!j) b.quaternion.premultiply(FAN[this.side > 0 ? 0 : 1][i]); }
     for (let j = 0; j < 3; j++) { to(c.t, this.fv[4], j, pose.t[j]); H.thumb[j].quaternion.copy(H.thumb[j].userData.q0).multiply(TQ.setFromAxisAngle(H.axis, c.t[j])); }
+    for (const j of [3, 4]) { to(c.t, this.fv[4], j, pose.t[j] || 0); if (c.t[j]) H.thumb[0].quaternion.premultiply(TQ.setFromAxisAngle(j > 3 ? X : UP, c.t[j] * (j > 3 ? 1 : this.side))); } // 第四個數字：拇指根部往手指那邊繞，握細柄用；第五個：往掌心前面繞，握杯子、甜筒用
     H.root.updateMatrixWorld(true);
   }
 }
