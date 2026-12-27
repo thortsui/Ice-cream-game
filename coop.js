@@ -121,7 +121,7 @@ export class Coop {
   /** 用掉了。自己手上的由自己的動作收尾 */
   on_end({ id, how }) { const at = this.at.get(id); if (at && this.mine(at)) { this.at.delete(id); this.view.delete(id); this.pk.delete(id); } else this.kill(id); if (how === 'miss') this.unfly(id); if (how === 'bank0' || how === 'bank1') { const G = how === 'bank1' ? this.K.W.register2 : this.K.W.register; G.want = 1; setTimeout(() => { G.want = 0; }, 600); } }
   /** 離開的人手上的東西掉到地上 */
-  on_fall({ id }) { const v = this.view.get(id); if (!v || !v.root) return this.kill(id); this.drop(id); this.view.delete(id); this.K.game.slip.tag('f' + id); this.K.game.shatter(v, v.root.position.clone().add(V(0, .15, 0)), V(0, 1, 0), V(rr(-1, 1), 1.2, rr(-1, 1)), .2, true); }
+  on_fall({ id }) { const v = this.view.get(id); if (!v || !v.root) return this.kill(id); for (const e of v.junk || v.items) if (e.type === 'money') e.value = 0; /* 錢已經回托盤 */ this.drop(id); this.view.delete(id); this.K.game.slip.tag('f' + id); this.K.game.shatter(v, v.root.position.clone().add(V(0, .15, 0)), V(0, 1, 0), V(rr(-1, 1), 1.2, rr(-1, 1)), .2, true); }
   on_drop({ npc, id, slip }) { const c = this.npc(npc), v = this.drop(id), S = this.K.game.slip, all = f => slip ? S.hush(f) : f(); this.view.delete(id); S.tag('d' + id); if (v && v.root) all(() => this.K.game.shatter(v, (c ? c.pos.clone() : v.root.position.clone()).setY(v.root.position.y + .1), V(0, 1, 0), V(rr(-1, 1), 1.5, rr(-1, 1)), .2, true)); S.from = 0; }
   on_cash({ c, t, s, n, f }) { const g = this.K.game, W = this.K.W; this.top = c; if (!g.all) g.locks.total(c); t.forEach((v, i) => { if (g.till[i].v !== v) { g.till[i].v = v; g.redoTray(n === i && f ? V(...f) : null, i); if (n === i && f) sfx.coin(); } }); if (W.sink.money !== s) { W.sink.money = s; this.pile(); } }
   /* ---------- 錢算誰的：放進收銀機的人 ---------- */
@@ -304,7 +304,7 @@ export class Coop {
   left(id) {
     const g = this.K.game, m = g.mates.get(id); this.lost.delete(id); if (this.boss) {
       this.bank.leave(id); const d = { l: this.bank.list() }; this.tell('rich', d); this.on_rich(d);
-      this.free(id); g.mopper.left(id); this.tools.left(id); this.movers.left(id); const h = this.L.in('h' + id), p = this.L.in('p' + id); let cash = 0; if (p) { cash += this.view.get(p.id).cash; this.end(p.id, 'left'); } if (h) { const v = this.viewOf(h.id); cash += v.money; for (const e of v.junk || v.items) if (e.type === 'money') e.value = 0; this.L.end(h.id); this.tell('fall', { id: h.id }); this.on_fall({ id: h.id }); } if (cash) g.putMoney(cash, m && m.state ? m.pos.clone().setY(1.1) : V(0, 1.2, 0), 0);
+      this.free(id); g.mopper.left(id); this.tools.left(id); this.movers.left(id); const h = this.L.in('h' + id), p = this.L.in('p' + id); let cash = 0; if (p) { cash += this.view.get(p.id).cash; this.end(p.id, 'left'); } if (h) { const v = this.viewOf(h.id); cash += v.money; this.L.end(h.id); this.tell('fall', { id: h.id }); this.on_fall({ id: h.id }); } if (cash) g.putMoney(cash, m && m.state ? m.pos.clone().setY(1.1) : V(0, 1.2, 0), 0);
       this.L.robbed.delete(id); for (const k of [this.raw, this.tl, this.pace, this.knocked]) k.delete(id); for (const k of [...this.pool.keys()]) if (k[0] === String(id)) this.pool.delete(k);
     } if (m) { if (m.purse) m.purse.mesh.removeFromParent(); m.gone = true; m.dispose(); g.mates.delete(id); }
   }

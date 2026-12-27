@@ -123,7 +123,7 @@ export class Furniture {
   }
   /** 直線飛的每一格 */
   glide(F, dt) {
-    const L = F.line, b = F.b, a = L.at(F.was, V()), s = Math.min(F.stop, L.s + L.sp * dt), p = L.at(s, V()), w = F.spin, q = new THREE.Quaternion(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize().multiply(F.g.quaternion); F.fly += dt; F.big = Math.min(1, F.big + dt * 5); const guest = this.game.guest, hit = !guest && this.meets(F, a, p, .34); if (hit) p.copy(a).lerp(p, hit.k);
+    const L = F.line, b = F.b, a = L.at(F.was, V()), s = Math.min(F.stop, L.s + L.sp * dt), p = L.at(s, V()), w = F.spin, q = new THREE.Quaternion(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize().multiply(F.g.quaternion); F.fly += dt; F.big = Math.min(1, F.big + dt * 5); const guest = this.game.guest, hit = !guest && this.meets(F, a, p, F.man && s >= F.stop - 1e-6 ? .5 : .34); /* 準心對著人丟的：停在他身前也算打中 */ if (hit) p.copy(a).lerp(p, hit.k);
     L.s = F.was = s; this.set(F, p.x, p.y, p.z, q.x, q.y, q.z, q.w); F.sync(); if (!hit && s < F.stop - 1e-6) return;
     F.line = null; F.at = p.clone(); const r = F.R + .04, B = b.position; B.x = clamp(B.x, ROOM.x0 + r, ROOM.x1 - r); B.z = clamp(B.z, ROOM.z0 + r, ROOM.z1 - r); B.y = Math.max(B.y, F.hh * .6); this.set(F, B.x, B.y, B.z, q.x, q.y, q.z, q.w); F.last = p.clone(); F.mv = 1e-6; b.linearDamping = .02; b.angularDamping = .2; this.W.phys.addBody(b); b.wakeUp(); F.told = false;
     const v = L.d.clone().multiplyScalar(L.sp); if (guest) { F.mv = 0; this.on(F); } b.velocity.copy(v); if (hit) { this.strike(F, hit.c, p); return; } F.live = false; const n = F.wall; if (n) { const k = v.dot(n); v.addScaledVector(n, -k).multiplyScalar(.45).addScaledVector(n, Math.max(0, -k) * .22); } if (guest) { b.velocity.setZero(); /* 訪客的位置只照房主 */ F.drift = v; F.fly = 0; sfx.thud(.4 + (F.power || 0) * .5); return; } b.velocity.copy(v); b.angularVelocity.set(w.x, rr(-1.5, 1.5), w.z); sfx.thud(.4 + F.power * .5);
@@ -158,7 +158,7 @@ export class Furniture {
   shoot(F, o, d, a, power, by) {
     const { ray, targets } = this.K; ray.set(o, d); ray.far = 30; const hit = ray.intersectObjects(by ? targets(by) : targets(), false)[0], n = hit ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : null; if (n && n.dot(d) > 0) n.negate(); let s = hit ? hit.distance : 12;
     /* 中心停在離表面一個身體遠的地方，還是在準心的線上，不會插進牆裡 */ if (hit) s -= hit.object.userData.npc || hit.object.userData.mate ? .1 : Math.min((n.y > .7 ? F.hh : F.R) / Math.max(-n.dot(d), .12), s * .6); const r = F.R + .04; for (const [k, a, b] of [['x', ROOM.x0 + r, ROOM.x1 - r], ['z', ROOM.z0 + r, ROOM.z1 - r]]) if (Math.abs(d[k]) > 1e-4) { const e = ((d[k] > 0 ? b : a) - o[k]) / d[k]; if (e > 0) s = Math.min(s, e); } s = Math.max(.35, s);
-    const [v0, dv] = FAST[F.kind]; F.power = power; this.hurl(F, o, d, a, v0 + dv * power, s, n, by);
+    const [v0, dv] = FAST[F.kind]; F.power = power; F.man = !!hit && !!(hit.object.userData.npc || hit.object.userData.mate); this.hurl(F, o, d, a, v0 + dv * power, s, n, by);
   }
   /** 手的目標（身體座標）；椅子用右手握住中間的柱子，桌子兩手抬桌邊 */
   hands(s, o) {
