@@ -1,5 +1,5 @@
 // 存檔：真的瀏覽器。用法：node tests/savefix.mjs [a b c d e f g h]（不給＝a～e）
-//  a 載入途中離開、切背景　b 壞掉、清空、舊格式　c 停用、空間滿　d 兩個頁面、上一頁、重新開始　e 房主每條路徑（兩台收銀機、洗手台、劫匪…）　f 訪客　g 隨機玩、隨機當機 [輪數] [種子]，SECS＝最多幾秒　h 整個瀏覽器被強制關掉（只在自己的電腦跑）
+//  a 載入途中離開、切背景　b 壞掉、清空、舊格式　c 停用、空間滿　d 兩個頁面、上一頁、重新開始　e 房主每條路徑（兩台收銀機、洗手台、劫匪…）　f 訪客　g 隨機玩、隨機當機 [輪數] [種子]，SECS＝最多幾秒　h 整個瀏覽器被強制關掉（只在自己的電腦跑）　i 三支手機隨機放錢、重新整理、切背景，最後隨機當機 [局數] [種子]　j 更新版本 <舊版資料夾>
 import { ok } from './play.mjs'; import { chromium, webkit, serve } from './serve.mjs'; import { team } from './team.mjs';
 const A = process.argv.slice(2), want = k => A.length ? A[0] === k : 'abcde'.includes(k), w = ms => new Promise(r => setTimeout(r, ms)), slow = process.platform === 'linux' ? 5 : 1, WK = !!process.env.WEBKIT, KEY = 'iceSave', J = (cash, o = {}) => JSON.stringify({ v: 1, cash, tut: true, open: [], ...o });
 const args = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], errors = [];
@@ -80,6 +80,27 @@ if (want('g')) {
     const o = await p.evaluate(() => [__game.game.cash, JSON.parse(localStorage.getItem('iceSave')).cash]); if (o[0] !== o[1] || !Number.isInteger(o[0])) bad.push({ n, w: '還沒存', o, log }); sum += o[0] - T; T = o[0]; const x = R(), k = x < .5 ? '當機' : x < .65 ? '重新整理' : x < .8 ? '關分頁' : x < .9 ? '換網址' : '清掉主存檔'; how[k] = (how[k] || 0) + 1; if (k === '當機') { await crash(p); p = await tab(c, false); } else if (k === '關分頁') { await p.close(); p = await tab(c, false); } else if (k !== '重新整理') await blank(p); if (k === '清掉主存檔') { await w(150); await p.evaluate(() => localStorage.removeItem('iceSave')); }
   }
   ok(`隨機玩、隨機關閉 ${n} 輪：差錯 ${bad.length} 次`, !bad.length, bad.slice(0, 3)); console.log('賺了', sum, JSON.stringify(how), '最後', T, Math.round((Date.now() - t0) / 1000) + ' 秒'); await c.close();
+}
+/* 更新版本：同一個網址先跑舊版（真的舊程式），再換成新版；舊頁面還開著也不能弄丟 */
+if (want('j')) {
+  const fs = await import('fs'), T = { js: 'text/javascript', html: 'text/html' }; let old = true; const { c, p } = await phone(J(2000)); await c.route(u => u.href.startsWith(sv.url), r => { let f = new URL(r.request().url()).pathname; if (f === '/') f = '/index.html'; const e = f.split('.').pop(); return old && T[e] && fs.existsSync(A[1] + f) ? r.fulfill({ body: fs.readFileSync(A[1] + f), contentType: T[e] + '; charset=utf-8' }) : r.continue(); });
+  const ver = p => p.evaluate(() => window.VER), leave = p => p.evaluate(() => dispatchEvent(new Event('pagehide'))); await enter(p); const v0 = await ver(p); await w(300); await go(p); await bank(p, 150); await w(300); old = false;
+  const q = await tab(c); await w(300); ok('舊版賺的錢，換成新版還在', v0 !== await ver(q) && await label(q) === '已存 $2150', [v0, await ver(q), await label(q)]); await go(q); await bank(q, 300); await w(300); await leave(p); await p.close(); await q.close();
+  const r = await tab(c); await w(300); ok('舊頁面還開著、比較晚離開：新版賺的錢也還在', await label(r) === '已存 $2450' && String(await both(r)) === '2450,2450', [await label(r), await both(r)]); await c.close();
+}
+/* 三支手機：隨機放錢、重新整理、切背景，最後隨機一起當機；每支手機的兩份存檔都對帳 */
+if (want('i')) {
+  const N = +A[1] || 3; let seed = +A[2] || 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, bad = [], how = {}; let n = 0, puts = 0; const t0 = Date.now(), lim = (+process.env.SECS || 1e9) * 1000;
+  for (; n < N && Date.now() - t0 < lim; n++) {
+    const W0 = [0, 1, 2].map(() => Math.floor(R() * 3000)), log = [], T = await team(3, { name: 'ri' + A[2] + '_' + n, hostSave: J(W0[0]), save: [J(W0[1]), J(W0[2])] }), M = [...W0]; const calm = q => q.ev(() => { __game.game.spawning = false; if (__game.game.co.boss) __game.game.co.trust = true; });
+    try {
+      await T.up({ all: false }); const h = T.P[0], put = async i => { const q = T.P[i], v = 5 * Math.ceil(R() * 60); for (const j of [0, 1, 2]) if (j !== i) await T.P[j].at(j * 2 - 2, -7, 0, 1, -9); /* 別人站在收銀機前，按互動會變成把錢遞給他 */ await h.ev(([id, v]) => { const c = __game.game.co; c.purse(id, v); if (id === 1) { c.K.setPurse(v); c.bindPurse(c.L.in('p1').id, v); } }, [i + 1, v]); await q.wait(() => !!__game.game.purse); await q.use('register'); for (let t = 0; t < 4 && await q.ev(() => !!__game.game.purse); t++) { await w(300); if (await q.ev(() => !!__game.game.purse)) await q.use('register'); } if (await q.ev(() => !!__game.game.purse)) throw new Error('放不進收銀機 ' + (i + 1)); const L = await h.ev(() => __game.game.co.L ? [...__game.game.co.L.items.values()].filter(o => o.at[0] === 'p').map(o => o.at) : []); if (L.length) throw new Error('錢還在手上 ' + L); M[i] += v; puts++; log.push([i + 1, v]); };
+      for (let k = 0, m = 4 + R() * 6; k < m; k++) { const x = R(), i = Math.floor(R() * 3), q = T.P[i]; if (x < .7) await put(i); else if (x < .85) { log.push([i + 1, '重新整理']); how.重新整理 = (how.重新整理 || 0) + 1; await q.p.reload(); await q.wait(() => window.__game && __game.game.co && __game.game.co.live, null, 40000); await w(700); await calm(q); await h.wait(() => __game.game.co.room.players.size === 3 && [...__game.game.co.room.players.values()].every(p => p.on), null, 20000); } else { log.push([i + 1, '切背景']); await q.ev(() => { document.dispatchEvent(new Event('visibilitychange')); __game.kit().keep(); }); } }
+      const end = R() < .4 ? [0, 1, 2] : [Math.floor(R() * 3)]; log.push(['當機', end.map(i => i + 1).join()]); how.當機 = (how.當機 || 0) + end.length; if (R() < .6) await put(end[0]); await Promise.all(end.map(i => crash(T.P[i].p))); await w(300);
+      const c = await T.ctx[0].newPage(); await c.goto(T.sv.url + 'manifest.webmanifest'); const got = await c.evaluate(async () => { const o = []; for (const i of [1, 2, 3]) { const b = await new Promise(r => { const q = indexedDB.open('p' + i + 'iceSave', 1); q.onsuccess = () => { const g = q.result.transaction('s').objectStore('s').get('save'); g.onsuccess = () => r(g.result); }; q.onerror = () => r(null); }); o.push([JSON.parse(localStorage.getItem('p' + i + 'iceSave')).cash, JSON.parse(b).cash]); } return o; }); if (got.some((g, i) => g[0] !== M[i] || g[1] !== M[i])) bad.push({ n, 應該: M, 讀到: got, log }); if (T.errors.length) bad.push({ n, 錯誤: T.errors.slice(0, 2) });
+    } catch (e) { bad.push({ n, 沒跑完: String(e).slice(0, 200), log }); } await T.close();
+  }
+  ok(`三支手機隨機玩 ${n} 局、放錢 ${puts} 次：差錯 ${bad.length} 次`, !bad.length, bad.slice(0, 3)); console.log(JSON.stringify(how));
 }
 /* 整個瀏覽器在存好後幾毫秒內被砍掉（沒電、系統回收）：沒有任何事件，記憶體裡的都不見 */
 if (want('h')) {

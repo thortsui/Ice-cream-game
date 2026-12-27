@@ -1,4 +1,4 @@
-// 存檔的邏輯模型（不開瀏覽器）：node tests/savemodel.mjs [局數] [種子]
+// 存檔的邏輯模型（不開瀏覽器）：node tests/savemodel.mjs [局數] [種子]（一次最多約 5000 局，再多記憶體不夠，請換種子分次跑）
 // 假的 localStorage 和 IndexedDB，隨機：存錢、別人店裡入帳、開第二頁、重新開始、任何時刻當機、其中一份被清空或寫壞、空間滿。每次重開都對帳
 const N = +process.argv[2] || 3000; let seed = +process.argv[3] || 5; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = l => l[Math.floor(R() * l.length)], tick = () => new Promise(r => setImmediate(r));
 let ls, idb, full = false, idbDown = false, live = 0; const Q = []; // Q：還沒真的寫進去的交易
