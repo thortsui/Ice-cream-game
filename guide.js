@@ -4,7 +4,7 @@
 //   id    存檔用的名字，不要重複　lock 對應 progress.js 的 LOCKS　fresh:true 舊玩家也要教（之後才新增的功能）
 //   can(game) 現在能不能教（例如多人模式沒有貨架）；不能就先跳過
 //   instead:'某項' 取代原本那一項
-//   step  回傳 x.at(步驟名, 位置, 往上幾公尺, 短句)；短句寫手機的講法就好（按「互動」、按住「互動」、按「砸」），電腦會自動換成 E、F；要另外寫就放第五個參數。
+//   step  回傳 x.at(步驟名, 位置, 往上幾公尺, 短句)；短句寫手機的講法就好（按「互動」、按住「互動」、按「丟」），電腦會自動換成 E、F；要另外寫就放第五個參數。
 //         準心對到了，短句會自動換成「按「互動」＋按鈕上的字」；這時不用指就回傳 null；學會了回傳 DONE。m 是這一項自己的暫存，重來會清空
 // 遇到才教的事（亂點餐的客人、黑道、看懂點單、錢…）在 tips.js
 // 只要一句話、不用一步一步教：teach.say(手機短句, 電腦短句, { sec: 3, once: '名字', pos: 位置 })，見下面的 say()
@@ -20,7 +20,7 @@ export const DONE = Symbol('學會了');
 const KEY = 'iceGuide', VER = 1, CALM = 90; // CALM：每一項教學最多讓黑道晚來幾秒
 const NAME = { milk: '牛奶', choc: '巧克力', straw: '草莓' };
 /** 手機的短句換成鍵盤的講法 */
-export const keyed = s => { const F = ['砸', ...Object.values(PROPS).map(p => p.verb)]; return s.replace(/按(住?)「([^」]+)」/g, (_, l, k) => `按${l} ${F.includes(k) ? 'F' : 'E'} `).replace(/放開手指/g, '放開 E').replace(/ (?=[，。…！]|$)/g, ''); };
+export const keyed = s => { const F = ['丟', ...Object.values(PROPS).map(p => p.verb)]; return s.replace(/按(住?)「([^」]+)」/g, (_, l, k) => `按${l} ${F.includes(k) ? 'F' : 'E'} `).replace(/放開手指/g, '放開 E').replace(/ (?=[，。…！]|$)/g, ''); };
 const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
 const balls = (h, f) => !!h && (h.raw ? [...h.raw, ...h.mix].some(e => e[0] === f) : h.items.some(i => i.type === 'ball' && i.f === f && !i.eaten));
 /** 手上這份有多少霜淇淋，1 以上算擠夠了（和客人的最低要求一樣） */
@@ -146,12 +146,12 @@ export class Teach {
   press(r) { const t = this.game.target; if (!r || !r.pos || /按|放開/.test(r.text) || ['wait', 'pay', 'soon', 'go'].includes(r.id) || !t || !t.label || t.d > t.reach || (t.run && t.run.no) || Math.hypot(t.pos.x - r.pos.x, t.pos.z - r.pos.z) > .42) return r; return { ...r, text: `按「互動」${t.label}`, kb: null }; }
 
   /* ---------- 一句話的提示（給拖把、衝刺、砸東西這類用） ---------- */
-  /** touch 手機短句；kb 電腦短句（不給就自動把「互動」換成 E、「砸」換成 F）。sec 顯示幾秒；once 給名字就只會出現一次（記在存檔）；pos 給位置就加箭頭。回傳有沒有排進去 */
+  /** touch 手機短句；kb 電腦短句（不給就自動把「互動」換成 E、「丟」換成 F）。sec 顯示幾秒；once 給名字就只會出現一次（記在存檔）；pos 給位置就加箭頭。回傳有沒有排進去 */
   say(touch, kb, { sec = 3, once = null, pos = null, skip = false } = {}) { const g = this.game; if (!g.tut || g.all || g.menu || (once && (this.done.has('say_' + once) || this.msg.some(m => m.once === once)))) return false; this.msg.push({ id: 'say', text: touch, kb, sec, once, pos, skip }); return true; }
   /** 自動出現的小提示：中途加入的新朋友、第一次對著桌椅、第一次搬起來 */
   tips(dt) {
     const g = this.game, t = g.target; if (g.guest && g.co && !this.hi) { this.hi = true; const s = load(); if (!s || !s.tut) { this.say('照客人想吃的做冰淇淋', null, { once: 'join1', sec: 3.5 }); this.say('對準東西，按「互動」', null, { once: 'join2', sec: 3.5 }); this.say('收到的錢，放進收銀機', null, { once: 'join3', sec: 3.5 }); } }
-    if (!this.cur && t && t.label && /^搬/.test(t.label) && t.d <= t.reach && !(t.run && t.run.no)) this.say(`按「互動」可以${t.label}`, null, { once: 'furn' }); if (g.lug) this.say('按「互動」放下，按「砸」丟出去', null, { once: 'lug', sec: 4 });
+    if (!this.cur && t && t.label && /^搬/.test(t.label) && t.d <= t.reach && !(t.run && t.run.no)) this.say(`按「互動」可以${t.label}`, null, { once: 'furn' }); if (g.lug) this.say('按「互動」放下，按「丟」丟出去', null, { once: 'lug', sec: 4 });
     if (!this.done.has('say_dash')) { if (g.dashAt > 0) { this.done.add('say_dash'); this.save(); } else if (!this.cur && !g.act && !this.msg.length && g.pace > 1 && (this.far = (this.far || 0) + this.dt) > 1) this.say('按「衝刺」，往前衝一段', '按 Shift，往前衝一段', { once: 'dash', sec: 4 }); } // 學會做冰之後，走一小段路才提；自己先會用就不提
     this.live.tips(dt);
   }

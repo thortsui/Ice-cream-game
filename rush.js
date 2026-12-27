@@ -62,7 +62,7 @@ export class Robber extends Customer {
     if (S === 'reel' && this.t > .55) this.go(this.exit(), 'flee', H.scared); super.think(dt, cam);
   }
   show(dt, eye) {
-    const S = this.state; if (!this.cried) { this.cried = true; if (!this.over) { const T = this.game.teach; T.x.hint('劫匪衝進來搶錢了！', 2.5); sfx.angry(); if (!T.mute) T.say('劫匪搶錢！砸他或把錢搶回來', '劫匪搶錢！按 F 砸他，或按 E 搶回錢', { once: 'robber', sec: 4.5 }); } } if (S === 'loot') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07); feel(this, this.over ? 'hurt' : 'angry'); this.up += ((this.over ? 1 : 0) - this.up) * (1 - Math.exp(-9 * dt)); super.show(dt, eye);
+    const S = this.state; if (!this.cried) { this.cried = true; if (!this.over) { const T = this.game.teach; T.x.hint('劫匪衝進來搶錢了！', 2.5); sfx.angry(); if (!T.mute) T.say('劫匪搶錢！丟他或把錢搶回來', '劫匪搶錢！按 F 丟他，或按 E 搶回錢', { once: 'robber', sec: 4.5 }); } } if (S === 'loot') this.reachAt.copy(this.game.world[this.S.tray].pos).setY(TOP + .07); feel(this, this.over ? 'hurt' : 'angry'); this.up += ((this.over ? 1 : 0) - this.up) * (1 - Math.exp(-9 * dt)); super.show(dt, eye);
     const h = wp(this.B['hand' + this.side]), e = wp(this.B['lowerArm' + this.side]), d = h.clone().sub(e).normalize(); this.gun.position.copy(h).addScaledVector(d, .05); this.gun.quaternion.setFromUnitVectors(V(0, 0, 1), V(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(1 - this.up * .8).addScaledVector(V(0, 1, 0), this.up).normalize()); if (this.wad) { this.wad.position.copy(wp(this.B['hand' + this.free])).y += .02; this.wad.rotation.y = this.yaw + .4; }
   }
   pose(cam) {

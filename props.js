@@ -15,7 +15,7 @@ import { Line, FAST, paceOf } from './throw.js';
 import { buildLounge, hold, inside, RACK, LOUNGE, DOOR } from './lounge.js';
 
 /* ---------- 可調整的數值 ---------- */
-/** at：收銀機總額到多少解鎖；verb：「砸」鍵上的字；once：用一次就沒了；at0：架上的位置（低排、高排） */
+/** at：收銀機總額到多少解鎖；verb：「丟」鍵上的字；once：用一次就沒了；at0：架上的位置（低排、高排） */
 export const PROPS = {
   tomato: { name: '番茄', at: 1000, verb: '丟番茄', once: true }, peel: { name: '香蕉皮', at: 2000, verb: '放香蕉皮', once: true }, pie: { name: '奶油派', at: 3000, verb: '丟派', once: true },
   bat: { name: '逼逼槌', at: 4500, verb: '敲一下' }, gun: { name: '水槍', at: 6000, verb: '噴水' }, ext: { name: '滅火器', at: 8000, verb: '噴白煙' }, paint: { name: '油漆槍', at: 10000, verb: '射油漆' },
@@ -148,7 +148,7 @@ export class Props {
   /** 沒有動作時手的樣子 */
   rest(o) { const G = this.game, H = HOLD[G.prop.k], X = this.X; if (H.spin && G.prop.m) G.prop.m.quaternion.copy(G.prop.q); /* 敲到一半被打斷也會轉回來 */ o.q = X.ORI[H.ori].clone(); if (H.lean) o.q.premultiply(TQ.setFromAxisAngle(V(1, 0, 0), -H.lean)); /* 手腕跟著握柄前傾，柄才會端正地橫過掌心 */ o.pose = X.POSE[H.pose]; o.p.add(V(...H.at)); o.p.y += .045; if (this.spraying) o.p.add(V(-.03, .02, -.03)); if (G.charge > .08) { const c = Math.min(1, G.charge); o.p.add(V(.05 * c, .05 * c, .15 * c)); } o.p.z += this.kick || 0; }
 
-  /* ---------- 「砸」鍵：按下、放開 ---------- */
+  /* ---------- 「丟」鍵：按下、放開 ---------- */
   down() { const G = this.game, k = G.prop.k; if (G.act && !G.act.soft) return; if (this.still) return; if (k === 'gun' || k === 'ext') { this.spraying = true; this.beat = 0; this.note(k); } else if (k === 'tomato' || k === 'pie') G.charge = 0; else if (this.cool <= 0) this.X.press(() => k === 'bat' ? this.swing() : k === 'peel' ? this.place() : this.shoot()); }
   up() { const G = this.game, k = G.prop.k, c = G.charge; this.stop(); if (c >= 0) { G.charge = -1; if ((!G.act || G.act.soft) && (k === 'tomato' || k === 'pie')) this.X.press(() => this.lob(Math.min(1, c))); } }
   stop() { this.spraying = false; }
@@ -269,7 +269,7 @@ export class Props {
     const G = this.game, { X } = this, t = G.time; this.room.update(dt, G.lug || this.team ? [...(G.lug ? [] : [G.player]), ...[...G.mates.values()].filter(m => m.state && !G.furn.with(m.id)).map(m => m.pos)] : G.folks(), this.warm); if (G.lug && Math.abs(G.player.x - DOOR.x) < DOOR.w + .15 && G.player.z > ROOM.z1 - .5 && t > (this.toldAt || -9) + 3) { this.toldAt = t; X.hint('先放下桌椅，才能進休息室', 2); } /* 搬著桌椅進不去，要說原因 */ this.cool -= dt; this.kick = damp(this.kick || 0, 0, 14, dt); const D = t - this.downAt; this.dip = D < P.me.down ? .92 * (D < .32 ? ease(D / .32) : D < .8 ? 1 : 1 - ease((D - .8) / (P.me.down - .8))) : 0; this.veil.update(dt);
     if (!this.warm && !G.locks.now && !G.locks.wait.length) { if (!G.all) this.locks.total(this.sum); this.locks.update(dt, X.cam.position, t, (k, p) => { X.hint('休息室多了' + PROPS[k].name + '！', 2.2); sfx.unlock(); buzz(40); if (this.room.g.visible) for (const c of [0xffd23e, 0x7cc4ee]) X.fx.burst(p.clone(), UP, c, .5, 10); G.spark.unlock(p, .6); }); }
     for (const k of KEYS) { const s = this.show[k], held = (G.prop && G.prop.k === k && !PROPS[k].once) || (this.team && this.team.out(k)); if (held) s.k = 0; else if (s.k < 1) s.k = Math.min(1, s.k + dt * (s.k < .3 ? .8 : 3)); s.g.scale.setScalar(Math.max(.001, s.k < .3 ? .001 : ease(s.k))); }
-    const lb = G.prop ? PROPS[G.prop.k].verb : '砸', n = this.key ||= document.getElementById('smash').lastChild; if (n.textContent !== lb) n.textContent = lb;
+    const lb = G.prop ? PROPS[G.prop.k].verb : '丟', n = this.key ||= document.getElementById('smash').lastChild; if (n.textContent !== lb) n.textContent = lb;
     if (this.spraying) { if (!G.prop || this.still || G.act && !G.act.soft) this.stop(); else { const k = G.prop.k, a = this.tip(), S = P[k], o = X.cam.position, b = this.aim(S.far); /* 噴到準心指的地方 */ if (b.distanceTo(o) < .6) b.copy(o).addScaledVector(X.look, .6); for (let i = 0; i < 2; i++) if (k === 'gun' || rnd() < .55) this.spray.emit(k, a, b); if ((this.beat -= dt) <= 0) { this.beat = P.tick; sfx[k === 'gun' ? 'glug' : 'shave'](); this.judge({ k, by: this.me, p: o.toArray(), d: X.look.toArray() }); } } }
     this.spring(dt); this.spray.update(dt, this.warm); for (const s of this.paints) if (s.fu) s.r = s.fu.held || s.fu.big < 1 ? 1e-4 : s.r0; /* 搬在手上的桌椅會畫小一點，油漆先收起來 */ if (this.paints.length && (this.look = (this.look || 0) - dt) <= 0) { this.look = .25; const live = new Set(X.fx.sp); this.paints = this.paints.filter(s => { if (!live.has(s)) return false; if (s.parent && !s.fade) { let q = s.parent; while (q.parent) q = q.parent; if (q !== G.scene) { X.fx.sp.splice(X.fx.sp.indexOf(s), 1); return false; } } return true; }); } // 東西被移除，上面的油漆一起移除
     if (!G.guest) this.crowd(dt, t); this.peels = this.peels.filter(o => { if (o.t < 1) { const L = o.line; L.s = Math.min(o.far, L.s + L.sp * dt); o.t = L.s >= o.far - 1e-6 ? 1 : (L.s - L.s0) / (o.far - L.s0) * .99; L.at(L.s, o.m.position); o.m.rotation.x = (1 - o.t) * 5; if (o.t >= 1) sfx.plop(); } if (!o.end) return true; o.end -= dt; if (o.kick) { o.m.position.addScaledVector(o.kick, dt * 2.4); o.m.position.y += dt * 1.1; o.m.rotation.y += dt * 14; } o.m.scale.setScalar(Math.max(.001, Math.min(1, o.end / .3) * 1.15)); if (o.end > 0) return true; o.m.removeFromParent(); return false; });
