@@ -382,4 +382,4 @@
   - 砸劫匪一下，錢就掉在地上可以撿；也可以對著他按「搶回錢」。他跑出門，錢就沒了。
   - 多人模式每個人看到的倒數、劫匪和金額都一樣，錢還是誰放進收銀機算誰的。
   - 新增 `rush.js`、`tests/rush.mjs`（a～c、ui、shots）、`tests/shake.mjs`（a、co）、`tests/robber.mjs`（a、b、co、mid）。
-  - 連結確認：上線後補。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
