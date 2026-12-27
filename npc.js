@@ -34,7 +34,8 @@ function plainOrder(open) {
   return { type, items };
 }
 /* ---------- 正確度與付款（容易調整） ---------- */
-export const SCORE = { iceMin: .3, flavor: 65, box: 25, extra: 8, size: 10, rMin: .05, rMax: .135, softMin: 70, junk: 8, shakeMin: 1, topMiss: 15, topPay: 20 };
+// shakeMin：奶昔要幾份才算足量；挖滿一匙是 0.95 份，所以一球就夠
+export const SCORE = { iceMin: .3, flavor: 65, box: 25, extra: 8, size: 10, rMin: .05, rMax: .135, softMin: 70, junk: 8, shakeMin: .9, topMiss: 15, topPay: 20 };
 /** made：{bottom:'cone'|'cup'|'spoon'|'shake'|null, extras, items:[{f,r,count}], blended, units, junk}，items 由下往上。
  *  extras 是多疊的甜筒、紙杯、湯匙和加上去的錢（每次算一件）；湯匙當底一定算容器錯誤。
  *  bottom 是由下往上的第一個容器；徒手捧冰球、上面才疊容器時也一樣。 */
