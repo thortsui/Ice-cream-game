@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), INK = 0x1b1a22, SKULL = [0, .118, -.004, .187, .177, .172]; // 頭骨：中心 xyz、三軸半徑（頭骨座標，公尺）
 
 /* ---------- 做形狀的小工具：c 顏色；lo＝遠景版，面數少 ---------- */
-class Pile {
+export class Pile {
   constructor(lo) { this.lo = lo; this.l = []; }
   add(g, c) { this.l.push([g, new THREE.Color(c)]); return g; }
   ball(x, y, z, rx, ry, rz, c, n = 14, tilt = 0) { const k = this.lo ? .5 : 1; return this.add(new THREE.SphereGeometry(1, Math.max(6, Math.round(n * 1.3 * k)), Math.max(4, Math.round(n * k))).scale(rx, ry, rz).rotateX(tilt).translate(x, y, z), c); }

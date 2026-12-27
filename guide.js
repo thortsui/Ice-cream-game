@@ -128,7 +128,7 @@ export class Teach {
     if (g.purse) return this.go('register', W.register.front, .1, '收銀機', '按「互動」把錢放進去'); if (g.till[0].v) return this.go('tray', W.tray.pos, .08, '托盤上的錢', '按「互動」拿錢'); const m = this.coin(); if (m) return this.press(m);
     if (mine.some(c => ['taste', 'topay', 'line', 'pay'].includes(c.state))) return { id: 'pay', text: '客人在吃了，等他付錢' };
     if (F.seen < 2.4) { // 先看客人要什麼
-      if (c) { const r = this.npc(c, `他想吃「${o.items.map(k => NAME[k]).join('＋')}甜筒」`); r.id = 'look'; if (this.sees(r.pos)) F.seen += this.dt; else { r.text = '客人來了！滑動畫面看他'; r.kb = '客人來了！按住滑鼠轉過去'; } return r; } if (F.t < 15 || mine.length) return { id: 'come', text: '客人要來了，等他走過來' };
+      if (c) { const r = this.npc(c, `看他頭上：想吃「${o.items.map(k => NAME[k]).join('＋')}甜筒」`); r.id = 'look'; if (this.sees(r.pos)) { F.seen += this.dt; const b = c.bubble.g.position; r.pos = V(b.x, b.y + .3, b.z); /* 箭頭指他頭上的圖 */ } else { r.text = '客人來了！滑動畫面看他'; r.kb = '客人來了！按住滑鼠轉過去'; } return r; } if (F.t < 15 || mine.length) return { id: 'come', text: '客人要來了，等他走過來' };
     }
     return this.go('cones', W.cones.pos, .12, '甜筒', '按「互動」拿甜筒');
   }
@@ -150,7 +150,7 @@ export class Teach {
   say(touch, kb, { sec = 3, once = null, pos = null, skip = false } = {}) { const g = this.game; if (!g.tut || g.all || g.menu || (once && (this.done.has('say_' + once) || this.msg.some(m => m.once === once)))) return false; this.msg.push({ id: 'say', text: touch, kb, sec, once, pos, skip }); return true; }
   /** 自動出現的小提示：中途加入的新朋友、第一次對著桌椅、第一次搬起來 */
   tips(dt) {
-    const g = this.game, t = g.target; if (g.guest && g.co && !this.hi) { this.hi = true; const s = load(); if (!s || !s.tut) { this.say('照客人的泡泡做冰淇淋', null, { once: 'join1', sec: 3.5 }); this.say('對準東西，按「互動」', null, { once: 'join2', sec: 3.5 }); this.say('收到的錢，放進收銀機', null, { once: 'join3', sec: 3.5 }); } }
+    const g = this.game, t = g.target; if (g.guest && g.co && !this.hi) { this.hi = true; const s = load(); if (!s || !s.tut) { this.say('照客人想吃的做冰淇淋', null, { once: 'join1', sec: 3.5 }); this.say('對準東西，按「互動」', null, { once: 'join2', sec: 3.5 }); this.say('收到的錢，放進收銀機', null, { once: 'join3', sec: 3.5 }); } }
     if (!this.cur && t && t.label && /^搬/.test(t.label) && t.d <= t.reach && !(t.run && t.run.no)) this.say(`按「互動」可以${t.label}`, null, { once: 'furn' }); if (g.lug) this.say('按「互動」放下，按「丟」丟出去', null, { once: 'lug', sec: 4 });
     if (!this.done.has('say_dash')) { if (g.dashAt > 0) { this.done.add('say_dash'); this.save(); } else if (!this.cur && !g.act && !this.msg.length && g.pace > 1 && (this.far = (this.far || 0) + this.dt) > 1) this.say('按「衝刺」，往前衝一段', '按 Shift，往前衝一段', { once: 'dash', sec: 4 }); } // 學會做冰之後，走一小段路才提；自己先會用就不提
     this.live.tips(dt);
