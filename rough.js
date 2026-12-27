@@ -168,6 +168,7 @@ export class RoughSquad {
   count(k) { return this.game.customers.filter(c => c.rough === k).length; }
   /** 有新客人要來時決定是不是特殊客人；回傳 null 就是一般客人 */
   make(slot, shop, o) {
+    if (this.on && this.ready && !this.game.guest && this.game.teach.live.odd(shop)) { this.last = 'odd'; return summon(this.game, slot, null, shop, { ...o, more: { r: 'odd' } }); } // 第一次教怎麼趕走亂點餐的人，不等配料解鎖
     if (!this.open) return null; const s = this.seen, k = this.pick(shop); s.all++; this.last = k; if (!k) return null; s[k]++; if (k === 'thug') this.wait = rr(...R.thug); return summon(this.game, slot, null, shop, { ...o, more: { r: k } });
   }
   /** 這一位的身分：黑道看時間；其他用抽的，會自動往設定的比例靠近。亂點餐的不會連續來兩位 */
@@ -179,7 +180,7 @@ export class RoughSquad {
   /** 正在店裡鬧事的黑道；還沒被惹火的不算 */
   get boss() { return this.game.customers.find(c => c.rough === 'thug' && c.mad && !c.fleeing && !c.out); }
   update(dt) {
-    const g = this.game; if (g.teach.quiet) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning) this.wait -= dt;
+    const g = this.game; if (g.teach.quiet || g.teach.live.calm) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning) this.wait -= dt;
     if (g.music) g.music.tense(!!this.boss); this.wads = this.wads.filter(w => this.fly(w, dt));
   }
   /** 這位客人會丟多少錢：不超過一份完美餐點 */

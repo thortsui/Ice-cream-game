@@ -91,6 +91,7 @@ export class Mop {
   /** 這一刻拖把頭在哪裡：沿著表面左右擺 */
   tipAt(a) { const side = V(1, 0, 0).applyAxisAngle(UP, this.game.yaw), p = side.addScaledVector(a.n, -side.dot(a.n)).normalize().multiplyScalar(Math.sin(a.t * MOP.beat) * MOP.sweep * a.k).add(a.p).addScaledVector(a.n, .006); const m = .13; p.x = clamp(p.x, ROOM.x0 + (Math.abs(a.n.x) > .5 ? .005 : m), ROOM.x1 - (Math.abs(a.n.x) > .5 ? .005 : m)); return p; }
   *hurl(power) {
+    this.game.threw = this.game.time;
     const { X, game: G } = this; if (!this.mine) return; /* 放手就飛出去，沒有預備動作 */
     X.ray.set(X.cam.position, X.look); X.ray.far = 30; const h = X.ray.intersectObjects(X.targets(this.me), false)[0], to = h ? h.point : X.cam.position.clone().addScaledVector(X.look, 12), p = X.cam.position.clone().addScaledVector(X.look, .35).add(V(.12, -.12, 0).applyAxisAngle(UP, G.yaw)), v = to.sub(p).normalize().multiplyScalar(MOP.fly * (.8 + .5 * power)), d = { a: 'throw', p: arr(p), v: arr(v) };
     if (G.co) { if (!(yield* X.ask('mop', d))) return; } else this.hear({ ...d, by: 1 }); G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(15); yield* X.wait(.17, k => X.rh(X.cam.position.clone().addScaledVector(X.look, .62).add(V(.08, -.12 - k * .06, 0).applyAxisAngle(UP, G.yaw)), X.ORI.reach, X.POSE.open, 26, G.yaw));
@@ -156,7 +157,7 @@ export class Mop {
 
   /* ================= 第一次有髒東西時的箭頭 ================= */
   lesson() {
-    let n = null; return { id: 'mop', lock: 'mop', name: '拖把', fresh: true, loud: true, can: g => { const T = g.teach, other = T.list.some(t => t.id !== 'mop' && !T.done.has(t.id) && g.open(t.lock) && (!t.can || t.can(g))), ok = !other && !g.co && !g.hold && !g.purse && !g.lug && !g.prop && (this.mine || this.at === 'rack' && !!this.mess()); if (!ok && !(n != null && this.stats.wiped > n)) { n = null; return false; } return true; },
+    let n = null; return { id: 'mop', lock: 'mop', name: '拖把', fresh: true, loud: true, can: g => { const T = g.teach, other = T.list.some(t => t.id !== 'mop' && !T.done.has(t.id) && g.open(t.lock) && (!t.can || t.can(g))), ok = !other && !g.hold && !g.purse && !g.lug && !g.prop && (this.mine || this.at === 'rack' && !!this.mess()); if (!ok && !(n != null && this.stats.wiped > n)) { n = null; return false; } return true; },
       step: x => { if (n == null) n = this.stats.wiped; if (this.stats.wiped > n) return DONE; if (!this.mine) return x.at('mop_take', { x: this.spot.x, y: 1.3, z: this.spot.z - .1 }, .12, '地上髒了，按「互動」拿拖把'); const p = this.mess(); return p && x.at('mop_wipe', p, .22, '按住「互動」擦掉'); } };
   }
   /** 離玩家最近、站在店裡看得到的一處髒東西 */

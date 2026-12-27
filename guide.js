@@ -6,6 +6,7 @@
 //   instead:'某項' 取代原本那一項
 //   step  回傳 x.at(步驟名, 位置, 往上幾公尺, 短句)；短句寫手機的講法就好（按「互動」、按住「互動」、按「砸」），電腦會自動換成 E、F；要另外寫就放第五個參數。
 //         準心對到了，短句會自動換成「按「互動」＋按鈕上的字」；這時不用指就回傳 null；學會了回傳 DONE。m 是這一項自己的暫存，重來會清空
+// 遇到才教的事（亂點餐的客人、黑道、看懂點單、錢…）在 tips.js
 // 只要一句話、不用一步一步教：teach.say(手機短句, 電腦短句, { sec: 3, once: '名字', pos: 位置 })，見下面的 say()
 import { LOCKS, load } from './progress.js';
 import { V } from './kit.js';
@@ -13,6 +14,7 @@ import { TOPS } from './toppings.js';
 import { score } from './npc.js';
 import { fit } from './shelf.js';
 import { PROPS } from './props.js';
+import { Moments, URGENT } from './tips.js';
 
 export const DONE = Symbol('學會了');
 const KEY = 'iceGuide', VER = 1, CALM = 90; // CALM：每一項教學最多讓黑道晚來幾秒
@@ -76,21 +78,21 @@ export const TOPICS = [flavor('choc'), flavor('straw'),
 
 export class Teach {
   /** x：{ coins, roof(), hint(字), happy(), sees(位置), keep(), reach }，由主程式提供 */
-  constructor(game, x) { this.game = game; this.x = x; this.list = TOPICS.slice(); this.done = new Set(); this.now = null; this.dt = 0; this.hush = false; /* 開場動畫播放時設成 true，播完改回 false */ this.reset();
+  constructor(game, x) { this.game = game; this.x = x; this.list = TOPICS.slice(); this.done = new Set(); this.now = null; this.dt = 0; this.hush = false; /* 開場動畫播放時設成 true，播完改回 false */ this.mute = false; /* 測試用：不要自動出現 tips.js 的內容 */ this.DONE = DONE; this.msg = []; this.live = new Moments(this); this.reset();
     this.kb = matchMedia('(hover:hover) and (pointer:fine)').matches; addEventListener('keydown', e => { if (/^(Key[WASDEF]|Space|Arrow)/.test(e.code)) this.kb = true; }, true); addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this.kb = false; else if (e.pointerType === 'mouse') this.kb = true; }, true); // 看最後用的是手指還是鍵盤滑鼠
   }
   add(t) { const i = t.instead ? this.list.findIndex(o => o.id === t.instead) : -1; i < 0 ? this.list.push(t) : this.list.splice(i, 1, t); }
-  reset() { this.cur = null; this.m = {}; this.now = null; this.rest = 1; this.calm = 0; this.trays = [0, 0]; this.f = { seen: 0, t: 0, order: null }; this.msg = []; this.was = this.game.tut; this.hi = false; }
+  reset() { this.cur = null; this.m = {}; this.now = null; this.rest = 1; this.calm = 0; this.trays = [0, 0]; this.f = { seen: 0, t: 0, order: null }; this.msg = []; this.was = this.game.tut; this.hi = false; this.live.reset(); }
   /** 讀「學會了哪些」。沒有紀錄（舊玩家第一次遇到）或壞掉時：自己存檔裡已經解鎖的都算學會 */
   load() {
-    this.reset(); let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { } if (o && o.v === VER && Array.isArray(o.done)) { this.done = new Set(o.done.filter(k => typeof k === 'string')); return; }
+    this.reset(); this.mute = false; let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { } if (o && o.v === VER && Array.isArray(o.done)) { this.done = new Set(o.done.filter(k => typeof k === 'string')); return; }
     const s = load(), cash = s ? s.cash : 0; this.done = new Set(this.list.filter(t => !t.fresh && cash >= LOCKS[t.lock].at).map(t => t.id)); this.save(); // 立刻寫下來，下次才分得出「還沒學完」和「舊玩家」
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify({ v: VER, done: [...this.done] })); } catch { } }
   /** 重新開始：全部重教 */
   forget() { this.reset(); this.done.clear(); this.save(); }
   /** 只供測試：現在已經解鎖的當作都學會（不寫進存檔） */
-  skip() { this.reset(); for (const t of this.list) if (this.game.open(t.lock)) this.done.add(t.id); }
+  skip() { this.reset(); this.mute = true; for (const u of URGENT) this.done.add(u.id); for (const t of this.list) if (this.game.open(t.lock)) this.done.add(t.id); }
   /** 錢放進收銀機了 */
   banked() { if (this.m.got) this.m.banked = true; }
   /** 黑道先等一下：正在學的時候晚點來，每一項最多 90 秒，不會永遠不來 */
@@ -98,11 +100,11 @@ export class Teach {
   /** 每一格算一次；this.now 是現在要指的地方 */
   update(dt) {
     const g = this.game, L = g.locks; this.dt = dt; const old = this.now; this.now = null; if (g.all || g.menu || g.halt || this.hush) return;
-    if (!g.tut) { this.was = false; this.now = this.first(old); return; } if (this.was === false) { this.was = true; this.x.happy(); this.say('完成！換你自己試試看', null, { sec: 3.5 }); } this.tips();
-    if (this.msg.length) { const m = this.msg[0]; if (m.once && !this.done.has('say_' + m.once)) { this.done.add('say_' + m.once); this.save(); } if ((m.sec -= dt) <= 0) this.msg.shift(); this.rest = Math.max(this.rest, .3); return; }
+    if (!g.tut) { this.was = false; this.now = this.first(old); return; } if (this.was === false) { this.was = true; this.x.happy(); this.say('完成！換你自己試試看', null, { sec: 3.5 }); } this.tips(dt); { const n = this.cur ? this.cur.id === 'ice' ? 1 : this.m.shop ?? -1 : -1; if (n >= 0 && g.purse && !this.m.got && this.trays[n] > 0 && !g.till[n].v) this.m.got = true; this.trays = g.till.map(t => t.v); } // 剛從這家店的托盤拿起來
+    const hot = this.live.urgent(dt); if (hot !== undefined && !this.msg.length) { this.now = hot; this.rest = Math.max(this.rest, 1.2); return; } // 眼前的事先教，做完再回來
+    if (this.msg.length) { const m = this.msg[0]; m.age = (m.age || 0) + dt; if (m.once && !this.done.has('say_' + m.once)) { this.done.add('say_' + m.once); this.save(); } if ((m.sec -= dt) <= 0) this.msg.shift(); this.rest = Math.max(this.rest, .3); return; }
     if (L.now || L.wait.length) { this.rest = Math.max(this.rest, .8); return; } if ((this.rest -= dt) > 0) return;
     if (this.cur && this.cur.can && !this.cur.can(g)) this.cur = null; if (!this.cur) { this.cur = this.list.find(t => !this.done.has(t.id) && g.open(t.lock) && (!t.can || t.can(g))) || null; this.m = {}; this.calm = 0; if (!this.cur) return; } this.calm += dt;
-    const n = this.cur.id === 'ice' ? 1 : this.m.shop ?? -1; if (n >= 0 && g.purse && !this.m.got && this.trays[n] > 0 && !g.till[n].v) this.m.got = true; this.trays = g.till.map(t => t.v); // 剛從這家店的托盤拿起來
     const r = this.cur.step(this, this.m); if (r !== DONE) { this.now = this.press(r || null); return; }
     this.done.add(this.cur.id); this.save(); this.x.hint(this.cur.name + ' 學會了！'); this.x.happy(); this.cur = null; this.rest = 1.6;
   }
@@ -145,17 +147,18 @@ export class Teach {
 
   /* ---------- 一句話的提示（給拖把、衝刺、砸東西這類用） ---------- */
   /** touch 手機短句；kb 電腦短句（不給就自動把「互動」換成 E、「砸」換成 F）。sec 顯示幾秒；once 給名字就只會出現一次（記在存檔）；pos 給位置就加箭頭。回傳有沒有排進去 */
-  say(touch, kb, { sec = 3, once = null, pos = null } = {}) { const g = this.game; if (!g.tut || g.all || g.menu || (once && (this.done.has('say_' + once) || this.msg.some(m => m.once === once)))) return false; this.msg.push({ id: 'say', text: touch, kb, sec, once, pos }); return true; }
+  say(touch, kb, { sec = 3, once = null, pos = null, skip = false } = {}) { const g = this.game; if (!g.tut || g.all || g.menu || (once && (this.done.has('say_' + once) || this.msg.some(m => m.once === once)))) return false; this.msg.push({ id: 'say', text: touch, kb, sec, once, pos, skip }); return true; }
   /** 自動出現的小提示：中途加入的新朋友、第一次對著桌椅、第一次搬起來 */
-  tips() {
+  tips(dt) {
     const g = this.game, t = g.target; if (g.guest && g.co && !this.hi) { this.hi = true; const s = load(); if (!s || !s.tut) { this.say('照客人的泡泡做冰淇淋', null, { once: 'join1', sec: 3.5 }); this.say('對準東西，按「互動」', null, { once: 'join2', sec: 3.5 }); this.say('收到的錢，放進收銀機', null, { once: 'join3', sec: 3.5 }); } }
     if (!this.cur && t && t.label && /^搬/.test(t.label) && t.d <= t.reach && !(t.run && t.run.no)) this.say(`按「互動」可以${t.label}`, null, { once: 'furn' }); if (g.lug) this.say('按「互動」放下，按「砸」丟出去', null, { once: 'lug', sec: 4 });
     if (!this.done.has('say_dash')) { if (g.dashAt > 0) { this.done.add('say_dash'); this.save(); } else if (!this.cur && !g.act && !this.msg.length && g.pace > 1 && (this.far = (this.far || 0) + this.dt) > 1) this.say('按「衝刺」，往前衝一段', '按 Shift，往前衝一段', { once: 'dash', sec: 4 }); } // 學會做冰之後，走一小段路才提；自己先會用就不提
+    this.live.tips(dt);
   }
   /** 現在畫面上要顯示的：{ pos, text, skip }；沒有就是 null */
-  get show() { const g = this.game; if (g.menu || g.all || g.halt || this.hush) return null; const m = g.tut && this.msg[0], r = m || (g.tut && g.prop && (this.cur || {}).id !== 'prop_' + g.prop.k ? null : this.now); return r && { id: r.id, pos: r.pos, text: this.kb ? r.kb || keyed(r.text) : r.text, skip: !m }; }
+  get show() { const g = this.game; if (g.menu || g.all || g.halt || this.hush) return null; const m = g.tut && this.msg[0], r = m || (g.tut && g.prop && !this.live.now && (this.cur || {}).id !== 'prop_' + g.prop.k ? null : this.now); return r && { id: r.id, pos: typeof r.pos === 'function' ? r.pos() : r.pos, text: this.kb ? r.kb || keyed(r.text) : r.text, skip: !m || m.skip }; }
   /** 按了「略過教學」：第一次的教學整段略過；解鎖後的只略過這一項 */
-  pass() { const g = this.game; if (!g.tut) { g.tut = this.was = true; this.x.keep(); } else if (this.cur) { this.done.add(this.cur.id); this.save(); this.cur = null; this.rest = 1.6; } this.now = null; }
+  pass() { const g = this.game; if (g.tut && this.msg.length && this.msg[0].skip) { this.msg.shift(); this.now = null; return; } if (g.tut && this.live.pass()) { this.now = null; this.rest = 1.6; return; } if (!g.tut) { g.tut = this.was = true; this.x.keep(); } else if (this.cur) { this.done.add(this.cur.id); this.save(); this.cur = null; this.rest = 1.6; } this.now = null; }
 
   /* ---------- 給每一項用的小工具 ---------- */
   get W() { return this.game.world; } get hold() { return this.game.hold; }

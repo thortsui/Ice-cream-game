@@ -111,7 +111,7 @@ export class Props {
   }
   fill(k) { const s = SHOW[k], g = this.show[k].g, L = this.locks && this.locks.L[k], dark = L && L.dark; if (dark) this.locks.paint(L, false); g.clear(); for (const [x, y, z] of s.l) { const m = make(k); m.scale.setScalar(s.s); m.position.set(x, y, z); m.rotation.set(0, s.ry || 0, s.rz || 0); m.castShadow = false; g.add(m); } if (dark) { this.locks.paint(L, true); L.sign.set(this.sum); } }
   /** 每樣道具解鎖後的教學：手空著才教，忙著做冰就先收起來；loud：教學時黑道照常來 */
-  lesson(k) { const D = PROPS[k]; let n = null; return { id: 'prop_' + k, lock: 'prop', name: D.name, fresh: true, loud: true, can: g => { const ok = this.open(k) && !g.hold && !g.purse && !g.lug && !g.co && (!g.prop || g.prop.k === k) || n != null && this.used[k] > n; if (!ok) n = null; return ok; }, step: (x, m) => { if (n == null) n = this.used[k] || 0; if ((this.used[k] || 0) > n) return DONE; const g = this.game, p = this.show[k].g.position, c = g.customers.find(c => c.state === 'wait'); if (g.prop) return inside(g.player) ? x.at('prop_out', { x: DOOR.x, y: 1.3, z: ROOM.z1 }, .2, `到外面按「${D.verb}」`) : c ? x.npc(c, `按「${D.verb}」用用看`) : x.at('prop_use', { x: g.player.x, y: 1.2, z: g.player.z - 3 }, .2, `按「${D.verb}」用用看`); return inside(g.player) ? x.at('prop_take', p, .28, '按「互動」拿' + D.name) : x.at('lounge', { x: DOOR.x, y: 1.5, z: ROOM.z1 - .1 }, .2, `去員工休息室拿${D.name}`); } }; }
+  lesson(k) { const D = PROPS[k]; let n = null; return { id: 'prop_' + k, lock: 'prop', name: D.name, fresh: true, loud: true, can: g => { const ok = this.open(k) && !g.hold && !g.purse && !g.lug && (g.prop ? g.prop.k === k : !(this.team && this.team.out(k))) || n != null && this.used[k] > n; if (!ok) n = null; return ok; }, step: (x, m) => { if (n == null) n = this.used[k] || 0; if ((this.used[k] || 0) > n) return DONE; const g = this.game, p = this.show[k].g.position, c = g.customers.find(c => c.state === 'wait'); if (g.prop) return inside(g.player) ? x.at('prop_out', { x: DOOR.x, y: 1.3, z: ROOM.z1 }, .2, `到外面按「${D.verb}」`) : c ? x.npc(c, `按「${D.verb}」用用看`) : x.at('prop_use', { x: g.player.x, y: 1.2, z: g.player.z - 3 }, .2, `按「${D.verb}」用用看`); return inside(g.player) ? x.at('prop_take', p, .28, '按「互動」拿' + D.name) : x.at('lounge', { x: DOOR.x, y: 1.5, z: ROOM.z1 - .1 }, .2, `去員工休息室拿${D.name}`); } }; }
   get team() { const c = this.game.co; return c ? c.tools : null; }
   /** 解鎖看的錢：單人是自己的總額，多人是全員合計這一局的最高值 */
   get sum() { const c = this.game.co; return c ? c.top : this.game.cash; }
@@ -153,7 +153,7 @@ export class Props {
   tip() { const h = this.game.prop; return this.nozzle(h.m, h.k); }
   nozzle(m, k) { m.updateWorldMatrix(true, false); return m.localToWorld(V(...HOLD[k].tip)); }
   /** 丟番茄、丟派 */
-  note(k) { this.used[k] = (this.used[k] || 0) + 1; }
+  note(k) { this.game.threw = this.game.time; this.used[k] = (this.used[k] || 0) + 1; }
   *lob(power) {
     const { X, game: G } = this, h = G.prop; if (!h) return; const k = h.k; h.m.updateWorldMatrix(true, false); const a = h.m.getWorldPosition(V()); this.drop(); this.note(k); this.launch(h, a, paceOf('prop', power), power); G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(15); yield* X.follows('R', .08);
   }

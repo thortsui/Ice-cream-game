@@ -150,6 +150,7 @@ export class Furniture {
   }
   *putting() { const F = this.game.lug, s = this.at; if (!F || !s || !s.ok || !this.fits(F, s.p)) return; const yaw = Math.atan2(Math.sin(this.game.yaw), Math.cos(this.game.yaw)); if (this.game.co) { if (!(yield* this.K.ask('furn', { a: 'put', i: this.L.indexOf(F), p: [s.p.x, 0, s.p.z], yaw }))) return; } else this.drop(F, s.p, yaw); yield* this.K.wait(.12); }
   *throwing(power) {
+    this.game.threw = this.game.time;
     const G = this.game, F = G.lug, { wait, cam, look } = this.K; if (!F) return; const o = cam.position.clone(), d = look.clone(), a = F.g.position.clone(); this.shoot(F, o, d, a, power, G.co ? G.co.id : 0); if (G.guest) this.co.toss(F, o, d, a, power);
     G.target = null; G.act.soft = G.act.thrown = true; sfx.whoosh(power); buzz(18); yield* wait(.15);
   }
