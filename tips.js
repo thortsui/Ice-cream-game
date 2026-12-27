@@ -6,7 +6,7 @@
 import { V } from './kit.js';
 import { LOCKS } from './progress.js';
 import { PROPS } from './props.js';
-import { score } from './npc.js';
+import { score, wants } from './npc.js';
 
 export const TEACH = {
   nth: 4, // 學會做冰之後，第幾位客人安排成亂點餐的（只有第一次）
@@ -75,10 +75,11 @@ export const TIPS = [
   { id: 'suit_in', busy: true, text: '西裝客：做得好會多給小費', if: (T, g) => { const c = near(g, 'suit', c => !c.mad && ['enter', 'wait'].includes(c.state) && c.pos.z > -8 && seen(T, c)); return c ? over(c) : false; } },
   { id: 'oops', busy: true, text: '砸到客人，他會生氣走掉', if: T => T.oops },
   { id: 'wad', busy: true, text: '砸西裝客，他會丟錢砸回來', if: (T, g) => !!near(g, 'suit', c => c.state === 'aim' || c.threw) },
+  { id: 'rush', busy: true, text: '急客人在倒數，先做他的', if: (T, g) => { const c = near(g, 'rush', c => c.state === 'wait' && seen(T, c)); return c ? over(c) : false; } },
   // 看懂點單
   { id: 'o_cup', busy: true, text: '泡泡畫紙杯，就要用紙杯裝', if: (T, g) => asks(T, g, o => o.type === 'cup') },
-  { id: 'o_two', busy: true, text: '泡泡裡的順序，從下往上做', if: (T, g) => asks(T, g, o => ['cone', 'cup'].includes(o.type) && o.items.length > 1) },
-  { id: 'o_top', busy: true, text: '泡泡寫的配料，記得灑上去', if: (T, g) => asks(T, g, (o, c) => !!o.top && !c.shop) },
+  { id: 'o_two', busy: true, text: '泡泡裡的順序，從下往上做', if: (T, g) => asks(T, g, o => o.type !== 'shake' && o.items && o.items.length > 1) },
+  { id: 'o_top', busy: true, text: '泡泡寫的配料，記得灑上去', if: (T, g) => asks(T, g, (o, c) => wants(o).length > 0 && !c.shop) },
   { id: 'o_soft', busy: true, text: '他要霜淇淋，用機器擠', if: (T, g) => asks(T, g, o => o.items.includes('soft')) },
   { id: 'o_shake', busy: true, text: '他要奶昔，用奶昔杯做', if: (T, g) => asks(T, g, o => o.type === 'shake') },
   { id: 'less', busy: true, text: '還沒做完，再看看他的泡泡', if: (T, g) => { const a = offer(T, g); return !!a && !fits(g, a[1]) && partial(a[0], a[1]); } },

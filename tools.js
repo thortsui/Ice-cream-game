@@ -32,7 +32,7 @@ export class Tools {
 
   /* ================= 房主：裁定 ================= */
   /** 拿著道具的人不能再拿別的（其他動作的要求先問這裡） */
-  bars(t, d, from) { if (this.own.has(from) && (['new', 'cash', 'coin', 'rob', 'steal', 'unshelf'].includes(t) || t === 'mop' && d.a === 'take')) return { no: 'full' }; return null; }
+  bars(t, d, from) { if (this.own.has(from) && (['new', 'cash', 'coin', 'rob', 'loot', 'steal', 'unshelf'].includes(t) || t === 'mop' && d.a === 'take')) return { no: 'full' }; return null; }
   do(d, from) {
     const { co, X, own } = this, G = this.game, me = own.get(from), a = d.a, k = me ? me.k : d.k, D = PROPS[k], b = co.body(from); if (!b) return { no: 'gone' };
     if (a === 'take') {

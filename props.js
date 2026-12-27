@@ -29,7 +29,7 @@ export const PROP = {
   me: { tomato: .35, pie: .35, bat: 1.7, peel: .7, paint: .12, down: 1.5, safe: 1.5, veil: 3, rest: 1.5, pie_s: 2.6, smoke_s: .9 }, // 玩家：被推幾公尺；倒下幾秒、之後幾秒不會再倒；視線最多連續被擋幾秒、之後至少清楚幾秒；派、白煙一次擋幾秒
 };
 const P = PROP, UP = V(0, 1, 0), KEYS = Object.keys(PROPS), TQ = new THREE.Quaternion(), CREAM = 0xfff6e4;
-const WALK = ['enter', 'toshelf', 'topay', 'line', 'toseat', 'leave', 'storm', 'prowl', 'hunt'], SEAT = ['sit', 'eat', 'stand'], GONE = ['storm', 'leave', 'angry', 'stagger', 'fall', 'slip', 'aim'];
+const WALK = ['enter', 'toshelf', 'topay', 'line', 'toseat', 'leave', 'storm', 'prowl', 'hunt', 'raid', 'flee'], SEAT = ['sit', 'eat', 'stand'], GONE = ['storm', 'leave', 'angry', 'stagger', 'fall', 'slip', 'aim'];
 
 /* ================= 造型：每一樣合成一個網格、共用一種材質 ================= */
 let PM; const propMat = () => PM ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 });
@@ -203,13 +203,13 @@ export class Props {
   soak(c, k, f, by = this.me) {
     c.foe = by;     this.game.bonk.hit({ who: c, src: k, dir: f, str: .3 }); const t = this.game.time, s = c.soak && t - c.soak.last < 1.2 ? c.soak : (c.soak = { t: 0, n: 0, from: c.pos.clone() }); s.t += P.tick; s.last = t; s.d = f.clone(); s.v = P[k].push; s.till = t + P.tick * 1.6; s.back = true; if (Math.floor(s.t / .36) !== Math.floor((s.t - P.tick) / .36) && c.rough !== 'thug') c.dodge(.9);
     if (c.rough === 'thug') { if (!c.fleeing && s.t >= P.bite[0] + P.bite[1] * s.n) { s.n++; this.strike(c, k, f, by); } return; } if (c.rough === 'suit' && !s.n && s.t > .3) { s.n = 1; this.stats.hits[k] = (this.stats.hits[k] || 0) + 1; c.annoy(); return; }
-    if (s.t < P.soak || GONE.includes(c.state) || c.fear) return; this.stats.hits[k] = (this.stats.hits[k] || 0) + 1; c.rough === 'odd' ? c.hit(f, .2, false, true) : scare(c);
+    if (c.rough === 'robber') { if (s.t > .3 && !c.over) this.strike(c, k, f, by); return; } if (s.t < P.soak || GONE.includes(c.state) || c.fear) return; this.stats.hits[k] = (this.stats.hits[k] || 0) + 1; c.rough === 'odd' ? c.hit(f, .2, false, true) : scare(c);
   }
   /** 沿著 d 推一段，分小步算牆和櫃檯；r 是身體半徑 */
   shift(p, d, L, r) { const W = this.game.world, low = Math.min(p.z, ROOM.z0 + .34), n = Math.max(1, Math.ceil(L / .1)); for (let i = 0; i < n; i++) { p.x = clamp(p.x + d.x * L / n, ROOM.x0 + r, ROOM.x1 - r); p.z = clamp(p.z + d.z * L / n, low, ROOM.z1 - r); W.push(p, r); for (const o of W.obst) { const x = p.x - o[0], z = p.z - o[1], q = Math.hypot(x, z), R = o[2] + r - .06; if (q < R && q > 1e-4) { p.x = o[0] + x / q * R; p.z = o[1] + z / q * R; } } } }
   /** 停止噴之後，被推開的客人回去做原本的事 */
   resume(c) {
-    const W = this.game.world, S = c.state; if (S === 'wait') { const [x, z] = c.S.wait[c.slot] || []; if (x != null && Math.hypot(c.pos.x - x, c.pos.z - z) > .2) c.go(W.path(c.pos, V(x, 0, z)), 'enter', 1.5); } else if (S === 'pay' && !c.paid && Math.hypot(c.pos.x - c.S.pay[c.spot][0], c.pos.z - c.S.pay[c.spot][1]) > .4) c.toPay(); else if (S === 'pick') this.game.shelf.walk(c); else if (['leave', 'storm'].includes(S)) { if (!c.out) c.path = c.exit(); } else if (WALK.includes(S) && c.path.length && !(c.rough === 'thug' && c.mad)) c.path = W.path(c.pos, c.path.at(-1));
+    const W = this.game.world, S = c.state; if (S === 'wait') { const [x, z] = c.S.wait[c.slot] || []; if (x != null && Math.hypot(c.pos.x - x, c.pos.z - z) > .2) c.go(W.path(c.pos, V(x, 0, z)), 'enter', 1.5); } else if (S === 'pay' && !c.paid && Math.hypot(c.pos.x - c.S.pay[c.spot][0], c.pos.z - c.S.pay[c.spot][1]) > .4) c.toPay(); else if (S === 'pick') this.game.shelf.walk(c); else if (['leave', 'storm', 'flee'].includes(S)) { if (!c.out) c.path = c.exit(); } else if (WALK.includes(S) && c.path.length && !(c.rough === 'thug' && c.mad)) c.path = W.path(c.pos, c.path.at(-1));
   }
   /** 走路踩到香蕉皮 */
   slip(c, o) {

@@ -9,24 +9,28 @@ import { shadowKind } from './batch.js';
 import { BAR, SPOT, TOP, ROOM, ICE, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeBall, makeSwirl, CONE, CUP, BOWL, SHAKE, mute } from './world.js';
 
 /* ---------- 點單機率（容易調整）：奶昔 20%，其他按原比例縮成 80% ---------- */
-export const ORDER = { cone: .6, shake: .2, mix: 1 / 3, one: .42, soft: .26, two: .22, three: .10, sameTwo: 1 / 3, top: .3 };
-/** 刨冰加幾種配料的機率：1、2、3 種 */
-export const ICE_ORDER = [.35, .4, .25];
+export const ORDER = { cone: .6, shake: .2, one: .42, soft: .23, two: .2, three: .06, ballSoft: .06, twoSoft: .03, sameTwo: 1 / 3, sameThree: .5, top: .3, top2: .25, // 一球、霜淇淋、兩球、三球、一球加霜淇淋、兩球加霜淇淋；sameThree 是三球裡有重複口味的比例；top2 是要加配料的人裡加兩種的比例
+  mix: [.62, .29, .09], softShake: .15 }; // 奶昔用幾種口味（1、2、3 種）；其中一種換成霜淇淋的比例
+/** 刨冰：加幾種配料的機率（1～4 種）；上面再加一球冰淇淋、加霜淇淋的機率 */
+export const ICE_ORDER = { tops: [.36, .37, .2, .07], ball: .14, soft: .05 };
+const some = (l, n) => { l = l.slice(); const o = []; while (o.length < n && l.length) o.push(l.splice(Math.floor(rnd() * l.length), 1)[0]); return o; }, nth = p => { let r = rnd(), i = 0; while (i < p.length - 1 && (r -= p[i]) >= 0) i++; return i; };
+const flavors = open => ['choc', 'milk', 'straw'].filter(f => f === 'milk' || open(f));
 const ALL = () => true;
-/** 約三成的客人會指定一種配料（奶昔也會）。open(id) 回答某樣東西解鎖了沒，客人只點已經解鎖的 */
-export function makeOrder(open = ALL) { const o = plainOrder(open); if (rnd() < ORDER.top && open('tops')) o.top = TOP_KEYS[Math.floor(rnd() * TOP_KEYS.length)]; return o; }
-/** 刨冰：一碗，加 1～3 種不同的配料 */
-export function makeIce() { const r = rnd(), n = r < ICE_ORDER[0] ? 1 : r < ICE_ORDER[0] + ICE_ORDER[1] ? 2 : 3, l = ICE_KEYS.slice(), tops = []; while (tops.length < n) tops.push(l.splice(Math.floor(rnd() * l.length), 1)[0]); return { type: 'bowl', items: ['ice'], tops }; }
+/** 約三成的客人會指定配料，一種或兩種（奶昔也會）。open(id) 回答某樣東西解鎖了沒，客人只點已經解鎖的 */
+export function makeOrder(open = ALL) { const o = plainOrder(open); if (rnd() < ORDER.top && open('tops')) { const l = some(TOP_KEYS, rnd() < ORDER.top2 ? 2 : 1); if (l.length > 1) o.tops = l; else o.top = l[0]; } return o; }
+/** 刨冰：一碗，加 1～4 種不同的配料，有些人上面還要一球冰淇淋或霜淇淋。plain：還在學做刨冰，先點簡單的 */
+export function makeIce(open = ALL, plain = false) { const o = { type: 'bowl', items: ['ice'], tops: some(ICE_KEYS, plain ? 1 + nth([.6, .4]) : 1 + nth(ICE_ORDER.tops)) }, r = rnd(); if (!plain && r < ICE_ORDER.ball) o.items.push(some(flavors(open), 1)[0]); else if (!plain && r < ICE_ORDER.ball + ICE_ORDER.soft && open('soft')) o.items.push('soft'); return o; }
+/** 很急的客人：只點一下子就做得好的 */
+export function makeEasy(open = ALL, shop = 0) { if (shop) return makeIce(open, true); const o = { type: rnd() < ORDER.cone ? 'cone' : 'cup', items: some(open('soft') ? [...flavors(open), 'soft'] : flavors(open), 1) }; if (rnd() < .25 && open('tops')) o.top = some(TOP_KEYS, 1)[0]; return o; }
 /** 客人指定的配料（一種或好幾種） */
 export const wants = o => o.tops || (o.top ? [o.top] : []);
 function plainOrder(open) {
-  const FL = ['choc', 'milk', 'straw'].filter(f => f === 'milk' || open(f)), N = FL.length; if (N < 2 && !open('soft')) return { type: 'cone', items: ['milk'] }; // 開場固定是牛奶甜筒
+  const FL = flavors(open), S = open('soft'), N = FL.length; if (N < 2 && !S) return { type: 'cone', items: ['milk'] }; // 開場固定是牛奶甜筒
   const i = Math.floor(rnd() * N), a = FL[i], other = () => N < 2 ? a : FL[(i + 1 + Math.floor(rnd() * (N - 1))) % N];
-  if (rnd() < ORDER.shake && open('shake')) return { type: 'shake', items: rnd() < ORDER.mix ? [a, other()] : [a] };
-  const type = rnd() < ORDER.cone ? 'cone' : 'cup', k = rnd(); let items;
-  if (k < ORDER.one) items = [a]; else if (k < ORDER.one + ORDER.soft) items = open('soft') ? ['soft'] : [a];
-  else if (k < ORDER.one + ORDER.soft + ORDER.two) items = [a, rnd() < ORDER.sameTwo ? a : other()];
-  else { const r = FL.filter(f => f !== a); if (rnd() < .5) r.reverse(); items = [a, ...r]; }
+  if (rnd() < ORDER.shake && open('shake')) { const l = some(FL, 1 + nth(ORDER.mix)); if (S && rnd() < ORDER.softShake) l[l.length - 1] = 'soft'; return { type: 'shake', items: l }; }
+  const type = rnd() < ORDER.cone ? 'cone' : 'cup', O = ORDER, two = () => [a, rnd() < O.sameTwo ? a : other()], k = nth([O.one, O.soft, O.two, O.three, O.ballSoft, O.twoSoft]); let items;
+  if (k === 1) items = S ? ['soft'] : [a]; else if (k === 2) items = two(); else if (k === 4) items = S ? [a, 'soft'] : [a]; else if (k === 5) items = S ? [...two(), 'soft'] : two(); else if (k < 1) items = [a];
+  else if (N < 3 || rnd() < O.sameThree) { const b = other(); items = [[a, a, b], [a, b, a], [a, b, b], [a, a, a]][nth([.3, .3, .3, .1])]; } else items = some(FL, 3);
   return { type, items };
 }
 /* ---------- 正確度與付款（容易調整） ---------- */
@@ -54,27 +58,33 @@ export const price = (order, made, a, total) => charge(pay(order.items.length, a
 export const verdict = a => a >= 95 ? '完美！' : a >= 70 ? '好吃！' : a >= 45 ? '還行吧…' : '這不是我要的…';
 
 /* ---------- 頭上的 3D 對話框 ---------- */
-let bubG, tailG, cupG; const strawG = new THREE.CylinderGeometry(.007, .007, .17, 10), wordG = new THREE.PlaneGeometry(.6, .225), nameG = new THREE.PlaneGeometry(.36, .09);
+let bubG, tailG, cupG; const strawG = new THREE.CylinderGeometry(.007, .007, .17, 10), wordG = new THREE.PlaneGeometry(.6, .225), nameG = new THREE.PlaneGeometry(.36, .09), nameG2 = new THREE.PlaneGeometry(.36, .153), clockG = new THREE.PlaneGeometry(.2, .2);
 class Bubble {
   constructor(scene) { this.g = new THREE.Group(); bubG ||= rbox(.46, .52, .06, .05); tailG ||= new THREE.ConeGeometry(.05, .12, 14); const m = mat('clay', 0xf4eee0), t = mesh(tailG, m, 0, -.3, 0, false); t.rotation.x = Math.PI; this.box = new THREE.Group(); this.box.add(mesh(bubG, m, 0, 0, 0, false), t); this.g.add(this.box); scene.add(this.g); this.s = 0; this.want = 0; this.scene = scene; }
   order(o) {
     if (o.type === 'none') return; if (o.type === 'dish') { const g = this.inner = makeDish(o.dish); g.position.z = .1; g.traverse(m => { m.castShadow = false; }); this.box.add(g); return; } // 亂點餐的客人
     const g = this.inner = new THREE.Group(), r = .062; let y;
-    if (o.type === 'shake') { g.add(makeShakeCup()); cupG ||= new THREE.CylinderGeometry(SHAKE.r1 - .002, SHAKE.r0, SHAKE.y1 - SHAKE.y0 - .03, 26); const c = mesh(cupG, this.cm = new THREE.MeshStandardMaterial({ color: mixColor(o.items.map(f => [f, 1])), roughness: .4 }), 0, (SHAKE.y1 + SHAKE.y0 - .03) / 2, 0); const st = mesh(strawG, mat('clay', 0x8ba09b), .02, SHAKE.h + .02, 0); st.rotation.z = -.2; g.add(c, st); o.items.forEach((f, i) => { const b = makeBall(f); b.scale.setScalar(.036); b.position.set((i - (o.items.length - 1) / 2) * .075 - .012, SHAKE.h + .012, .03); g.add(b); }); y = SHAKE.h + .1; }
+    if (o.type === 'shake') { g.add(makeShakeCup()); cupG ||= new THREE.CylinderGeometry(SHAKE.r1 - .002, SHAKE.r0, SHAKE.y1 - SHAKE.y0 - .03, 26); const c = mesh(cupG, this.cm = new THREE.MeshStandardMaterial({ color: mixColor(o.items.map(f => [f, 1])), roughness: .4 }), 0, (SHAKE.y1 + SHAKE.y0 - .03) / 2, 0); const st = mesh(strawG, mat('clay', 0x8ba09b), .02, SHAKE.h + .02, 0); st.rotation.z = -.2; g.add(c, st); o.items.forEach((f, i) => { const s = f === 'soft', b = s ? makeSwirl() : makeBall(f), n = o.items.length; b.scale.setScalar(s ? .095 / b.userData.h : n > 2 ? .033 : .036); b.position.set((i - (n - 1) / 2) * (n > 2 ? .062 : .075) - .012, SHAKE.h + (s ? -.02 : .012), .03); g.add(b); }); y = SHAKE.h + .1; }
     else { const C = o.type === 'cone' ? CONE : o.type === 'bowl' ? BOWL : CUP; g.add(o.type === 'cone' ? makeCone() : o.type === 'bowl' ? makeBowl() : makeCup()); y = C.h; o.items.forEach((f, i) => { if (f === 'ice') { const s = makeSnow(); s.scale.set(BOWL.r * .98, BOWL.r * 1.05, BOWL.r * .98); s.position.y = y - .008; g.add(s); y += BOWL.r * 1.05; } else if (f === 'soft') { const s = makeSwirl(); s.scale.setScalar(.155 / s.userData.h); s.position.y = y - .004; g.add(s); y += .15; } else { const b = makeBall(f); b.scale.setScalar(r); b.position.y = y + (i ? r * .72 : r * .45); g.add(b); y = b.position.y + r; } }); }
-    this.heaps = []; if (o.tops) o.tops.forEach((k, i) => { // 刨冰：每種配料各一小堆，放在雪堆正面
-      const n = o.tops.length, a = n < 2 ? 0 : (i / (n - 1) - .5) * 1.75, h = new Heap({ r: .036 }, { size: 1.25, shadow: false }); h.add(k, Math.round(TOPS[k].pinch * 1.3)); const e = .62, d = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); h.g.position.copy(d).multiplyScalar(BOWL.r * .97).y += BOWL.h - .008; h.g.quaternion.setFromUnitVectors(V(0, 1, 0), d); g.add(h.g); this.heaps.push(h); });
-    if (o.top) { // 配料：放大顆粒灑在最上面，下面再寫名稱
-      const sh = o.type === 'shake', soft = o.items[o.items.length - 1] === 'soft', hp = new Heap(sh || soft ? { r: sh ? .045 : .034 } : { ball: true, r }, { size: 1.5, shadow: false }); hp.add(o.top, o.top === 'jam' ? 5 : Math.round(TOPS[o.top].pinch * (sh || soft ? 1.6 : 2.2))); hp.g.position.y = sh ? SHAKE.h - .005 : soft ? y - .035 : y - r; g.add(hp.g); this.heaps.push(hp); y += .02; }
-    const tl = wants(o); if (tl.length) {
-      const s = tl.length > 1 ? tl.map(k => TOPS[k].name).join(' ') : '＋' + TOPS[tl[0]].name, c = document.createElement('canvas'); c.width = 320; c.height = 80; const q = c.getContext('2d'); q.fillStyle = '#5e4a3a'; let fz = 60; do q.font = `bold ${fz}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; while (q.measureText(s).width > 312 && --fz > 20); q.textAlign = 'center'; q.fillText(s, tl.length > 1 ? 160 : 150, 60); const t = this.lt = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.label = new THREE.Mesh(nameG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.set(0, -.2, .036); this.box.add(p); }
-    const room = tl.length ? .35 : .42, k = Math.min(1.35, room / y); g.scale.setScalar(k); g.position.set(0, -y * k / 2 + (tl.length ? .045 : 0), .1); g.traverse(m => { m.castShadow = false; }); this.box.add(g);
+    this.heaps = []; const tl = wants(o); if (o.type === 'bowl') tl.forEach((k, i) => { // 刨冰：每種配料各一小堆，放在雪堆正面
+      const n = tl.length, a = n < 2 ? 0 : (i / (n - 1) - .5) * 1.75, h = new Heap({ r: .036 }, { size: 1.25, shadow: false }); h.add(k, Math.round(TOPS[k].pinch * 1.3)); const e = .62, d = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); h.g.position.copy(d).multiplyScalar(BOWL.r * .97).y += BOWL.h - .008; h.g.quaternion.setFromUnitVectors(V(0, 1, 0), d); g.add(h.g); this.heaps.push(h); });
+    else if (tl.length) { // 配料：放大顆粒灑在最上面（兩種就混在一起），下面再寫名稱
+      const sh = o.type === 'shake', soft = o.items[o.items.length - 1] === 'soft', hp = new Heap(sh || soft ? { r: sh ? .045 : .034 } : { ball: true, r }, { size: 1.5, shadow: false }); for (const k of tl) hp.add(k, k === 'jam' ? 5 : Math.round(TOPS[k].pinch * (sh || soft ? 1.6 : 2.2) / tl.length ** .6)); hp.g.position.y = sh ? SHAKE.h - .005 : soft ? y - .035 : y - r; g.add(hp.g); this.heaps.push(hp); y += .02; }
+    let low = 0; if (tl.length) { // 名稱：太長就分兩行，字才夠大
+      const nm = tl.map(k => TOPS[k].name), l = nm.length < 2 ? ['＋' + nm[0]] : nm.join('').length < 6 ? [nm.join(' ')] : nm.length < 3 ? nm : [nm.slice(0, 2).join(' '), nm.slice(2).join(' ')]; low = l.length > 1 ? .062 : 0; const H = l.length > 1 ? 136 : 80, c = document.createElement('canvas'); c.width = 320; c.height = H; const q = c.getContext('2d'); q.fillStyle = '#5e4a3a'; let fz = 60; do q.font = `bold ${fz}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; while (Math.max(...l.map(s => q.measureText(s).width)) > 312 && --fz > 20); q.textAlign = 'center'; l.forEach((s, i) => q.fillText(s, nm.length > 1 ? 160 : 150, 57 + i * 64)); const t = this.lt = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.label = new THREE.Mesh(low ? nameG2 : nameG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.set(0, low ? -.172 : -.2, .036); this.box.add(p); }
+    if (low) { this.tall = 1.18; this.box.children[0].scale.y = this.tall; this.box.children[0].position.y = .047; } const room = tl.length ? low ? .38 : .35 : .42, k = Math.min(1.35, room / y); g.scale.setScalar(k); g.position.set(0, -y * k / 2 + (tl.length ? low ? .105 : .045 : 0), .1); g.traverse(m => { m.castShadow = false; }); this.box.add(g);
   }
-  say(text, color) { if (this.inner) this.inner.visible = false; if (this.label) this.label.visible = false; const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d'); g.font = `bold ${text.length > 5 ? 66 : 104}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = color; g.fillText(text, 256, 125); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.txt = new THREE.Mesh(wordG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.z = .038; this.box.children[0].scale.set(1.4, .46, 1); this.box.children[1].position.y = -.16; this.box.add(p); this.s = .4; }
+  say(text, color) { if (this.inner) this.inner.visible = false; if (this.label) this.label.visible = false; const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d'); g.font = `bold ${text.length > 5 ? 66 : 104}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = color; g.fillText(text, 256, 125); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = this.txt = new THREE.Mesh(wordG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.position.z = .038; this.box.children[0].scale.set(1.4, .46, 1); this.box.children[0].position.y = 0; this.box.children[1].position.y = -.16; this.box.add(p); this.s = .4; }
   /** 說完話之後，換回訂單的圖 */
-  ask() { if (this.txt) { this.txt.removeFromParent(); this.txt.material.map.dispose(); this.txt.material.dispose(); this.txt = null; } if (this.inner) this.inner.visible = true; if (this.label) this.label.visible = true; this.box.children[0].scale.set(1, 1, 1); this.box.children[1].position.y = -.3; }
+  ask() { if (this.txt) { this.txt.removeFromParent(); this.txt.material.map.dispose(); this.txt.material.dispose(); this.txt = null; } if (this.inner) this.inner.visible = true; if (this.label) this.label.visible = true; this.box.children[0].scale.set(1, this.tall || 1, 1); this.box.children[0].position.y = this.tall ? .047 : 0; this.box.children[1].position.y = -.3; }
+  /** 右上角的倒數：還剩幾秒、總共幾秒、剩幾秒開始變紅；null 就收起來 */
+  clock(left, all, hot) {
+    if (left == null) { if (this.ck) this.ck.visible = false; if (this.red) for (const m of this.box.children.slice(0, 2)) m.material = this.plain; return; } const n = Math.max(0, Math.ceil(left)), red = n <= hot; if (!this.ck) { const c = this.cc = document.createElement('canvas'); c.width = c.height = 128; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.ck = new THREE.Mesh(clockG, new THREE.MeshBasicMaterial({ map: t, transparent: true })); this.ck.position.set(.2, .235, .06); this.box.add(this.ck); this.plain = this.box.children[0].material; this.red = this.plain.clone(); } this.ck.visible = true;
+    if (n !== this.cn) { this.cn = n; const q = this.cc.getContext('2d'), a = -Math.PI / 2; q.clearRect(0, 0, 128, 128); q.fillStyle = red ? '#c8321f' : '#fffaf0'; q.beginPath(); q.arc(64, 64, 60, 0, 7); q.fill(); q.lineWidth = 11; q.strokeStyle = red ? '#ffb3a4' : '#ead9bd'; q.beginPath(); q.arc(64, 64, 53, 0, 7); q.stroke(); q.strokeStyle = red ? '#fff' : '#2f6fb5'; q.beginPath(); q.arc(64, 64, 53, a, a + 6.2832 * n / all); q.stroke(); q.fillStyle = red ? '#fff' : '#3b2c22'; q.font = 'bold 66px "Noto Sans TC","Microsoft JhengHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(n, 64, 68); this.ck.material.map.needsUpdate = true; }
+    const p = red ? .5 + .5 * Math.sin(left * 6.2832) : 0; this.ck.scale.setScalar(1 + p * .14); if (red) this.red.color.setRGB(.95, .2 + p * .14, .14 + p * .1); for (const m of this.box.children.slice(0, 2)) m.material = red ? this.red : this.plain;
+  }
   update(dt, x, y, z, cam) { this.s = damp(this.s, this.want, 9, dt); this.g.visible = this.s > .01; this.g.scale.setScalar(Math.max(.001, this.s)); this.g.position.set(x, y, z); this.g.rotation.y = Math.atan2(cam.x - x, cam.z - z); if (this.inner) this.inner.rotation.y = Math.sin(performance.now() * .0012) * .3; }
-  dispose() { this.scene.remove(this.g); for (const h of this.heaps || []) h.dispose(); if (this.cm) this.cm.dispose(); if (this.lt) { this.lt.dispose(); this.label.material.dispose(); } if (this.txt) { this.txt.material.map.dispose(); this.txt.material.dispose(); } }
+  dispose() { this.scene.remove(this.g); for (const h of this.heaps || []) h.dispose(); if (this.ck) { this.ck.material.map.dispose(); this.ck.material.dispose(); this.red.dispose(); } if (this.cm) this.cm.dispose(); if (this.lt) { this.lt.dispose(); this.label.material.dispose(); } if (this.txt) { this.txt.material.map.dispose(); this.txt.material.dispose(); } }
 }
 let angG; function angerMark() { const g = new THREE.Group(), m = mat('clay', 0xc8493c); angG ||= new THREE.TorusGeometry(.05, .014, 8, 12, Math.PI / 2); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, t = mesh(angG, m, Math.cos(a + .785) * .1, Math.sin(a + .785) * .1, 0, false); t.rotation.z = a + Math.PI; g.add(t); } return g; }
 
@@ -121,13 +131,13 @@ const pt = a => V(a[0], 0, a[1]);
 /** 付完錢坐下來吃的機率、吃多久（秒）、店內總人數上限 */
 export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 /** 客人的狀態名稱；多人連線用順序傳，所以新的加在最後面 */
-export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim', 'toshelf', 'pick', 'browse', 'line', 'slip'];
+export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim', 'toshelf', 'pick', 'browse', 'line', 'slip', 'raid', 'loot', 'flee'];
 let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
 /** 這一款客人的顏色調淡一點。開店預熱前就要換好，第一次出現才不會臨時編譯 */
 export function softTone() { const M = models.cust_05; if (M && !M.muted) { M.muted = true; mute(M.scene, .6); } }
 export class Customer {
   constructor(game, slot, order, shop = 0, o = {}) {
-    this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce() : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
+    this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce(game.open, !!game.teach && !game.all && !game.teach.done.has('ice')) : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
     const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; const used = i => game.customers.some(c => c.kind === i); let i = o.kind, n = 0; if (i == null) do i = Math.floor(rnd() * N); while (n++ < 40 && (i === lastKind || used(i))); if (o.kind == null && (used(i) || i === lastKind)) { const free = [...Array(N).keys()].filter(k => !used(k)); if (free.length) i = free[Math.floor(rnd() * free.length)]; } this.kind = lastKind = i; // 長相都在場時就重複，不能一直找
     const M = o.look ? models[o.look] : models[ks[i]]; softTone(); this.body = M ? clone(M.scene) : fallback(i, o.cloth);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
@@ -179,9 +189,9 @@ export class Customer {
   /** 決定要做什麼、走到哪裡（多人時只有房主算） */
   think(dt, cam) {
     this.t += dt; this.game.shelf.think(this); this.game.slip.think(this); const S = this.state, p = this.pos; cam = this.seen = this.game.near ? this.game.near(p) : cam; let sp = 0, face = null; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
-    if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt', 'toshelf', 'line'].includes(S)) {
-      const out = S === 'leave' || S === 'storm', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
-      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat && !this.ghost) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && S !== 'leave' && S !== 'storm' ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
+    if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt', 'toshelf', 'line', 'raid', 'flee'].includes(S)) {
+      const out = S === 'leave' || S === 'storm' || S === 'flee', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
+      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat && !this.ghost) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && !out ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
     } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
     { const v = this.vel, k = ['sit', 'eat', 'stand', 'fall', 'slip'].includes(S) ? v.set(0, 0, 0) && 1 : 9, a = Math.exp(-k * dt), g = (1 - a) / k; p.x += want.x * dt + (v.x - want.x) * g; p.z += want.z * dt + (v.z - want.z) * g; v.sub(want).multiplyScalar(a).add(want); if (sp && v.lengthSq() > .04) face = Math.atan2(v.x, v.z); } // 起步、轉彎、停下都是漸變
     if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; this.toPay(); }
@@ -193,7 +203,7 @@ export class Customer {
     if (S === 'stand') { const k = ease(this.t / .8); p.lerpVectors(this.seatAt, this.front, k); if (this.t > .8) { this.leaveSeat(); this.go(this.exit(), 'leave'); } }
     if ((S === 'stagger' && this.t > .75) || (S === 'fall' && this.t > 2.3)) { this.state = 'angry'; this.t = 0; sfx.angry(); } else if (S === 'angry' && this.t > 1.25) this.go(this.exit(), 'storm', 2.6);
     if (this.pushed.lengthSq() > .001) { p.addScaledVector(this.pushed, dt); this.pushed.multiplyScalar(Math.exp(-4.5 * dt)); }
-    if (p.z > ROOM.z0 + .3) { p.x = clamp(p.x, ROOM.x0 + .3, ROOM.x1 - .3); if (S !== 'leave' && S !== 'storm') p.z = Math.max(p.z, ROOM.z0 + .3); } this.game.world.push(p, .34);
+    if (p.z > ROOM.z0 + .3) { p.x = clamp(p.x, ROOM.x0 + .3, ROOM.x1 - .3); if (S !== 'leave' && S !== 'storm' && S !== 'flee') p.z = Math.max(p.z, ROOM.z0 + .3); } this.game.world.push(p, .34);
     if (face != null) { const d = ((face - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI; this.turnV = ((this.turnV || 0) + 169 * d * dt) / (1 + 26 * dt + 169 * dt * dt); this.yaw += this.turnV * dt; } /* 轉身有起步和收尾，不會第一格就轉一大截 */ this.g.rotation.y = this.yaw; this.speed = damp(this.speed, sp, 10, dt); this.ph += cadence(this.speed, this.dim.leg) * dt;
   }
   /** 多人的訪客：照房主的快照擺位置和狀態 */
@@ -205,7 +215,7 @@ export class Customer {
   /** 動作、表情、對話框（每個人自己畫） */
   show(dt, eye) {
     const S = this.state, W = this.w, cam = this.seen || eye; { const c = this.t % 2.6; if (S === 'sit') W.sit = ease(this.t / .8); else if (S === 'eat') W.sit = 1; else if (S === 'stand') W.sit = 1 - ease(this.t / .8); else W.sit = damp(W.sit, 0, 9, dt); W.bite = damp(W.bite, S === 'eat' && c > 1.2 && c < 2.2 ? 1 : 0, 7, dt); if (this.carry && this.eaten > this.ate) { this.ate = this.eaten; this.carry.consume(this.eaten); } }
-    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', S === 'pay' && this.t < 1.05 || S === 'pick' ? 1 : 0, S === 'pick' ? 12 : 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('stomp', S === 'angry' ? 1 : 0, 9); if (this.jolt > .001) this.jolt = damp(this.jolt, 0, 4.5, dt); else this.jolt = 0; w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
+    this.dodgeT -= dt; const w = (k, v, s = 9) => { W[k] = damp(W[k], v, s, dt); }; w('hold', this.carry ? 1 : 0, 6); w('reach', (S === 'pay' || S === 'loot') && this.t < 1.05 || S === 'pick' ? 1 : 0, S === 'pick' ? 12 : 7); w('dodge', this.dodgeT > 0 ? this.dodgeK : 0, 12); w('hit', 0, 2.6); w('stomp', S === 'angry' ? 1 : 0, 9); if (this.jolt > .001) this.jolt = damp(this.jolt, 0, 4.5, dt); else this.jolt = 0; w('rage', S === 'angry' || S === 'storm' && !this.fear ? 1 : 0, 7);
     W.fall = S === 'fall' ? (this.t < .42 ? ease(this.t / .42) : this.t < 1.35 ? 1 : 1 - ease((this.t - 1.35) / .95)) : S === 'slip' ? (this.t < .32 ? ease(this.t / .32) : this.t < 1.1 ? 1 : 1 - ease((this.t - 1.1) / .85)) : damp(W.fall, 0, 10, dt); if ((S === 'fall' && this.t > .4 || S === 'slip' && this.t > .3) && !this.boom) { this.boom = true; sfx.thud(.8); this.game.shake(.012); }
     this.pose(cam); this.smooth(dt); const hp = wp(this.B.head), top = hp.y + .28 + this.h * .1, an = this.anger, as = W.rage * (1 + Math.sin(this.t * 11) * .1); this.bubble.update(dt, hp.x, Math.min(top + .32, 2.35), hp.z, eye); an.visible = as > .02; an.scale.setScalar(Math.max(.001, as)); an.position.set(hp.x, top + .1, hp.z); an.rotation.y = Math.atan2(eye.x - hp.x, eye.z - hp.z);
     this.head.position.copy(hp).y += .09; const c = wp(this.B.chest), u = wp(this.B.hips); this.torso.quaternion.setFromUnitVectors(V(0, 1, 0), c.clone().sub(u).normalize()); this.torso.position.copy(c.lerp(u, .55)); this.head.updateMatrixWorld(); this.torso.updateMatrixWorld();

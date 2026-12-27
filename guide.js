@@ -11,7 +11,7 @@
 import { LOCKS, load } from './progress.js';
 import { V } from './kit.js';
 import { TOPS } from './toppings.js';
-import { score } from './npc.js';
+import { score, wants } from './npc.js';
 import { fit } from './shelf.js';
 import { PROPS } from './props.js';
 import { Moments, URGENT } from './tips.js';
@@ -27,7 +27,7 @@ const balls = (h, f) => !!h && (h.raw ? [...h.raw, ...h.mix].some(e => e[0] === 
 const soft = h => !h ? 0 : h.raw ? h.raw.reduce((a, e) => a + (e[0] === 'soft' ? e[1] : 0), 0) / .4 : h.items.reduce((a, i) => Math.max(a, i.type === 'soft' && !i.eaten ? (i.count ?? i.soft.count) / 70 : 0), 0);
 
 /** 剛好會買這一份的點單；這份不能賣就是 null */
-const orderOf = m => { const t = Object.keys(m.tops || {}).filter(k => m.tops[k]), ice = m.bottom === 'bowl', o = { type: m.bottom, items: m.items.map(i => i.f) }; if (ice ? !t.length || o.items.join() !== 'ice' : o.items.includes('ice')) return null; if (ice) o.tops = t.filter(k => TOPS[k].shop).slice(0, 3); else if (t.some(k => !TOPS[k].shop)) o.top = t.find(k => !TOPS[k].shop); return (!ice || o.tops.length) && fit(o, m) > 0 ? o : null; };
+const orderOf = m => { const t = Object.keys(m.tops || {}).filter(k => m.tops[k]), ice = m.bottom === 'bowl', o = { type: m.bottom, items: m.items.map(i => i.f) }; if (ice ? !t.length || o.items[0] !== 'ice' || o.items.lastIndexOf('ice') || o.items.length > 2 : o.items.includes('ice')) return null; if (ice) o.tops = t.filter(k => TOPS[k].shop).slice(0, 3); else if (t.some(k => !TOPS[k].shop)) o.top = t.find(k => !TOPS[k].shop); return (!ice || o.tops.length) && fit(o, m) > 0 ? o : null; };
 /** 挖新口味：手空著先拿甜筒；手上有東西就直接挖上去 */
 const flavor = f => ({ id: f, lock: f, name: LOCKS[f].name, step(x) {
   if (balls(x.hold, f)) return DONE; const b = x.block(); if (b) return b; if (!x.hold) return x.cone(); if (x.hold.full) return x.clear();
@@ -67,7 +67,7 @@ export const TOPICS = [flavor('choc'), flavor('straw'),
     if (g.purse) { if (h) return x.clear(); if (m.got) return x.at('register2', W.register2.pos, .5, '把錢放進這台收銀機'); } // 手上是刨冰店收的錢
     if (!g.purse && m.got) { if (h) return x.clear('先空出手'); const c = x.coin(); if (c) return c; m.got = false; } // 錢掉了就撿；真的沒了就再賣一碗
     if (!h && !g.purse && g.till[1].v) return x.at('tray2', W.tray2.pos, .08, '拿托盤上的錢'); if (g.purse && !h) return x.bank();
-    const mine = g.customers.filter(c => c.shop === 1 && c.order && c.order.type === 'bowl'), c = mine.filter(c => c.state === 'wait').sort((a, b) => a.pos.distanceTo(g.player) - b.pos.distanceTo(g.player))[0];
+    const mine = g.customers.filter(c => c.shop === 1 && c.order && c.order.type === 'bowl' && c.order.items.length < 2), c = mine.filter(c => c.state === 'wait').sort((a, b) => a.pos.distanceTo(g.player) - b.pos.distanceTo(g.player))[0];
     if (!h) { if (mine.some(c => ['taste', 'topay', 'pay'].includes(c.state))) return x.at('pay', W.tray2.pos, .08, '等客人付錢'); const p = W.bowls.pos; return Math.hypot(p.x - g.player.x, p.z - g.player.z) > 2.6 ? x.at('go', p, .75, '走到右邊的刨冰店') : x.at('bowls', p, .16, '拿一個紙碗'); }
     if (h.raw || h.base.type !== 'bowl' || h.items.some((i, n) => n && i.type !== 'ice' && i.type !== 'topping')) return x.clear(); const u = Math.max(0, ...h.items.map(i => i.type === 'ice' && !i.eaten ? i.u : 0));
     if (x.using('ice')) return x.by('shave', W.shaver.cup, .16, u < .5 ? '繼續按住…' : '夠了就放開手指'); if (u < .3) return h.items.length > 1 && !u ? x.clear() : x.by('shave', W.shaver.cup, .16, '放到刨冰機，按住「互動」');
@@ -119,7 +119,7 @@ export class Teach {
   first(old) {
     const { game: g, W, f: F } = this, h = g.hold; F.t += this.dt; if (g.act && old) return old.id === 'milk' && g.held ? { ...old, text: '按住越久，球越大', kb: null } : old;
     if (g.prop) return this.press(this.clear('先把道具丟掉')); if (g.lug) return { id: 'lug', text: '按「互動」把桌椅放下' };
-    const mine = g.customers.filter(c => c.shop === 0 && c.order && c.order.type === 'cone' && !c.order.top && c.order.items.every(k => NAME[k])), c = mine.filter(c => c.state === 'wait').sort((a, b) => a.pos.distanceTo(g.player) - b.pos.distanceTo(g.player))[0]; if (c) F.order = c.order; const o = F.order || { type: 'cone', items: ['milk'] };
+    const mine = g.customers.filter(c => c.shop === 0 && c.order && c.order.type === 'cone' && !wants(c.order).length && c.order.items.every(k => NAME[k])), c = mine.filter(c => c.state === 'wait').sort((a, b) => a.pos.distanceTo(g.player) - b.pos.distanceTo(g.player))[0]; if (c) F.order = c.order; const o = F.order || { type: 'cone', items: ['milk'] };
     if (h) {
       if (h.money) return this.press(this.clear()); const bad = this.wrong(h, o); if (bad) return this.press(this.clear(bad)); if (g.purse) return this.go('register', W.register.front, .1, '收銀機', '按「互動」放錢');
       const l = o.items.slice(); for (const i of h.made().items) { const n = l.indexOf(i.f); if (n >= 0) l.splice(n, 1); } if (l.length) return this.go('milk', W.tubs.find(t => t.f === l[0]).pos, .12, NAME[l[0]] + '冰淇淋', `按住「互動」挖${NAME[l[0]]}冰淇淋`, 'tub_' + l[0]);

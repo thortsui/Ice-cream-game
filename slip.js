@@ -10,7 +10,7 @@ export const SLIP = {
   down: 2, safe: 1.5, gone: 4, // 滑倒到站好幾秒；爬起來後幾秒內不會再滑；客人掉的東西留幾秒
   slide: 1.1, foot: .1, speed: .2, // 往前滑的速度；腳的半徑（公尺）；走得比這個慢不算踩到
 };
-const WALK = ['enter', 'toshelf', 'topay', 'line', 'toseat', 'leave', 'storm', 'prowl', 'hunt'], HARD = ['cone', 'cup', 'bowl', 'shake', 'spoon'];
+const WALK = ['enter', 'toshelf', 'topay', 'line', 'toseat', 'leave', 'storm', 'prowl', 'hunt', 'raid', 'flee'], HARD = ['cone', 'cup', 'bowl', 'shake', 'spoon'];
 
 export class Slips {
   /** x：{ fx } */

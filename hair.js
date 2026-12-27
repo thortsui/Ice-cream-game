@@ -68,3 +68,13 @@ export async function growHair(M, wait) {
 }
 /** 替這位客人換上第 h 種髮型 */
 export function wear(c, h) { const B = BOOK[h]; if (!B) return; for (const [l, lo] of [[c.skins, 0], [c.far, 1]]) for (const s of l) { const g = B[s.material.name + lo]; if (g) s.geometry = g; } }
+/* ---------- 劫匪的黑色頭套：原本的頭髮拿掉，整顆頭包起來，只露出眼睛 ---------- */
+const HOOD = {}; const EYES = { y: .1, w: .12, h: .038 }; // 露出眼睛的開口：中心高度、半寬、半高（頭骨座標）
+export function growHood(M) {
+  for (const [scene, lo] of [[M.scene, 0], [M.far, 1]]) if (scene) scene.traverse(s => {
+    if (!s.isSkinnedMesh || s.material.name !== (lo ? 'body' : 'clay')) return; const head = s.skeleton.bones.findIndex(b => b.name === 'head'), T = s.skeleton.boneInverses[head].clone().multiply(s.bindMatrix), kind = pieces(s.geometry, T, head), p = new Pile(lo), [x, y, z, rx, ry, rz] = SKULL, up = .037, at = (a, k) => { const px = Math.cos(a) * EYES.w * k, py = EYES.y + Math.sin(a) * EYES.h * k, u = px / (rx + up), v = (py - y) / (ry + up); return V(px, py, z + (rz + up) * Math.sqrt(Math.max(0, 1 - u * u - v * v))); };
+    const g = new THREE.SphereGeometry(1, lo ? 24 : 56, lo ? 16 : 40).scale(rx + up, ry + up, rz + up).translate(x, y, z), q = g.attributes.position, ix = [], hole = i => q.getZ(i) > z && (q.getX(i) / EYES.w) ** 2 + ((q.getY(i) - EYES.y) / EYES.h) ** 2 < 1.05; for (let i = 0; i < g.index.count; i += 3) { const t = [0, 1, 2].map(k => g.index.getX(i + k)); if (!t.some(hole)) ix.push(...t); } g.setIndex(ix); p.add(g, INK);
+    p.tube(Array.from({ length: 17 }, (_, i) => at(i / 16 * 6.28319, 1.06)), () => lo ? .014 : .0115, 0x4b4a58, 40, 8); p.ball(0, y + ry + up + .006, z - .01, .03, .02, .03, 0x4b4a58, 8); p.ball(0, -.075, -.01, .105, .05, .1, INK, 12); HOOD[lo] = graft(s.geometry, T, head, i => !kind(i), p.l);
+  });
+}
+export function hood(c) { for (const [l, lo] of [[c.skins, 0], [c.far, 1]]) for (const s of l) if (HOOD[lo] && s.material.name === (lo ? 'body' : 'clay')) s.geometry = HOOD[lo]; }

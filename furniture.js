@@ -14,7 +14,7 @@ export const FURN = {
   small: { chair: .62, table: .5 }, hold: { chair: [.12, -.4, -.62], table: [0, -.68, -.76] }, tilt: -.75, // 拿在手上畫小一點、放低一點，才不會擋住畫面；椅子往前斜，看得到手握著柱子
   slip: .3, // 落點離可以放的地方不到這麼遠，就自動移過去
 };
-const N = { chair: '椅子', table: '桌子' }, TQ = new THREE.Quaternion(), UP = V(0, 1, 0), RX = V(1, 0, 0), SIT = ['sit', 'eat', 'stand'], WALK = ['enter', 'topay', 'line', 'toshelf', 'toseat', 'leave', 'storm', 'prowl'], CS = .25, NX = Math.round((ROOM.x1 - ROOM.x0) / CS), NZ = Math.round((ROOM.z1 - ROOM.z0) / CS);
+const N = { chair: '椅子', table: '桌子' }, TQ = new THREE.Quaternion(), UP = V(0, 1, 0), RX = V(1, 0, 0), SIT = ['sit', 'eat', 'stand'], WALK = ['enter', 'topay', 'line', 'toshelf', 'toseat', 'leave', 'storm', 'prowl', 'raid', 'flee'], CS = .25, NX = Math.round((ROOM.x1 - ROOM.x0) / CS), NZ = Math.round((ROOM.z1 - ROOM.z0) / CS);
 /** 別人搬著時畫多大、離手多遠 */
 const MATE = { chair: { k: .85, at: [0, .02, -.06] }, table: { k: .72, at: [0, -.12, -.12] } }, R4 = v => Math.round(v * 1e4) / 1e4;
 const no = r => ({ no: r }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cx = i => ROOM.x0 + (i + .5) * CS, cz = j => ROOM.z0 + (j + .5) * CS, ci = x => clamp(Math.floor((x - ROOM.x0) / CS), 0, NX - 1), cj = z => clamp(Math.floor((z - ROOM.z0) / CS), 0, NZ - 1);
@@ -141,7 +141,7 @@ export class Furniture {
   }
   /** 桌椅換了位置：正在走路的客人重新找路 */
   reroute() { for (const c of this.game.customers) if (c.path && c.path.length && WALK.includes(c.state)) this.redo(c); }
-  redo(c) { if (c.out) return; if (c.state === 'leave' || c.state === 'storm') c.path = c.exit(); else c.path = this.W.path(c.pos, c.path.at(-1)); }
+  redo(c) { if (c.out) return; if (['leave', 'storm', 'flee'].includes(c.state)) c.path = c.exit(); else c.path = this.W.path(c.pos, c.path.at(-1)); }
 
   /* ---------- 動作：手怎麼動 ---------- */
   *lifting(F) {

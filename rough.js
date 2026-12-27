@@ -7,14 +7,17 @@ import { BAR, ROOM } from './world.js';
 import { makePiece } from './coins.js';
 import { DOOR } from './lounge.js';
 import { DISHES } from './dishes.js';
-import { HAIR, growHair, wear } from './hair.js';
+import { HAIR, growHair, growHood, wear } from './hair.js';
+import { Rush, Robber } from './rush.js';
 
 /* ---------- 可調整的數值 ---------- */
 export const ROUGH = {
   need: 'tops', // 這樣東西解鎖、而且教學做完，才會有特殊客人
-  suit: .145, odd: 1 / 12, // 西裝客、亂點餐的客人各占全部客人的比例
+  suit: .145, odd: 1 / 12, rush: 1 / 8, // 西裝客、亂點餐的客人、很急的客人各占全部客人的比例
+  hurry: { sec: 30, hot: 10 }, // 很急的客人：等幾秒、剩幾秒泡泡變紅
+  heist: { every: [450, 510], old: 60, run: 2.3, take: .9, stay: .75, flee: 2.2, scared: 3.2 }, // 劫匪：隔幾秒一次；錢在托盤上放超過幾秒才會來；衝進來多快、拿錢幾秒、拿到後停多久、帶錢跑多快、被砸後跑多快
   first: [40, 70], thug: [108, 128], // 第一位黑道、之後每位黑道隔幾秒（時間到了，下一位進門的就是他）
-  max: { suit: 2, odd: 2, thug: 1 }, keep: 1, // 同時最多幾位；每一隊至少留幾個位子給正常客人
+  max: { suit: 2, odd: 2, thug: 1, rush: 2 }, keep: 1, // 同時最多幾位；每一隊至少留幾個位子給正常客人
   tip: .2, // 西裝客滿意時多給的小費
   aim: .6, wad: { acc: 85, paid: .3, speed: 7.5, dist: .4 }, // 瞄準幾秒；丟出的錢＝他那份餐在這個分數的價錢，已經付過錢就只剩這個比例；飛行速度；擊退公尺
   hp: 3, scare: 8, each: 3.5, near: 7, // 黑道：幾格血；發火幾秒後開始嚇人、每隔幾秒一位、多遠以內
@@ -37,11 +40,11 @@ const look = (o, k, n) => { const kind = o.kind ?? 20 + Math.floor(rnd() * n), i
 /* ---------- 專用模型：開始玩之後才在背景一個一個下載，全部有結果之後才會有特殊客人 ---------- */
 const LATER = ['bill_wad', ...DISHES.map(d => 'dish_' + d), 'suit', 'suit_f', 'thug'], FACES = {}, face = (k, m) => FACES[k + m] ||= (() => { const t = new THREE.TextureLoader().load(`assets/models/${k}_face_${m}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; })();
 /** 複製會變的材質（衣服、墨鏡、臉），每位客人各自一份；遠景版也一樣 */
-function paint(c, k) {
+export function paint(c, k) {
   c.own = []; c.skin = []; if (!models[k]) return; c.face = k; const pal = SUITS[((c.kind - 20) >> 1) % SUITS.length], done = new Map(); for (const s of [...c.skins, ...c.far]) { const m0 = s.material; if (!/^(tint2?|skin)$/.test(m0.name)) continue; let m = done.get(m0); if (!m) { done.set(m0, m = m0.clone()); c.own.push(m); if (m.name === 'tint') m.color.set(pal[0]); else if (m.name === 'tint2') m.color.set(pal[1]); else if (m.map) c.skin.push([m, m.map]); } s.material = m; }
 }
 /** 換表情：null 是平常的臉 */
-function feel(c, m) { if (!c.face || c.mood === m) return; c.mood = m; for (const [t, d] of c.skin) t.map = m ? face(c.face, m) : d; }
+export function feel(c, m) { if (!c.face || c.mood === m) return; c.mood = m; for (const [t, d] of c.skin) t.map = m ? face(c.face, m) : d; }
 const wadMesh = () => makePiece({ k: 'wad' });
 
 /* ================= 西裝客：正常點餐；被砸就瞄準、丟錢、走人 ================= */
@@ -157,12 +160,12 @@ export class RoughSquad {
   /** x：{ spill, targets, id, warm }，由主程式提供 */
   constructor(game, x) { this.game = game; this.x = x; this.on = false; this.ready = false; this.wads = []; this.reset(); }
   /** 在背景下載專用模型，下載失敗就用內建造型；warm(場景們, 貼圖們) 先送進顯示卡，第一次出現才不會頓 */
-  load() { return this.loading ||= (async () => { for (const k of LATER) { try { await loadExtra(k); } catch { console.warn('模型載入失敗，改用內建造型：' + k); } await new Promise(f => setTimeout(f, 60)); } if (models.thug) try { await growHair(models.thug, () => new Promise(f => setTimeout(f, 40))); } catch (e) { console.warn('髮型沒做成，都用爆炸頭', e); } const l = LATER.filter(k => models[k]), t = l.filter(k => /^(suit|thug)/.test(k)).flatMap(k => ['hurt', 'angry'].map(m => face(k, m))); try { await this.x.warm(l.flatMap(k => [models[k].scene, models[k].far].filter(Boolean)), t); } catch { } this.ready = true; this.refit(); })(); }
+  load() { return this.loading ||= (async () => { for (const k of LATER) { try { await loadExtra(k); } catch { console.warn('模型載入失敗，改用內建造型：' + k); } await new Promise(f => setTimeout(f, 60)); } if (models.thug) try { await growHair(models.thug, () => new Promise(f => setTimeout(f, 40))); } catch (e) { console.warn('髮型沒做成，都用爆炸頭', e); } if (models.thug) try { growHood(models.thug); } catch (e) { console.warn('頭套沒做成', e); } const l = LATER.filter(k => models[k]), t = l.filter(k => /^(suit|thug)/.test(k)).flatMap(k => ['hurt', 'angry'].map(m => face(k, m))); try { await this.x.warm(l.flatMap(k => [models[k].scene, models[k].far].filter(Boolean)), t); } catch { } this.ready = true; this.refit(); })(); }
   /** 中途加入的人：模型還沒下載完就先看到的特殊客人，下載好之後換成正確的樣子 */
   refit() {
-    const G = this.game; if (G.guest) G.customers.forEach((c, i) => { if (!/^(suit|thug)$/.test(c.rough) || c.face || !models[c.rough] || c.dead) return; const n = G.customers[i] = summon(G, c.slot, c.order, c.shop, { id: c.id, kind: c.kind, remote: true, more: c.more() }); n.pos.copy(c.pos); n.yaw = n.g.rotation.y = c.yaw; for (const k of ['state', 't', 'speed', 'eaten', 'ate', 'paid', 'wasHit', 'fear', 'carry']) n[k] = c[k]; n.bubble.want = c.bubble.want; c.carry = null; c.dispose(); });
+    const G = this.game; if (G.guest) G.customers.forEach((c, i) => { if (!/^(suit|thug|robber)$/.test(c.rough) || c.face || !models[c.rough === 'robber' ? 'thug' : c.rough] || c.dead) return; const n = G.customers[i] = summon(G, c.slot, c.order, c.shop, { id: c.id, kind: c.kind, remote: true, more: c.more() }); n.pos.copy(c.pos); n.yaw = n.g.rotation.y = c.yaw; for (const k of ['state', 't', 'speed', 'eaten', 'ate', 'paid', 'wasHit', 'fear', 'carry']) n[k] = c[k]; n.bubble.want = c.bubble.want; c.carry = null; c.dispose(); });
   }
-  reset() { this.seen = { all: 0, suit: 0, odd: 0, thug: 0 }; this.wait = rr(...R.first); this.last = null; this.stats = { thugHits: 0, scared: 0, punched: 0, thrown: 0, thrownSum: 0, hitMe: 0 }; for (const w of this.wads.splice(0)) this.game.scene.remove(w.g); }
+  reset() { this.seen = { all: 0, suit: 0, odd: 0, thug: 0, rush: 0 }; this.heist = rr(...R.heist.every); this.age = [0, 0]; this.wait = rr(...R.first); this.last = null; this.stats = { thugHits: 0, scared: 0, punched: 0, thrown: 0, thrownSum: 0, hitMe: 0, raids: 0, stolen: 0 }; for (const w of this.wads.splice(0)) this.game.scene.remove(w.g); }
   /** 教學做完、配料解鎖之後才會有特殊客人 */
   get open() { return this.on && this.ready && this.game.tut && this.game.open(R.need); }
   count(k) { return this.game.customers.filter(c => c.rough === k).length; }
@@ -171,9 +174,9 @@ export class RoughSquad {
     if (this.on && this.ready && !this.game.guest && this.game.teach.live.odd(shop)) { this.last = 'odd'; return summon(this.game, slot, null, shop, { ...o, more: { r: 'odd' } }); } // 第一次教怎麼趕走亂點餐的人，不等配料解鎖
     if (!this.open) return null; const s = this.seen, k = this.pick(shop); s.all++; this.last = k; if (!k) return null; s[k]++; if (k === 'thug') this.wait = rr(...R.thug); return summon(this.game, slot, null, shop, { ...o, more: { r: k } });
   }
-  /** 這一位的身分：黑道看時間；其他用抽的，會自動往設定的比例靠近。亂點餐的不會連續來兩位 */
+  /** 這一位的身分：黑道看時間；其他用抽的，會自動往設定的比例靠近。亂點餐的、很急的都不會連續來兩位 */
   pick(shop) {
-    if (this.wait <= 0 && this.count('thug') < R.max.thug) return 'thug'; const s = this.seen, p = k => clamp(R[k] + (R[k] * s.all - s[k]) * .08, R[k] * .2, R[k] * 3), q = rnd(), a = p('odd'); if (q < a) return this.last !== 'odd' && this.count('odd') < R.max.odd && this.game.customers.filter(c => c.shop === shop && c.rough === 'odd').length < 3 - R.keep ? 'odd' : null; return q < a + p('suit') && this.count('suit') < R.max.suit ? 'suit' : null;
+    if (this.wait <= 0 && this.count('thug') < R.max.thug && !this.count('robber')) return 'thug'; const s = this.seen, p = k => clamp(R[k] + (R[k] * s.all - s[k]) * .08, R[k] * .2, R[k] * 3), q = rnd(), a = p('odd'); if (q < a) return this.last !== 'odd' && this.count('odd') < R.max.odd && this.game.customers.filter(c => c.shop === shop && c.rough === 'odd').length < 3 - R.keep ? 'odd' : null; const b = a + p('suit'); if (q < b) return this.count('suit') < R.max.suit ? 'suit' : null; return q < b + p('rush') && this.last !== 'rush' && this.count('rush') < R.max.rush ? 'rush' : null;
   }
   /** 直接叫一位來 */
   call(k, slot = 0, shop = 0, order = null, o = {}) { const g = this.game, c = summon(g, slot, order, shop, { id: this.x.id(), ...o, more: { r: k, ...o.more } }); g.customers.push(c); if (g.co) g.co.came(c); return c; }
@@ -181,7 +184,12 @@ export class RoughSquad {
   get boss() { return this.game.customers.find(c => c.rough === 'thug' && c.mad && !c.fleeing && !c.out); }
   update(dt) {
     const g = this.game; if (g.teach.quiet || g.teach.live.calm) this.wait = Math.max(this.wait, 8); if (!g.guest && this.open && g.spawning) this.wait -= dt;
-    if (g.music) g.music.tense(!!this.boss); this.wads = this.wads.filter(w => this.fly(w, dt));
+    if (!g.guest) this.watch(dt); if (g.music) g.music.tense(!!this.boss || this.count('robber') > 0); this.wads = this.wads.filter(w => this.fly(w, dt));
+  }
+  /** 劫匪：離上次夠久、托盤上有錢放太久、店裡沒有黑道，三個都成立才來。托盤的錢一次全部收走，所以從「變成有錢」開始算就是最久的那一筆 */
+  watch(dt) {
+    const g = this.game, H = R.heist; g.till.forEach((t, i) => { this.age[i] = t.v > 0 ? this.age[i] + dt : 0; }); if (!this.open || !g.spawning || g.teach.quiet || g.teach.live.calm) return;
+    this.heist -= dt; if (this.heist > 0 || this.count('thug') || this.count('robber')) return; const i = this.age[1] > this.age[0] ? 1 : 0; if (this.age[i] <= H.old) return; this.heist = rr(...H.every); this.stats.raids++; this.call('robber', 0, i);
   }
   /** 這位客人會丟多少錢：不超過一份完美餐點 */
   worth(c) { const g = this.game, full = price(c.order, { tops: {} }, R.wad.acc, g.all ? 1e9 : g.rich()); return c.paid ? Math.max(5, Math.round(full * R.wad.paid / 5) * 5) : full; }
@@ -198,4 +206,4 @@ export class RoughSquad {
   }
 }
 /** 依身分建立客人；多人模式的訪客也用這個（o.more 由房主送來） */
-export function summon(game, slot, order, shop, o = {}) { const r = o.more && o.more.r; return r === 'suit' ? new Suit(game, slot, order, shop, o) : r === 'odd' ? new Odd(game, slot, order, shop, o) : r === 'thug' ? new Thug(game, slot, order, shop, o) : new Customer(game, slot, order, shop, o); }
+export function summon(game, slot, order, shop, o = {}) { const r = o.more && o.more.r; return r === 'suit' ? new Suit(game, slot, order, shop, o) : r === 'odd' ? new Odd(game, slot, order, shop, o) : r === 'thug' ? new Thug(game, slot, order, shop, o) : r === 'rush' ? new Rush(game, slot, order, shop, o) : r === 'robber' ? new Robber(game, slot, order, shop, o) : new Customer(game, slot, order, shop, o); }
