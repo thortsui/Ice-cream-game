@@ -99,6 +99,7 @@ export const TIPS = [
   { id: 'm_toss', co: true, text: '對準朋友按「砸」，可以丟他', if: (T, g) => !!(g.hold || g.purse) && [...g.mates.values()].some(m => m.state && T.sees(V(m.pos.x, 1.2, m.pos.z)) && Math.hypot(m.pos.x - g.player.x, m.pos.z - g.player.z) < 6) },
   { id: 'aim', text: '手上的東西都能丟，對準就中', if: (T, g) => T.done.has('odd') && !!g.hold },
   { id: 'power', text: '「砸」按越久，丟得越大力', kb: 'F 按越久，丟得越大力', if: (T, g) => T.done.has('say_aim') && !!g.hold },
+  { id: 'dash2', text: '搖桿推到「衝刺」放開，也能衝', if: (T, g) => { if (g.flick) { T.done.add('say_dash2'); T.save(); return false; } return !T.kb && T.done.has('say_dash') && g.pace > 1; } },
   { id: 'invite', co: false, text: '按「邀請」找朋友一起玩', kb: '按 Esc 找朋友一起玩', if: (T, g) => g.cash >= LOCKS.shake.at && T.x.alone() },
 ];
 

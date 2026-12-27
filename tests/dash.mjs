@@ -1,4 +1,4 @@
-// 衝刺：node tests/dash.mjs [a|b|c] [截圖資料夾]　a＝不穿牆（各方向、15／30／60 格）　b＝手感、按鍵、拿東西　c＝多人互看、防作弊
+// 衝刺：node tests/dash.mjs [a|b|c|d] [截圖資料夾]　a＝不穿牆（各方向、15／30／60 格）　b＝手感、按鍵、拿東西　c＝多人互看、防作弊　d＝搖桿推到衝刺鍵上放開
 import { start, ok, end } from './play.mjs'; import { team } from './team.mjs';
 const only = process.argv[2] || '', dir = process.argv[3], w = ms => new Promise(r => setTimeout(r, ms));
 if (!only || only === 'a') {
@@ -30,6 +30,20 @@ if (!only || only === 'b') {
   await g.ev(() => { __game.fast(1); __game.at(0, -5, 0, 1.6, -11); __game.game.dashT = 0; }); const [sx, sy] = await g.box('#stick'); await g.down(1, sx, sy); await g.move(1, sx + 60, sy); await g.fast(.1); const x0 = await g.ev(() => __game.game.player.x); await g.press('#dash', .28); const x1 = await g.ev(() => [__game.game.player.x, __game.game.player.z]); await g.up(1); ok('推著搖桿：往推的方向衝', x1[0] - x0 > 2 && Math.abs(x1[1] + 5) < .3, [x1, x0]);
   await g.ev(() => { const G = __game; G.fast(1); G.at(0, -5, 0, 1.6, -11); G.game.dashT = 0; G.game.kick = G.game.look0 || null; G.game.props.shove(G.game.player.clone().set(0, 0, 1), .5); G.game.dashQ = G.game.time + .3; G.fast(.2); window.hz = !!G.game.dash; G.fast(.6); }); ok('被擊退時不能衝', !(await g.ev(() => window.hz)));
   const p = g.p; await g.ev(() => { __game.at(0, -3, 0, 1.6, -11); __game.fast(1); __game.at(0, -3, 0, 1.6, -11); __game.game.dashT = 0; }); await p.keyboard.down('Shift'); await g.fast(.4); await p.keyboard.up('Shift'); ok('電腦按 Shift 也能衝', Math.abs(await g.ev(() => __game.game.player.z) + 5.5) < .1); await end(g);
+}
+if (!only || only === 'd') {
+  for (const [n, width, height] of [['直向', 390, 844], ['小直向', 320, 568], ['橫向', 844, 390], ['小橫向', 667, 375], ['最矮橫向', 568, 320], ['平板', 820, 1180]]) {
+    const g = await start({ seed: 3 }); await g.p.setViewportSize({ width, height }); await g.p.addStyleTag({ content: '#stick,#dash{transition:none!important}' }); await g.p.waitForTimeout(450);
+    const box = () => g.ev(() => ['#stick', '#dash'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2, document.querySelector(q).offsetWidth / 2]; })), [[cx, cy, R]] = await box(), hot = () => g.ev(() => document.getElementById('dash').classList.contains('hot')), P = () => g.ev(() => [__game.game.player.x, __game.game.player.z, __game.game.dashAt]);
+    const reset = () => g.ev(() => { const G = __game; G.at(0, -2, 0, 1.6, -11); G.fast(1); G.at(0, -2, 0, 1.6, -11); }), drag = async (pts, sec = .02) => { for (const [x, y] of pts) { await g.move(1, x, y); await g.fast(sec); } }, up = (from, to, m = 8) => Array.from({ length: m }, (_, i) => [cx, from + (to - from) * (i + 1) / m]);
+    /** 一直往上推，直到碰到衝刺鍵：回傳要推多遠 */ const reach = async () => { for (let y = cy; y > 2; y -= 4) { await g.move(1, cx, y); if (await hot()) return cy - y; } return 0; };
+    await reset(); await g.down(1, cx, cy); const far = await reach(), gap = far - R; ok(`${n}：往上推碰得到衝刺鍵，正常走路推到底盤邊緣再多 25 px 也不會碰到`, far > 0 && gap > 25 && far < 190, { 底盤半徑: R, 要推: far }); await drag([[cx, cy - far - 14]]); ok(`${n}：碰到時衝刺鍵變亮`, await hot()); if (dir) await g.shot(`${dir}/推到衝刺_${n}.png`);
+    const a = await P(); await g.up(1); await g.fast(.3); const b = await P(), off = await hot(); ok(`${n}：放開就往前衝，提示收起來`, b[2] > 0 && a[1] - b[1] > 2.3 && !off, [a, b]);
+    await reset(); await g.down(1, cx, cy); await drag(up(cy, cy - far - 14)); const h1 = await hot(); await drag(up(cy - far - 14, cy - R * .6)); const h2 = await hot(), t0 = (await P())[2]; await g.up(1); await g.fast(.3); ok(`${n}：推過去又拉回來再放開，不衝`, h1 && !h2 && (await P())[2] === t0);
+    const t1 = (await P())[2]; let lit = 0; for (const ang of [0, .5, -.5, 1.57, -1.57, 3.14]) { await reset(); await g.down(1, cx, cy); for (let i = 1; i <= 6; i++) { const d = (R + 20) * i / 6; await g.move(1, Math.max(3, cx + Math.sin(ang) * d), Math.min(height - 3, cy - Math.cos(ang) * d)); await g.fast(.03); lit += await hot(); } await g.up(1); await g.fast(.1); } ok(`${n}：往各方向一般走路不會誤觸`, !lit && (await P())[2] === t1);
+    await reset(); await g.down(1, cx, cy); await drag(up(cy, cy - far - 14)); const h3 = await hot(); await g.ev(() => dispatchEvent(new Event('blur'))); await g.fast(.3); ok(`${n}：被打斷（切走）不會衝`, h3 && !(await hot()) && (await P())[2] === t1); await g.up(1); await reset(); await g.press('#dash', .3); ok(`${n}：直接點衝刺鍵照舊`, (await P())[2] > t1);
+    await g.fast(1); await reset(); await g.down(1, cx, cy); await drag(up(cy, cy - far - 14)); await g.up(1); await g.fast(.1); const z = (await P())[2]; await g.down(1, cx, cy); await drag(up(cy, cy - far - 14, 4), .01); await g.up(1); await g.fast(.1); const same = (await P())[2] === z; await g.fast(.9); ok(`${n}：冷卻規則和點按鈕一樣（太早就先記住）`, same && (await P())[2] > z); await end(g);
+  }
 }
 if (!only || only === 'c') {
   const T = await team(3, { net: { delay: 60, jitter: 25 }, name: 'dash' }); try {
