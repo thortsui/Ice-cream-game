@@ -5,7 +5,7 @@ import { Mate } from './mates.js';
 import { HURT, hurt } from './hurt.js';
 import { STATES as STATE } from './npc.js';
 import { Bank } from './wallet.js';
-import { MAX, credit, got, load, phone } from './progress.js';
+import { MAX, credit, got, load, phone, settled } from './progress.js';
 import { TOPS } from './toppings.js';
 import { ROOM, TOP } from './world.js';
 import { DOOR, hold, inside } from './lounge.js';
@@ -129,7 +129,7 @@ export class Coop {
   get key() { return this.room.sid.slice(0, 8) + this.room.token.slice(0, 8); }
   purseNow() { const s = load(), c = s ? s.cash : this.live ? this.K.game.cash : 0; return { c, n: got(this.key), w: phone() }; }
   /** 訪客：自己放的錢入帳了。立刻存進自己的進度，再告訴房主收到第幾筆 */
-  on_pay({ l }) { const g = this.K.game, r = credit(this.key, l, g.cash); g.cash = r.cash; this.earned += r.v; this.room.send('got', { n: r.n }); }
+  on_pay({ l }) { const g = this.K.game, r = credit(this.key, l, g.cash); g.cash = r.cash; this.earned += r.v; settled().then(() => { if (this.room.state !== 'closed') this.room.send('got', { n: r.n }); }); /* 兩份都存好才讓房主銷帳 */ }
   /** 有人放錢：名單的金額更新，別人放的才提示 */
   on_bank({ by, v, l }) { this.on_rich({ l }); if (by !== this.id) this.K.hint(`玩家 ${by} +$${v}`); }
   on_rich({ l }) { this.rich = new Map(l); this.money$ && this.money$(); }
@@ -215,7 +215,7 @@ export class Coop {
     const { game, W } = this.K, T = n === 2 ? W.sink : n ? W.tray2 : W.tray, v = n === 2 ? W.sink.money : game.till[n].v; if (!v) return { no: 'gone' }; if (this.far(from, T.pos)) return { no: 'far' }; if (id) { const it = this.L.items.get(id); if (n === 2 || !it || it.at !== 'h' + from) return { no: 'gone' }; } else if (this.L.in('h' + from)) return { no: 'full' };
     if (n === 2) { W.sink.money = 0; this.pile(); } else { game.till[n].v = 0; game.redoTray(null, n); } this.money(); if (!id) return this.purse(from, v); const d = { id, k: 'money', v }; if (from !== 1) this.apply(this.viewOf(id), 'money', null, v); this.tell('op', d, from); return { v };
   }
-  do_bank({ n, id }, from) { const { game, W } = this.K, it = this.held(id, from), G = n ? W.register2 : W.register; if (!it || it.at[0] !== 'p') return { no: 'gone' }; if (this.far(from, G.pos)) return { no: 'far' }; if (n && !game.open('ice')) return { no: 'lock' }; const v = this.view.get(id).cash; this.end(id, 'bank' + n);
+  do_bank({ n, id }, from) { const { game, W } = this.K, it = this.held(id, from), G = n ? W.register2 : W.register; if (!it || it.at[0] !== 'p') return { no: 'gone' }; if (this.far(from, G.pos)) return { no: 'far' }; if (n && !game.open('ice')) return { no: 'lock' }; const v = this.view.get(id).cash; if (!Number.isSafeInteger(v) || v <= 0) return { no: 'gone' }; this.end(id, 'bank' + n);
     let up; if (from === 1) { game.cash = Math.min(MAX, game.cash + v); game.tut = true; this.K.keep(); this.earned += v; up = this.bank.set(1, game.cash); } else { const top = this.bank.top, l = this.bank.owe(from, this.token(from), v); up = this.bank.top > top; this.room.send('pay', { l }, from); } this.rise(up); const d = { by: from, v, l: this.bank.list() }; this.tell('bank', d); this.on_bank(d); return { ok: 1 };
   }
   token(id) { const s = this.room.seats.get(id); return s ? s.token : ''; }
