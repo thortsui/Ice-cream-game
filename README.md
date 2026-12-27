@@ -369,3 +369,7 @@
   - 打中人的瞬間只有被打中的人會停頓，店裡其他客人照常走。
   - 新增 `tests/smooth.mjs`。
   - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
+- **2026-12-27（轉視角更順、搖桿推到衝刺鍵）**：
+  - 移動鍵往上推到「衝刺」上（會變黃、放大），放開就往移動方向衝刺；推過去又拉回來就不衝。直接點衝刺鍵、電腦按 Shift 都照舊。
+  - 轉視角時手指加速，畫面不會再突然衝得比手指快；開店後的背景準備工作不再和畫面搶時間。
+  - 新增 `tests/view.mjs`、`tests/viewopen.mjs`，`tests/look.mjs` 加 d 段、`tests/dash.mjs` 加 d 段。

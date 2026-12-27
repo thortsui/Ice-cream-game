@@ -70,8 +70,10 @@ const KEY = 'iceMusic';
 export class Music {
   /** ctx()：和音效共用的聲音裝置，第一次觸控之後才會有 */
   constructor(ctx) { this.ctx = ctx; this.on = true; try { this.on = localStorage.getItem(KEY) !== '0'; } catch { } this.pcm = {}; this.mood = 'calm'; this.work = null; }
-  /** 趁空檔把兩段音樂算好，每次只算幾毫秒 */
-  prepare(busy = () => false) { if (this.work) return this.work; return this.work = (async () => { for (const k of ['calm', 'tense']) { const g = bake(k); for (let r; ;) { const t = performance.now(); while (!(r = g.next()).done && performance.now() - t < BGM.slice); if (r.done) { this.pcm[k] = r.value; break; } await new Promise(f => setTimeout(f, busy() ? 40 : 10)); } } this.sync(); })(); }
+  /** 交給背景執行緒算，畫面完全不受影響；不支援或太久沒回應就照舊趁空檔算 */
+  aside() { return new Promise((done, no) => { const w = new Worker(import.meta.url, { type: 'module' }), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(no), 20000); w.onerror = () => end(no); w.onmessage = e => { this.pcm[e.data.k] = e.data.r; if (this.pcm.calm && this.pcm.tense) end(done); }; w.postMessage('bake'); }); }
+  /** 把兩段音樂算好；在主執行緒算時每次只算幾毫秒 */
+  prepare(busy = () => false) { if (this.work) return this.work; return this.work = (async () => { try { await this.aside(); } catch { } for (const k of ['calm', 'tense']) { if (this.pcm[k]) continue; const g = bake(k); for (let r; ;) { const t = performance.now(); while (!(r = g.next()).done && performance.now() - t < BGM.slice); if (r.done) { this.pcm[k] = r.value; break; } await new Promise(f => setTimeout(f, busy() ? 40 : 10)); } } this.sync(); })(); }
   /** 依目前的狀態開始、停止或切換；隨時可以呼叫 */
   sync() {
     const ac = this.ctx(); if (!ac || !this.pcm.tense) return; if (!this.bus) this.build(ac); const t = ac.currentTime, want = this.on ? BGM.vol : 0, set = (g, v, s) => { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + s); };
@@ -86,3 +88,5 @@ export class Music {
   /** 切到背景就暫停聲音，回來再繼續；手機不准自動繼續時，下一次觸控會恢復 */
   hush(hidden) { const ac = this.ctx(); if (!ac) return; try { const p = hidden ? ac.suspend() : ac.resume(); p && p.catch && p.catch(() => { }); } catch { } }
 }
+/* 這個檔在背景執行緒裡被打開時，只負責算音樂 */
+if (typeof document === 'undefined' && typeof postMessage === 'function' && typeof self !== 'undefined') self.onmessage = e => { if (e.data === 'bake') for (const k of ['calm', 'tense']) { const r = bakeNow(k); postMessage({ k, r }, r.map(a => a.buffer)); } };
