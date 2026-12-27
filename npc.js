@@ -6,6 +6,7 @@ import { TOPS, TOP_KEYS, ICE_KEYS, Heap } from './toppings.js';
 import { charge } from './progress.js';
 import { makeDish } from './dishes.js';
 import { shadowKind } from './batch.js';
+import { dressUp, styleOf, sizeOf } from './looks.js';
 import { BAR, SPOT, TOP, ROOM, ICE, makeCone, makeCup, makeShakeCup, makeBowl, makeSnow, makeBall, makeSwirl, CONE, CUP, BOWL, SHAKE, mute } from './world.js';
 
 /* ---------- 點單機率（容易調整）：奶昔 20%，其他按原比例縮成 80% ---------- */
@@ -135,18 +136,20 @@ const pt = a => V(a[0], 0, a[1]);
 export const STAY = { sit: .5, min: 20, max: 40, crowd: 8 };
 /** 客人的狀態名稱；多人連線用順序傳，所以新的加在最後面 */
 export const STATES = ['enter', 'wait', 'taste', 'topay', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave', 'stagger', 'fall', 'angry', 'storm', 'prowl', 'menace', 'hunt', 'glare', 'punch', 'reel', 'aim', 'toshelf', 'pick', 'browse', 'line', 'slip', 'raid', 'loot', 'flee'];
-let lastKind = -1; const headG = new THREE.SphereGeometry(.17, 12, 10);
+let lastKind = -1; const recent = []; /* 最近來過的打扮：客人 * 10 + 第幾套 */ const headG = new THREE.SphereGeometry(.17, 12, 10);
 /** 這一款客人的顏色調淡一點。開店預熱前就要換好，第一次出現才不會臨時編譯 */
 export function softTone() { const M = models.cust_05; if (M && !M.muted) { M.muted = true; mute(M.scene, .6); } }
 export class Customer {
   constructor(game, slot, order, shop = 0, o = {}) {
     this.game = game; this.slot = slot; this.shop = shop; this.S = SHOPS[shop]; this.order = order || (shop ? makeIce(game.open, !!game.teach && !game.all && !game.teach.done.has('ice')) : makeOrder(game.open)); this.state = 'enter'; this.t = 0; this.ph = rnd() * 6; this.speed = 0; this.vel = V();
-    const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; const used = i => game.customers.some(c => c.kind === i); let i = o.kind, n = 0; if (i == null) do i = Math.floor(rnd() * N); while (n++ < 40 && (i === lastKind || used(i))); if (o.kind == null && (used(i) || i === lastKind)) { const free = [...Array(N).keys()].filter(k => !used(k)); if (free.length) i = free[Math.floor(rnd() * free.length)]; } this.kind = lastKind = i; // 長相都在場時就重複，不能一直找
-    const M = o.look ? models[o.look] : models[ks[i]]; softTone(); this.body = M ? clone(M.scene) : fallback(i, o.cloth);
+    const ks = Object.keys(models).filter(k => k.startsWith('cust_')).sort(), N = ks.length || 8; const used = i => game.customers.some(c => c.kind === i); let i = o.kind, n = 0; if (i == null) do i = Math.floor(rnd() * N); while (n++ < 40 && (i === lastKind || used(i))); if (o.kind == null && (used(i) || i === lastKind)) { const free = [...Array(N).keys()].filter(k => !used(k)); if (free.length) i = free[Math.floor(rnd() * free.length)]; } 
+    const look = k => k * 10 + styleOf(o.id, k); if (o.kind == null && !o.look && recent.includes(look(i))) { const l = [...Array(N).keys()].filter(k => k !== lastKind && !recent.includes(look(k))), free = l.filter(k => !used(k)), f = free.length ? free : l; if (f.length) i = f[(o.id || 0) % f.length]; } this.kind = lastKind = i; // 長相都在場時就重複，不能一直找；最近才來過的打扮先不要
+    this.style = o.look ? 0 : styleOf(o.id, i); if (!o.look) { recent.push(look(i)); if (recent.length > 14) recent.shift(); }
+    const M = o.look ? models[o.look] : models[ks[i]]; softTone(); this.body = M ? clone(M.scene) : fallback(i, o.cloth); const size = M ? sizeOf(i, this.style) : 1; this.body.scale.multiplyScalar(size);
     const g = this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.tilt.add(this.body); g.add(this.tilt); game.scene.add(g); this.yaw = 0;
     this.skins = []; this.B = {}; this.body.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) { o.frustumCulled = false; o.boundingBox = o.boundingSphere = null; } this.skins.push(o); } if (o.isBone) this.B[o.name.replace(/\./g, '')] = o; });
-    this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); share([...this.skins, ...this.far]); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
-    const y = n => wp(this.B[n]).y, B = this.B; this.h = M ? M.size[1] : 1.5; this.dim = { hip: y('hips') - .04, foot: y('footL'), arm: wp(B.upperArmL).distanceTo(wp(B.lowerArmL)) + wp(B.lowerArmL).distanceTo(wp(B.handL)), chest: y('chest'), head: y('head'), leg: wp(B.upperLegL).distanceTo(wp(B.lowerLegL)) + wp(B.lowerLegL).distanceTo(wp(B.footL)), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
+    this.id = o.id || 0; this.far = farSkins(M && M.far, this.B, this.body); if (M) dressUp(this, i, this.style, M); share([...this.skins, ...this.far]); this.farAt = FAR.look[ks[i]] || FAR.at; g.updateMatrixWorld(true); this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
+    const y = n => wp(this.B[n]).y, B = this.B; this.h = M ? M.size[1] * size : 1.5; this.dim = { hip: y('hips') - .04, foot: y('footL'), arm: wp(B.upperArmL).distanceTo(wp(B.lowerArmL)) + wp(B.lowerArmL).distanceTo(wp(B.handL)), chest: y('chest'), head: y('head'), leg: wp(B.upperLegL).distanceTo(wp(B.lowerLegL)) + wp(B.lowerLegL).distanceTo(wp(B.footL)), fx: Math.abs(wp(B.upperLegL).x - wp(B.upperLegR).x) / 2 };
     this.side = B.handR.children.some(c => c.isBone) ? 'L' : 'R'; // 沒提東西的那隻手拿冰淇淋
     this.head = new THREE.Mesh(headG); this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, this.h * .42, 4, 12)); for (const p of [this.head, this.torso]) { p.visible = false; p.userData.npc = this; game.scene.add(p); }
     this.bubble = new Bubble(game.scene); this.bubble.order(this.order); this.anger = angerMark(); game.scene.add(this.anger);
@@ -160,6 +163,8 @@ export class Customer {
   get pos() { return this.g.position; }
   /** 正在做的事；滑倒時是滑倒前的那件，位子和保留的東西都還算他的 */
   get doing() { return this.state === 'slip' && this.after ? this.after.state : this.state; }
+  /** 面向某個點要轉到幾度 */
+  toward(q) { return Math.atan2(q.x - this.pos.x, q.z - this.pos.z); }
   get queued() { return this.doing === 'enter' || this.doing === 'wait'; }
   go(path, state, sp = 1.15) { this.path = path; this.state = state; this.maxSpeed = sp; this.t = 0; }
   /** 去付錢：兩個位置都有人就在後面排隊，有空位再上前 */
@@ -194,8 +199,8 @@ export class Customer {
     this.t += dt; this.game.shelf.think(this); this.game.slip.think(this); const S = this.state, p = this.pos; cam = this.seen = this.game.near ? this.game.near(p) : cam; let sp = 0, face = null; const want = V(); const away = (x, z, r, k, s, d) => { const e = V(p.x - x, 0, p.z - z), q = e.length(); if (q < r && q > .01) { e.normalize(); d.addScaledVector(e, (r - q) * k).addScaledVector(V(-e.z, 0, e.x), (r - q) * s); } };
     if (['enter', 'topay', 'toseat', 'leave', 'storm', 'prowl', 'hunt', 'toshelf', 'line', 'raid', 'flee'].includes(S)) {
       const out = S === 'leave' || S === 'storm' || S === 'flee', reach = () => this.path.length > 1 || out ? .3 : .12; while (this.path.length && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < reach()) this.path.shift(); // 到轉折點直接接下一段，不停一格
-      if (!this.path.length) this.arrive(); else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat && !this.ghost) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && !out ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
-    } else if (S === 'wait' || S === 'taste') face = Math.atan2(cam.x - p.x, cam.z - p.z); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
+      if (!this.path.length) { this.arrive(); if (S === 'line') face = this.toward(this.game.world[this.S.tray].pos); } else { const t = this.path[0], d = V(t.x - p.x, 0, t.z - p.z), L = d.length(); d.normalize(); for (const o of this.game.customers) if (o !== this) away(o.pos.x, o.pos.z, .62, 2.6, 1.6, d); for (const f of this.game.world.furniture) if (f !== this.seat && !this.ghost) away(f.g.position.x, f.g.position.z, f.r + .16, 5, 2, d); for (const q of this.game.folks()) away(q.x, q.z, .7, 4, 2, d); d.normalize(); sp = (this.maxSpeed || 1.15) * (this.path.length === 1 && !out ? clamp(L * 2.2, .25, 1) : 1); want.copy(d).multiplyScalar(sp); face = Math.atan2(d.x, d.z); }
+    } else if (S === 'wait') face = 0; /* 等餐時正對櫃檯（兩間店的櫃檯都在 +z 那一側），不跟著店員轉 */ else if (S === 'taste') face = this.toward(cam); else if (S === 'pay') face = Math.atan2(this.reachAt.x - p.x, this.reachAt.z - p.z); else if (S === 'sit' || S === 'eat' || S === 'stand') face = this.seatYaw; else face = this.hitYaw;
     { const v = this.vel, k = ['sit', 'eat', 'stand', 'fall', 'slip'].includes(S) ? v.set(0, 0, 0) && 1 : 9, a = Math.exp(-k * dt), g = (1 - a) / k; p.x += want.x * dt + (v.x - want.x) * g; p.z += want.z * dt + (v.z - want.z) * g; v.sub(want).multiplyScalar(a).add(want); if (sp && v.lengthSq() > .04) face = Math.atan2(v.x, v.z); } // 起步、轉彎、停下都是漸變
     if (S === 'taste' && this.t > 1.7) { this.bubble.want = 0; this.toPay(); }
     if (S === 'topay' && this.t > 14) this.toPay(); if (S === 'line' && !this.game.customers.some(c => c !== this && c.shop === this.shop && c.state === 'line' && c.lineN < this.lineN)) this.toPay();
@@ -235,7 +240,7 @@ export class Customer {
     const B = this.B, W = this.w, D = this.dim, t = this.game.time + this.kind, mv = clamp(this.speed / .9, 0, 1), f = W.fall; for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); }
     this.tilt.rotation.x = -f * 1.42; this.tilt.position.set(0, f * .13, f * this.h * .35); B.hips.position.y += Math.abs(Math.sin(this.ph)) * .022 * mv + Math.sin(t * 1.8) * .003 - (.025 + tread(0, this.speed, D.leg).down) * mv; const st0 = W.sit, hy = this.dim.hip; B.hips.position.y += st0 * (.36 + .085 - hy) ;
     const rot = (b, x, y = 0, z = 0) => b.quaternion.premultiply(q1.setFromEuler(new THREE.Euler(x, y, z))); rot(B.spine, .04 * mv + W.rage * .12 - W.hit * .28 * (1 - f) - W.dodge * .2 + W.reach * .22, Math.sin(this.ph) * .06 * mv); rot(B.spine, W.bite * .1); const jo = (this.jolt || 0) * (1 - f); /* 被砸的瞬間上半身往後仰 */ if (jo) { rot(B.spine, -.3 * jo); rot(B.chest, -.2 * jo); rot(B.head, -.22 * jo); } rot(B.chest, W.rage * .05 - W.hit * .15 * (1 - f) - W.dodge * .1, 0, Math.sin(t * .9) * .012);
-    const ly = ((Math.atan2(cam.x - this.pos.x, cam.z - this.pos.z) - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI, look = Math.abs(ly) < 1.7 && f < .1 && this.state !== 'leave' ? clamp(ly, -.75, .75) : 0; rot(B.head, W.dodge * .3 - W.hit * .35 + W.rage * .05 + (this.happy && this.state === 'taste' ? Math.sin(this.t * 9) * .09 : 0), look * .7 + (this.state === 'angry' ? W.rage * Math.sin(this.t * 13) * .1 : 0));
+    const ly = ((Math.atan2(cam.x - this.pos.x, cam.z - this.pos.z) - this.yaw) % 6.28319 + 9.42478) % 6.28319 - Math.PI, look = Math.abs(ly) < 1.7 && f < .1 && this.state !== 'leave' ? clamp(ly, -.75, .75) : 0, idle = this.state === 'wait'; /* 等餐：頭也朝櫃檯，只會瞄一下店員、偶爾低頭看冰 */ if (idle) rot(B.head, .05 + Math.max(0, Math.sin(t * .7)) * .07, clamp(look, -.14, .14) + Math.sin(t * .43) * .06); rot(B.head, W.dodge * .3 - W.hit * .35 + W.rage * .05 + (this.happy && this.state === 'taste' ? Math.sin(this.t * 9) * .09 : 0), (idle ? 0 : look * .7) + (this.state === 'angry' ? W.rage * Math.sin(this.t * 13) * .1 : 0));
     this.g.updateMatrixWorld(true); const L = (x, y, z) => this.tilt.localToWorld(V(x, y, z)), fw = V(0, 0, 1).transformDirection(this.tilt.matrixWorld), bk = fw.clone().negate();
     for (const [s, x, o] of [['L', 1, 0], ['R', -1, Math.PI]]) { // 腳、手
       const a = this.ph + o, st = tread(a, this.speed, D.leg), stomp = W.stomp > .01 ? Math.max(0, Math.sin(this.game.time * 14 + o)) * .07 * W.stomp : 0; ik(B['upperLeg' + s], B['lowerLeg' + s], B['foot' + s], L(x * D.fx * 1.05, D.foot + st.y * mv + stomp + f * .03, st.z * mv + f * .02 + st0 * .3), fw);

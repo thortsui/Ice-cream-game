@@ -9,6 +9,6 @@ const come = (used, last) => Promise.race([g.ev(([u, l]) => {
   const fake = u.map(kind => ({ kind, update() { }, slot: -1, shop: 0, queued: false, path: [], pos: { x: 99, z: 99 } })); q.customers.push(...fake);
   let k = -1; try { k = __game.spawn({ type: 'cone', items: ['milk'] }).kind; } finally { fake.forEach(f => q.customers.splice(q.customers.indexOf(f), 1)); } return { last: first.kind, k };
 }, [used, last]), new Promise(r => setTimeout(() => r('卡死'), 8000))]);
-const all = [0, 1, 2, 3, 4, 5, 6, 7], a = await come(all.filter(k => k !== 3), 3); ok('只剩剛離開的那種長相：照樣進來', a.last === 3 && a.k === 3, a);
+const all = [0, 1, 2, 3, 4, 5, 6, 7], a = await come(all.filter(k => k !== 3), 3); ok('只剩剛離開的那種長相：照樣進來（同一位，或別位換一套打扮）', a.last === 3 && a.k >= 0 && a.k < 8, a);
 if (a !== '卡死') { const b = await come(all, 5); ok('8 種長相都在場：可以重複，照樣進來', b.k >= 0 && b.k < 8, b); const c = await come([0, 1, 2, 4, 6], 5); ok('還有沒出現的長相時不重複，也不和上一位相同', c.k === 3 || c.k === 7, c); }
 if (a === '卡死') process.exit(1); await end(g);
