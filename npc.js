@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { models, mat, mesh, rbox, V, rnd, clamp, damp, ease, sfx, FLAVOR, mixColor } from './kit.js';
+import { lockOf } from './progress.js';
 import { TOPS, TOP_KEYS, ICE_KEYS, Heap } from './toppings.js';
 import { charge } from './progress.js';
 import { makeDish } from './dishes.js';
@@ -15,14 +16,15 @@ export const ORDER = { cone: .6, shake: .2, one: .42, soft: .23, two: .2, three:
 /** 刨冰：加幾種配料的機率（1～4 種）；上面再加一球冰淇淋、加霜淇淋的機率 */
 export const ICE_ORDER = { tops: [.36, .37, .2, .07], ball: .14, soft: .05 };
 const some = (l, n) => { l = l.slice(); const o = []; while (o.length < n && l.length) o.push(l.splice(Math.floor(rnd() * l.length), 1)[0]); return o; }, nth = p => { let r = rnd(), i = 0; while (i < p.length - 1 && (r -= p[i]) >= 0) i++; return i; };
+/** 客人只點已經開放的配料 */ const able = (l, open) => l.filter(k => open(lockOf(k)));
 const flavors = open => ['choc', 'milk', 'straw'].filter(f => f === 'milk' || open(f));
 const ALL = () => true;
 /** 約三成的客人會指定配料，一種或兩種；奶昔的變化都在上面灑的配料，所以比例高一些。open(id) 回答某樣東西解鎖了沒，客人只點已經解鎖的 */
-export function makeOrder(open = ALL) { const o = plainOrder(open), s = o.type === 'shake'; if (rnd() < (s ? ORDER.shakeTop : ORDER.top) && open('tops')) { const l = some(TOP_KEYS, rnd() < (s ? ORDER.shakeTop2 : ORDER.top2) ? 2 : 1); if (l.length > 1) o.tops = l; else o.top = l[0]; } return o; }
+export function makeOrder(open = ALL) { const o = plainOrder(open), s = o.type === 'shake'; if (rnd() < (s ? ORDER.shakeTop : ORDER.top) && open('tops')) { const l = some(able(TOP_KEYS, open), rnd() < (s ? ORDER.shakeTop2 : ORDER.top2) ? 2 : 1); if (l.length > 1) o.tops = l; else o.top = l[0]; } return o; }
 /** 刨冰：一碗，加 1～4 種不同的配料，有些人上面還要一球冰淇淋或霜淇淋。plain：還在學做刨冰，先點簡單的 */
-export function makeIce(open = ALL, plain = false) { const o = { type: 'bowl', items: ['ice'], tops: some(ICE_KEYS, plain ? 1 + nth([.6, .4]) : 1 + nth(ICE_ORDER.tops)) }, r = rnd(); if (!plain && r < ICE_ORDER.ball) o.items.push(some(flavors(open), 1)[0]); else if (!plain && r < ICE_ORDER.ball + ICE_ORDER.soft && open('soft')) o.items.push('soft'); return o; }
+export function makeIce(open = ALL, plain = false) { const o = { type: 'bowl', items: ['ice'], tops: some(able(ICE_KEYS, open), plain ? 1 + nth([.6, .4]) : 1 + nth(ICE_ORDER.tops)) }, r = rnd(); if (!plain && r < ICE_ORDER.ball) o.items.push(some(flavors(open), 1)[0]); else if (!plain && r < ICE_ORDER.ball + ICE_ORDER.soft && open('soft')) o.items.push('soft'); return o; }
 /** 很急的客人：只點一下子就做得好的 */
-export function makeEasy(open = ALL, shop = 0) { if (shop) return makeIce(open, true); const o = { type: open('shake') && rnd() < ORDER.rushShake ? 'shake' : rnd() < ORDER.cone ? 'cone' : 'cup', items: some(open('soft') ? [...flavors(open), 'soft'] : flavors(open), 1) }; if (rnd() < .25 && open('tops')) o.top = some(TOP_KEYS, 1)[0]; return o; }
+export function makeEasy(open = ALL, shop = 0) { if (shop) return makeIce(open, true); const o = { type: open('shake') && rnd() < ORDER.rushShake ? 'shake' : rnd() < ORDER.cone ? 'cone' : 'cup', items: some(open('soft') ? [...flavors(open), 'soft'] : flavors(open), 1) }; if (rnd() < .25 && open('tops')) o.top = some(able(TOP_KEYS, open), 1)[0]; return o; }
 /** 客人指定的配料（一種或好幾種） */
 export const wants = o => o.tops || (o.top ? [o.top] : []);
 function plainOrder(open) {

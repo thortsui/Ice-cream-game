@@ -39,7 +39,7 @@ export const TOPICS = [flavor('choc'), flavor('straw'),
     if (m.h && m.h === h && soft(h) >= 1) return DONE; if (m.h !== h) m.h = null; const b = x.block(); if (b) return b; if (!h) return x.cone(); if (h.full) return x.clear();
     return x.by('machine', n, -.02, m.h ? '擠太少了，再按住「互動」' : '對準霜淇淋機，按住「互動」');
   } },
-  { id: 'tops', lock: 'tops', name: LOCKS.tops.name, step(x, m) {
+  { id: 'tops', lock: 'tops', name: '配料', step(x, m) {
     const h = x.hold, n = h ? sum(h.tops) : 0; if (h && h === m.h && h.edible && n > m.n) return DONE; m.h = h && h.edible ? h : null; m.n = n; const b = x.block(); if (b) return b; if (!h) return x.cone();
     if (!h.edible) return n ? x.clear() : x.at('milk', x.W.tubs.find(t => t.f === 'milk').pos, .12, '先挖一球冰淇淋');
     return x.at('top', x.W.tops.find(t => t.k === 'rainbow').pos, .1, '對準配料，按「互動」灑上去');
