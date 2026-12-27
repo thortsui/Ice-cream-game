@@ -352,3 +352,4 @@
   - 多人模式也有拖把和道具的指引，加上遞、搶、丟朋友的提示。
   - 直式手機的教學文字往下移一點，不再疊到「邀請」。
   - 新增 `tips.js`、`tests/teach2.mjs`（`node tests/teach2.mjs a`，a～f；`sim` 跑賺錢節奏）。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
