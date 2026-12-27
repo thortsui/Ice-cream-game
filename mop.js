@@ -1,4 +1,4 @@
-// 拖把：靠在洗手台旁邊，一直可以用。拿著對準髒的地方按住「互動」就擦掉；輕點乾淨的地方（或對準架子）就收回去；「砸」丟出去，幾秒後自己回到架上
+// 拖把：靠在洗手台旁邊，一直可以用。拿著對準髒的地方按住「互動」就擦掉；輕點乾淨的地方（或對準架子）就收回去；「丟」丟出去，幾秒後自己回到架上
 // 全店只有一支。多人模式由房主決定誰拿著、擦了哪裡、丟中誰（judge），結果每個人都照做（hear）
 import * as THREE from 'three';
 import { Vec3 } from 'cannon-es';
@@ -76,7 +76,7 @@ export class Mop {
     const { X, game: G } = this, s = this.spot, co = G.co, q = co && co.ask('mop', { a: 'take' }); if (this.at !== 'rack' && !q) { this.hear({ a: 'take', by: 1 }); sfx.take(); G.act.soft = true; this.tell(); return; } yield* X.wait(.24, () => { X.rh(V(s.x - .02, 1.06, s.z - .03), X.ORI.hold, X.POSE.pole, 20); X.lh(V(s.x - .05, .8, s.z - .04), X.ORI.hold, X.POSE.pole, 18); }); if (q) { if (!(yield* X.ask(q))) return; } else if (this.at === 'hand' || G.hold || G.purse) return; else this.hear({ a: 'take', by: 1 }); sfx.take(); this.tell(); G.act.soft = true; yield* X.wait(.1);
   }
   /** 第一次拿起來：說一句怎麼用 */
-  tell() { const T = this.game.teach; if (T) T.say('按住「互動」擦，按「砸」丟', null, { once: 'mop', sec: 3.5 }); }
+  tell() { const T = this.game.teach; if (T) T.say('按住「互動」擦，按「丟」丟出去', null, { once: 'mop', sec: 3.5 }); }
   *mopping() {
     const { X, game: G } = this, co = G.co, a = { t: 0, k: 0, p: null, n: V(0, 1, 0), hit: 0 }, w = V(); let beat = 0, sent = 0, snd = 0; this.act = a;
     try {

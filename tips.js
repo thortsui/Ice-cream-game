@@ -23,7 +23,7 @@ const mineHit = g => g.time - (g.threw ?? -99) < 2.5;
 export function aimed(T) {
   const { eye, look } = T.x.aim(), v = V(); let b = null, bz = 1e9; for (const c of T.game.customers) { v.set(c.pos.x - eye.x, 0, c.pos.z - eye.z); const f = Math.hypot(look.x, look.z), z = (v.x * look.x + v.z * look.z) / Math.max(.01, f); if (z < .2 || z > bz) continue; const off = Math.abs(v.x * look.z - v.z * look.x) / Math.max(.01, f), y = eye.y + look.y * z / Math.max(.01, f); if (off < .2 && y > c.pos.y + .3 && y < c.pos.y + c.h) { b = c; bz = z; } } return b;
 }
-/** 帶玩家拿到可以砸的冰；手上已經有就回傳 null。why：為什麼要冰，先說一句再指路 */
+/** 帶玩家拿到可以丟的冰；手上已經有就回傳 null。why：為什麼要冰，先說一句再指路 */
 function ammo(T, m, why) {
   const g = T.game, h = g.hold; if (g.lug) return null; if (h) { if (h.money) return T.clear(); if (h.edible) { m.need = 0; return null; } }
   const p = T.W.tubs.find(t => t.f === 'milk').pos; if ((m.need = (m.need || 0) + T.dt) < 2.2) return T.at('ammo', p, .12, why); return T.go('ammo', p, .12, '牛奶冰淇淋', '按住「互動」挖一球來丟', 'tub_milk');
@@ -32,28 +32,29 @@ function ammo(T, m, why) {
 /* ================= 一步一步帶 ================= */
 export const URGENT = [
   // 發火的黑道：最急，其他短句馬上讓開
-  { id: 'thug', name: '趕走黑道', win: '黑道跑了！桌椅和道具也能砸', rush: true,
+  { id: 'thug', name: '趕走黑道', win: '黑道跑了！桌椅和道具也能丟', rush: true,
     on(g) { const b = g.rough.boss; if (b) this.c = b; else if (this.c && !(this.c.fleeing && this.by)) this.c = this.by = null; return !!this.c; },
     step(T, m) {
       const g = T.game, c = this.c; if (m.c !== c) { m.c = c; m.hp = c.hp; m.t = 0; m.n = g.struck || 0; this.by = false; } m.t += T.dt; if (c.hp < m.hp) { m.hp = c.hp; if (mineHit(g)) { this.by = true; m.ok = 1.6; m.ow = 0; } } if (c.fleeing) { const w = this.by; this.c = this.by = null; return w ? T.DONE : null; }
       if ((g.struck || 0) > m.n) { m.n = g.struck; m.ow = 2.4; m.ok = 0; } m.ow = (m.ow || 0) - T.dt; m.ok = (m.ok || 0) - T.dt; const n = c.hp, far = Math.hypot(c.pos.x - g.player.x, c.pos.z - g.player.z), at = (id, text) => { const r = T.npc(c, text); r.id = id; r.pos.y = Math.max(1.02, c.h * .8); if (far < 1.7) r.pos = null; /* 貼到面前時不放箭頭，才看得清楚他 */ return r; };
-      if (m.t < 2.6 && !(m.ok > 0)) return at('rage', `他生氣了！砸中 ${n} 下就會跑`); if (m.ok > 0) return at('hit', `砸中了！再砸 ${n} 下`); if (m.ow > 0) return at('ow', '被他打到只會被推開');
+      if (m.t < 2.6 && !(m.ok > 0)) return at('rage', `他生氣了！丟中 ${n} 下就會跑`); if (m.ok > 0) return at('hit', `丟中了！再丟 ${n} 下`); if (m.ow > 0) return at('ow', '被他打到只會被推開');
       const p = g.prop && g.prop.k, need = p || g.mop ? null : ammo(T, m, `挖冰淇淋丟他，還要 ${n} 下`); if (need) return need; if (p === 'peel') return at('throw', `香蕉皮放地上，等他踩`);
-      return aimed(T) === c ? at('throw', p ? `按「${PROPS[p].verb}」打他，還要 ${n} 下` : g.charge >= 0 ? '放開就丟出去！' : `按「砸」丟他，還要 ${n} 下`) : at('aim', `把「＋」對準他，還要 ${n} 下`);
+      return aimed(T) === c ? at('throw', p ? `按「${PROPS[p].verb}」打他，還要 ${n} 下` : g.charge >= 0 ? '放開就丟出去！' : `按「丟」打他，還要 ${n} 下`) : at('aim', `把「＋」對準他，還要 ${n} 下`);
     } },
   // 亂點餐的客人：站到櫃檯才教
   { id: 'odd', name: '趕走亂點餐的人', win: '他走了！亂點的都這樣趕走',
     on(g) { const c = this.c; if (!c || c.dead || !g.customers.includes(c) || c.state !== 'wait' && !HIT.includes(c.state)) this.c = near(g, 'odd', c => c.state === 'wait') || null; return !!this.c; },
     step(T, m) {
-      const g = T.game, c = this.c; if (HIT.includes(c.state)) { this.c = null; return m.c === c && mineHit(g) ? T.DONE : null; } if (m.c !== c) Object.assign(m, { c, seen: 0, need: 0, miss: 0, no: 0, t: g.threw ?? -99 }); const at = (id, text, kb) => { const r = T.npc(c, text); r.id = id; r.kb = kb; return r; }, see = T.sees(V(c.pos.x, 1.2, c.pos.z));
+      const g = T.game, c = this.c; if (HIT.includes(c.state)) { this.c = null; return m.c === c && (mineHit(g) || g.shooed === c) ? T.DONE : null; } if (m.c !== c) Object.assign(m, { c, seen: 0, need: 0, miss: 0, tip: 0, t: g.threw ?? -99 }); const at = (id, text, kb) => { const r = T.npc(c, text); r.id = id; r.kb = kb; return r; }, see = T.sees(V(c.pos.x, 1.2, c.pos.z));
       if ((g.threw ?? -99) > m.t && g.time - g.threw > .7) { // 剛丟完一下，他還站著：說為什麼
-        m.t = g.threw; m.miss = 2.6; const l = g.lastHit; m.why = l && l.kind === 'npc' && l !== m.hit ? T.oops ? '砸到別人了！對準他再丟' : '要丟冰淇淋，他才會走' : '沒丟中，再丟一次'; }
+        m.t = g.threw; m.miss = 2.6; const l = g.lastHit; m.why = l && l.kind === 'npc' && l !== m.hit ? T.oops ? '丟到別人了！對準他再丟' : '要丟冰淇淋，他才會走' : '沒丟中，再丟一次'; }
       if (g.time - (g.threw ?? -99) < .7 && (g.threw ?? -99) > m.t) return null; m.hit = g.lastHit; // 還在飛
-      if (g.charge >= 0) m.miss = m.no = 0; if ((m.miss -= T.dt) > 0) return at('miss', m.why); if (c.no > 0) m.no = 2.4; if ((m.no -= T.dt) > 0) return at('no', '他不會收！要用砸的');
+      if (g.charge >= 0) m.miss = 0; if ((m.miss -= T.dt) > 0) return at('miss', m.why);
       if (m.seen < 2.4) { if (see) { m.seen += T.dt; return at('look', '他亂點餐，店裡做不出來'); } return at('look', '有人亂點餐！滑動畫面看他', '有人亂點餐！按住滑鼠轉過去'); }
+      if (m.tip < 2.8 && !(g.charge >= 0)) { m.tip += T.dt; return at('shoo', '對準他按「趕走」，他就會走'); }
       if (g.mop) return T.at('mop', V(g.mopper.spot.x, 1.3, g.mopper.spot.z), .1, '先把拖把放回架子'); if (g.lug) return { id: 'lug', text: '按「互動」把桌椅放下' }; const p = g.prop && g.prop.k; if (p === 'peel') return T.clear('先把香蕉皮丟掉');
-      const need = p ? null : ammo(T, m, '用冰淇淋把他砸走，先挖一球'); if (need) return need; if (g.charge >= 0) return at('throw', aimed(T) === c ? '放開就丟出去！' : '先對準他，再放開');
-      const a = aimed(T); if (a === c) return at('throw', p ? `按「${PROPS[p].verb}」打他` : '按住「砸」，放開就丟出去'); return see ? at('aim', a ? '前面有別人，換個角度' : '把「＋」對準亂點餐的人') : at('aim', '滑動畫面，轉向亂點餐的人', '按住滑鼠拖曳，轉向他');
+      const need = p ? null : ammo(T, m, '或者用冰丟他，先挖一球'); if (need) return need; if (g.charge >= 0) return at('throw', aimed(T) === c ? '放開就丟出去！' : '先對準他，再放開');
+      const a = aimed(T); if (a === c) return at('throw', p ? `按「${PROPS[p].verb}」打他` : '按住「丟」，放開就丟出去'); return see ? at('aim', a ? '前面有別人，換個角度' : '把「＋」對準亂點餐的人') : at('aim', '滑動畫面，轉向亂點餐的人', '按住滑鼠拖曳，轉向他');
     } },
 ];
 
@@ -73,8 +74,8 @@ const goal = g => { const c = g.rich(), l = [...Object.keys(LOCKS).filter(k => k
 export const TIPS = [
   { id: 'thug_in', busy: true, text: '黑道來了，好好做給他就沒事', if: (T, g) => { const c = near(g, 'thug', c => !c.mad && ['enter', 'wait'].includes(c.state) && c.pos.z > -8 && seen(T, c)); return c ? over(c) : false; } },
   { id: 'suit_in', busy: true, text: '西裝客：做得好會多給小費', if: (T, g) => { const c = near(g, 'suit', c => !c.mad && ['enter', 'wait'].includes(c.state) && c.pos.z > -8 && seen(T, c)); return c ? over(c) : false; } },
-  { id: 'oops', busy: true, text: '砸到客人，他會生氣走掉', if: T => T.oops },
-  { id: 'wad', busy: true, text: '砸西裝客，他會丟錢砸回來', if: (T, g) => !!near(g, 'suit', c => c.state === 'aim' || c.threw) },
+  { id: 'oops', busy: true, text: '丟到客人，他會生氣走掉', if: T => T.oops },
+  { id: 'wad', busy: true, text: '丟到西裝客，他會拿錢丟你', if: (T, g) => !!near(g, 'suit', c => c.state === 'aim' || c.threw) },
   { id: 'rush', busy: true, text: '急客人在倒數，先做他的', if: (T, g) => { const c = near(g, 'rush', c => c.state === 'wait' && seen(T, c)); return c ? over(c) : false; } },
   // 看懂點單
   { id: 'o_cup', busy: true, text: '泡泡畫紙杯，就要用紙杯裝', if: (T, g) => asks(T, g, o => o.type === 'cup') },
@@ -96,9 +97,9 @@ export const TIPS = [
   { id: 'rob', text: '東西可以搶回來，但他會生氣', if: (T, g) => { const t = g.target; return !!t && !!t.npc && t.label === '搶回來' && t.d <= t.reach; } },
   { id: 'm_steal', co: true, text: '按「互動」搶朋友手上的東西', if: (T, g) => { const t = g.target; return !!t && !!t.mate && t.label === '搶過來' && t.d <= t.reach; } },
   { id: 'm_pass', co: true, text: '按「互動」把東西遞給朋友', if: (T, g) => { const t = g.target; return !!t && !!t.mate && /^遞給/.test(t.label) && t.d <= t.reach; } },
-  { id: 'm_toss', co: true, text: '對準朋友按「砸」，可以丟他', if: (T, g) => !!(g.hold || g.purse) && [...g.mates.values()].some(m => m.state && T.sees(V(m.pos.x, 1.2, m.pos.z)) && Math.hypot(m.pos.x - g.player.x, m.pos.z - g.player.z) < 6) },
+  { id: 'm_toss', co: true, text: '對準朋友按「丟」，可以丟他', if: (T, g) => !!(g.hold || g.purse) && [...g.mates.values()].some(m => m.state && T.sees(V(m.pos.x, 1.2, m.pos.z)) && Math.hypot(m.pos.x - g.player.x, m.pos.z - g.player.z) < 6) },
   { id: 'aim', text: '手上的東西都能丟，對準就中', if: (T, g) => T.done.has('odd') && !!g.hold },
-  { id: 'power', text: '「砸」按越久，丟得越大力', kb: 'F 按越久，丟得越大力', if: (T, g) => T.done.has('say_aim') && !!g.hold },
+  { id: 'power', text: '「丟」按越久，丟得越大力', kb: 'F 按越久，丟得越大力', if: (T, g) => T.done.has('say_aim') && !!g.hold },
   { id: 'dash2', text: '搖桿推到「衝刺」放開，也能衝', if: (T, g) => { if (g.flick) { T.done.add('say_dash2'); T.save(); return false; } return !T.kb && T.done.has('say_dash') && g.pace > 1; } },
   { id: 'invite', co: false, text: '按「邀請」找朋友一起玩', kb: '按 Esc 找朋友一起玩', if: (T, g) => g.cash >= LOCKS.shake.at && T.x.alone() },
 ];

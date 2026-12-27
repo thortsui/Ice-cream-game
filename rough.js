@@ -71,13 +71,15 @@ export class Suit extends Customer {
   dispose() { this.dropWad(); for (const m of this.own) m.dispose(); super.dispose(); }
 }
 
-/* ================= 亂點餐的客人：什麼都不收、一直佔位子，被冰砸到才走 ================= */
+/* ================= 亂點餐的客人：什麼都不收、一直佔位子，被冰丟到或被趕才走 ================= */
 export class Odd extends Customer {
   constructor(game, slot, order, shop, o = {}) { super(game, slot, order || { type: 'dish', dish: DISHES[Math.floor(rnd() * DISHES.length)], items: [] }, shop, o); this.rough = 'odd'; this.no = 0; }
   more() { return { r: 'odd' }; }
   heard(d) { if (d.no) { this.no = 1.2; sfx.meh(); } }
   /** 拿冰淇淋給他：搖頭不收，東西留在玩家手上 */
   refuse() { this.say({ no: 1 }); }
+  /** 玩家按「趕走」：不高興地走掉，沒有被丟到的反應。只有單人或房主呼叫，訪客看到狀態變了就照做；回傳這次有沒有趕成 */
+  shoo() { if (this.state !== 'wait' || this.dead) return false; this.hitYaw = this.yaw; this.bubble.want = 0; this.state = 'angry'; this.t = 0; sfx.angry(); return true; }
   hit(dir, power, big, icy) { icy === false ? this.annoy() : super.hit(dir, power, big); }
   show(dt, eye) { this.no = Math.max(0, this.no - dt); super.show(dt, eye); }
   pose(cam) { super.pose(cam); if (this.no > 0) { const k = Math.min(1, this.no * 3, (1.2 - this.no) * 6); this.B.head.rotateY(Math.sin(this.no * 15) * .42 * k); this.B.head.updateWorldMatrix(false, true); } }

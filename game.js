@@ -213,10 +213,12 @@ const need = r => ({ no: r }), LEFTBUSY = '先把錢放進收銀機';
 const gt = () => game.hold.base ? game.hold.hand : 'shake';
 const isStack = () => game.hold instanceof Stack, isShake = () => game.hold instanceof Shake, bare = () => isStack() && game.hold.items.length === 1 && TYPES[game.hold.base.type];
 const roof = () => isStack() && game.hold.top > ROOM.h - .55 - .3;
+/** 亂點餐的客人站在櫃檯時：對準他就能趕走，手上拿什麼都可以 */
+const shoos = add => { for (const c of game.customers) if (c.shoo && c.state === 'wait' && !c.dead) add('npc', c.pos, .26, .05, '趕走', () => shooAway(c), { npc: c, tall: c.h, reach: CFG.give }); };
 function options() { // 每個目標：位置、大小、輔助瞄準範圍、可用距離、名稱、動作
   const h = game.hold, m = game.purse, L = [], add = (id, pos, r, as, label, run, o = {}) => L.push({ id, pos, r, as, reach: CFG.reach, label, run, ...o }), N = () => m && h ? need(LEFTBUSY) : null;
   const shut = k => game.open(k) ? null : need(`還差 $${Math.max(1, LOCKS[k].at - Math.floor(game.rich()))} 才能解鎖`), nm0 = (k, s) => game.open(k) ? s : '未解鎖', two = game.open('ice'), I = shut('ice');
-  if (game.prop) { game.props.busy(add, need); return L; } game.props.options(add, need); game.mopper.options(add, need); // 拿著休息室的道具時，只能放回架子或丟掉
+  shoos(add); if (game.prop) { game.props.busy(add, need); return L; } game.props.options(add, need); game.mopper.options(add, need); // 拿著休息室的道具時，只能放回架子或丟掉
   for (const t of W.tubs) add('tub_' + t.f, V(t.pos.x, t.pos.y + .1, t.pos.z), .25, .02, nm0(t.f, '挖' + FLAVOR[t.f].name), shut(t.f) || N() || (isShake() && h.full ? need('杯子滿了') : roof() ? need('快碰到天花板了') : () => (!h || (h.base && h.base.type === 'spoon' && h.items.length === 1)) ? scoopRight(t) : scoopLeft(t)), { tub: t });
   for (const t of W.tops) { if (Math.abs(t.pos.x - P.x) > 3) continue; const tl = t.shop === 'ice' && !two ? 'ice' : t.lock, nm = TOPS[t.k].name, own = h && h.base && h.base.type === 'topping' && h.items.length === 1 && h.tops[t.k]; add('top_' + t.k, t.pos, .1, .03, nm0(tl, !h ? '抓' + nm : own ? '再抓一把' : '加' + nm), shut(tl) || N() || (roof() ? need('快碰到天花板了') : !h || own ? () => grab(t) : () => addTop(t))); }
   for (const [id, w, make, nm] of [['cones', W.cones, 'cone', '甜筒'], ['cups', W.cups, 'cup', '紙杯'], ['bowls', W.bowls, 'bowl', '紙碗'], ['shakes', W.shakes, 'shake', '奶昔杯']]) add(id, w.pos, id === 'shakes' ? .25 : .17, .07, (id === 'bowls' && !two) || (id === 'shakes' && !game.open('shake')) ? '未解鎖' : id === 'shakes' && isShake() && h.empty ? '放回奶昔杯' : !h ? '拿' + nm : isShake() ? `放${nm}進杯子` : '疊' + nm, (id === 'bowls' && I) || (id === 'shakes' && shut('shake')) || N() || (id === 'shakes' && isShake() && h.empty ? putShakeBack : null) || (roof() ? need('快碰到天花板了') : !h ? id === 'shakes' ? takeShake : () => takeBase(make, w) : () => addLeft(make, w)));
@@ -232,15 +234,31 @@ function options() { // 每個目標：位置、大小、輔助瞄準範圍、�
   if (!game.open('left')) add('left', V(ROOM.x0 + .3, 1, clamp(P.z, ...W.shelfZ)), .7, .05, '未解鎖', shut('left'));
   add('trash', W.trash.pos, .26, .06, '丟掉', h || m ? trash : need('手上沒有東西'));
   add('sink', W.sink.pos, .3, .06, h ? '沖洗' : W.sink.money ? '拿錢' : '洗手', m && !h && !W.sink.money ? need(LEFTBUSY) : wash);
-  for (const c of game.customers) { if (c.loot > 0) add('npc', c.pos, .3, .06, '搶回錢', h ? need('先空出手') : () => snatch(c), { npc: c, tall: c.h, reach: CFG.give }); else if (c.carry && ['taste', 'topay', 'line', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave'].includes(c.state)) add('npc', c.pos, .26, .05, '搶回來', h ? need('先空出手') : () => rob(c), { npc: c, tall: c.h }); else if (c.state === 'wait') add('npc', c.pos, .26, .05, '給客人', !h ? need('先做一份冰淇淋') : !h.edible ? need('裡面還沒有冰淇淋') : () => give(c), { npc: c, tall: c.h, reach: CFG.give }); }
+  for (const c of game.customers) { if (c.loot > 0) add('npc', c.pos, .3, .06, '搶回錢', h ? need('先空出手') : () => snatch(c), { npc: c, tall: c.h, reach: CFG.give }); else if (c.carry && ['taste', 'topay', 'line', 'pay', 'toseat', 'sit', 'eat', 'stand', 'leave'].includes(c.state)) add('npc', c.pos, .26, .05, '搶回來', h ? need('先空出手') : () => rob(c), { npc: c, tall: c.h }); else if (c.state === 'wait' && !c.shoo) add('npc', c.pos, .26, .05, '給客人', !h ? need('先做一份冰淇淋') : !h.edible ? need('裡面還沒有冰淇淋') : () => give(c), { npc: c, tall: c.h, reach: CFG.give }); }
   for (const o of game.mates.values()) { const his = o.item || o.purse || o.tool || game.furn.with(o.id), my = h || m; if (his || my) add('mate', o.pos, .26, .05, !my ? '搶過來' : his ? '玩家 ' + o.id : '遞給玩家 ' + o.id, my && his ? need('兩個人手上都有東西') : () => my ? pass(o) : steal(o), { mate: o, tall: 1.6 }); }
   return L;
 }
-function pick() {
-  if (game.lug) return game.furn.target(); if (game.mop) return game.mopper.target(); const o = cam.position, d = look; let best = null, bs = 1; const v = V();
-  for (const t of options()) { let c = t.pos; if (t.tall) { v.set(t.pos.x - o.x, 0, t.pos.z - o.z); const q = v.length() / Math.max(.2, Math.hypot(d.x, d.z)); c = V(t.pos.x, clamp(o.y + d.y * q, t.lo ?? .3 + t.pos.y, t.tall + .05), t.pos.z); } v.copy(c).sub(o); const z = v.dot(d); if (z < .05) continue; const off = Math.sqrt(Math.max(0, v.lengthSq() - z * z)), s = off / (t.r + t.as * Math.min(z, 2)); if (s < bs) { bs = s; best = t; best.d = Math.hypot(t.pos.x - P.x, t.pos.z - P.z); } }
+/** 準心在檯面上，還是越過檯面看著後面的人。zone：在配料盒或冰桶上（含旁邊一點點）；far：視線打到檯面的地方有多遠，沒打到就是無限遠。
+    上一格選到人，範圍就縮一點；沒選到人就放一點，手抖才不會兩邊跳 */
+const gaze = { key: '', npc: false, zone: false, far: Infinity };
+function onDesk(o, d) {
+  const e = gaze.npc ? -.015 : .015, at = y => { const k = (y - o.y) / d.y; return k > 0 && k < 3 ? k : 0; }; gaze.zone = false; gaze.far = Infinity; if (d.y > -.05) return;
+  for (const t of W.tops) { let a = at(t.pos.y), b = at(TOP); if (!a) continue; for (const [p, v, q, r] of [[o.x, d.x, t.pos.x, .165 + e], [o.z, d.z, t.pos.z, .172 + e]]) if (Math.abs(v) < 1e-4) { if (Math.abs(p - q) > r) b = -1; } else { const m = (q - p) / v, w = r / Math.abs(v); a = Math.max(a, m - w); b = Math.min(b, m + w); } if (a <= b) { gaze.zone = true; return; } } // 盒子從盒口到檯面，前面那一側也算
+  for (const t of W.tubs) { const k = at(t.rim); if (k && Math.hypot(o.x + d.x * k - t.pos.x, o.z + d.z * k - t.pos.z) < .235 + e) { gaze.zone = true; return; } }
+  const k = at(TOP + (gaze.npc ? 0 : .04)), x = o.x + d.x * k, z = o.z + d.z * k; if (k && W.onDesk(x, z)) gaze.far = k * Math.hypot(d.x, d.z);
+}
+function pick() { const b = choose(); gaze.key = b ? b.id + (b.npc ? b.npc.id : '') : ''; gaze.npc = !!(b && (b.npc || b.mate)); return b; }
+function choose() {
+  const o = cam.position, d = look, busy = game.lug || game.mop, L = [], v = V(); let best = null, bs = 1, near = null, ns = 2, who = null, ws = 1; if (busy) shoos((id, pos, r, as, label, run, x) => L.push({ id, pos, r, as, label, run, ...x }));
+  const pour = game.act && game.held && gaze.key.startsWith('top_'); onDesk(o, d); // 按住灑配料時，目標不會被人搶走
+  for (const t of busy ? L : options()) {
+    let c = t.pos; if (t.tall) { v.set(t.pos.x - o.x, 0, t.pos.z - o.z); const q = v.length() / Math.max(.2, Math.hypot(d.x, d.z)); c = V(t.pos.x, clamp(o.y + d.y * q, t.lo ?? .3 + t.pos.y, t.tall + .05), t.pos.z); } v.copy(c).sub(o); const z = v.dot(d); if (z < .05) continue; const man = t.npc || t.mate, top = t.id.startsWith('top_'), same = gaze.key === t.id + (t.npc ? t.npc.id : ''); let s = Math.sqrt(Math.max(0, v.lengthSq() - z * z)) / (t.r + t.as * Math.min(z, 2)); if (same && (man || top)) s *= top && pour ? .55 : .9;
+    const far = Math.hypot(t.pos.x - P.x, t.pos.z - P.z); if (man && (pour || gaze.zone)) continue; if (man && gaze.far < far) { if (s < ws && !(t.npc && t.npc.shoo)) { ws = s; who = t; } continue; } // 看著檯面：後面的人排最後，亂點餐的不能趕
+    if (top && s < ns) { ns = s; near = t; } if (s < bs) { bs = s; best = t; }
+  }
+  const far = t => { if (t) t.d = Math.hypot(t.pos.x - P.x, t.pos.z - P.z); return t; }; best = far(best || ((gaze.zone || gaze.far < 9) && near) || who);
+  if (busy) return best && best.d <= best.reach ? best : game.lug ? game.furn.target() : game.mopper.target(); // 搬著桌椅、拿著拖把
   if (!game.prop && (!best || best.d > best.reach)) best = game.furn.aim(o, d) || best; // 桌椅：沒有別的事可以做才輪到
-  if (best && (best.npc || best.mate)) for (const t of W.tubs) { const q = V(t.pos.x, t.rim, t.pos.z).sub(o), z = q.dot(d); if (z > 0 && Math.sqrt(q.lengthSq() - z * z) < .22 && d.y < -.35) { const a = options().find(x => x.tub === t); a.d = Math.hypot(t.pos.x - P.x, t.pos.z - P.z); return a; } }
   return best;
 }
 
@@ -404,6 +422,8 @@ function* shaveIt() {
 }
 /* 給客人、搶回來 */
 function* give(c) { const h = game.hold; yield* wait(.36, () => { const d = V(c.pos.x - P.x, 0, c.pos.z - P.z).normalize(); moveHold(V(c.pos.x, Math.min(1.12, ROOM.h - .3 - h.top + h.grip), c.pos.z).addScaledVector(d, -.42), faceTo(c.pos), 15); }); if (c.state !== 'wait') return; if (h.soft) h.soft.soft.freeze(); if (game.co) { yield* ask('give', { npc: c.id, id: h.id }); yield* wait(.16); return; } if (c.refuse) { c.refuse(); return; } game.hold = null; const a = score(c.order, h.made()), v = price(c.order, h.made(), a, game.all ? 1e9 : game.rich()); c.receive(h, a, v); game.lastSale = { acc: a, pay: v, order: c.order, made: h.made(), verdict: verdict(a) }; yield* wait(.16); }
+/** 趕走亂點餐的客人：左手揮兩下，手上的東西照樣拿著 */
+function* shooAway(c) { game.shooed = c; if (game.co) { if (!(yield* ask('shoo', { npc: c.id }))) return; } else if (!c.shoo()) return; buzz(15); if (game.act) game.act.soft = true; if (game.lug || game.mop || game.purse) return; const d = V(c.pos.x - P.x, 0, c.pos.z - P.z).normalize(); yield* wait(.45, k => lh(eye.clone().addScaledVector(d, .48).add(V(-d.z, 0, d.x).multiplyScalar(-.08 + Math.sin(k * 12.6) * .07)).add(V(0, -.2, 0)), ORI.reach, POSE.open, 18)); }
 /** 放到貨架上、從貨架拿回來（shelf.js） */
 function* place(s) { const h = game.hold; yield* wait(.3, () => moveHold(s.p.clone().add(V(.12, h.grip + .03, 0)), faceTo(s.p), 16)); if (s.it || game.hold !== h || game.shelf.count >= SHELF.max) return; if (game.co) { if (!(yield* ask('shelf', { i: s.i, id: h.id }))) return; } else { game.hold = null; game.shelf.put(s, h, h.root.position); game.shelf.stocked(); } sfx.clack(.5); yield* wait(.14, () => rh(s.p.clone().add(V(.2, .1, 0)), ORI.hold, POSE.open, 16)); }
 function* unplace(s) { const it = s.it; yield* wait(.28, () => rh(s.p.clone().add(V(.08, it.h.grip, 0)), ORI.hold, POSE.open, 20)); if (s.it !== it || game.hold) return; if (game.co) { if (!(yield* ask('unshelf', { i: s.i, id: it.h.id }))) return; } else { game.robFrom = it.h.root.position.clone(); game.hold = game.shelf.take(s); keep(); } sfx.take(); yield* wait(.22, k => { game.robK = k; }); game.robK = null; }
