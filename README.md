@@ -368,4 +368,4 @@
   - 客人轉身有起步和收尾。
   - 打中人的瞬間只有被打中的人會停頓，店裡其他客人照常走。
   - 新增 `tests/smooth.mjs`。
-  - 連結確認：上線後補。
+  - 連結確認：https://thortsui.github.io/Ice-cream-game/ 已確認能開啟，內容是新版。
