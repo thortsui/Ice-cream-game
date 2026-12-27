@@ -4,7 +4,7 @@ import { drawQR } from './qr.js';
 import { Coop, RULES } from './coop.js';
 import { COLORS } from './mates.js';
 import { loadExtra } from './kit.js';
-import { freeze } from './progress.js';
+import { freeze, healthy } from './progress.js';
 
 const CSS = `
 #room{position:absolute;inset:0;display:flex;background:linear-gradient(#0000 calc(100% - 34%),#3d74a5 0),#e6d2ab;padding:calc(14px + var(--t)) calc(16px + var(--r)) calc(14px + var(--b)) calc(16px + var(--l));text-align:center;z-index:5;overflow-y:auto;touch-action:pan-y}
@@ -85,7 +85,7 @@ export function lobby(K) {
   /** 剛放進收銀機的錢可能還在路上：訪客最多等 1.5 秒，收到再離開 */
   async function bye() { if (!room.isHost) for (let i = 0; i < 15 && room.want.size && room.state === 'open'; i++) await new Promise(r => setTimeout(r, 100)); room.leave(); }
   function paused(left) { redraw = () => { }; const n = el('div', { class: 'num' }), t0 = Date.now(), tick = () => { n.textContent = Math.max(0, Math.ceil((left - (Date.now() - t0)) / 1000)); }; show(1, h(room.isHost ? '暫停中' : '等房主回來'), n, p(room.isHost ? '回到這個畫面就會繼續' : '房主的手機暫時離開了，回來就會繼續'), room.isHost ? null : plain('不等了，離開', () => room.leave())); tick(); clock = setInterval(tick, 250); }
-  const sum = () => co && co.earned ? `你賺了 $${co.earned}，已存進自己的遊戲` : room.isHost ? '你的錢都存好了' : '你原本的進度都還在';
+  const sum = () => !healthy() ? '這支手機存不了進度，這次賺的可能留不下來' : co && co.earned ? `你賺了 $${co.earned}，已存進自己的遊戲` : room.isHost ? '你的錢都存好了' : '你原本的進度都還在';
   function ended(why) { chip.hidden = true; redraw = () => { }; try { sessionStorage.removeItem('iceOn'); } catch { } K.keep(); show(started, h(why === 'left' ? '已離開' : '房間結束了'), p(why === 'left' ? room.isHost ? '房間已關閉。' + sum() : '謝謝幫忙！' + sum() : (N.WHY[why] || '連線中斷了') + '。' + sum()), main('回到開始畫面', home)); url(''); }
   return {
     /** auto：從 QR Code 的網址或重新整理進來；沒有要接的就不打擾 */
